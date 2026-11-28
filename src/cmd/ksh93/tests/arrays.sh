@@ -1199,4 +1199,16 @@ else	got=${a[4194304]}
 fi
 
 # ======
+# At shell exit, all associative array elements must be freed, not just the
+# current element and those after it. As this happens during shell exit, this
+# can only be detected with LeakSanitizer, so only test it under ASan.
+if	((SHELL_ASAN))
+then	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" -c 'typeset -A a; a[one]=1 a[two]=2 a[three]=3' 2>&1)
+	(( $? == 0 )) && [[ $got != *LeakSanitizer* ]] ||
+		err_exit 'associative array elements leaked on shell exit' \
+			"(got $(printf %q "$got"))"
+fi
+
+# ======
 exit $((Errors<125?Errors:125))
