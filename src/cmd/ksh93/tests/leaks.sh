@@ -878,4 +878,28 @@ DO
 DONE
 
 # ======
+
+TEST	title='unset of associative array with grown nested indexed arrays'
+DO
+	typeset -A a
+	integer i j
+	for ((i=0; i<2; i++))
+	do	for ((j=0; j<5; j++))
+		do	a[i][j]=$j
+		done
+	done
+	a[1][5]=5
+	unset a
+DONE
+
+TEST	title='unset of associative array with compound-assigned grown nested arrays'
+DO
+	typeset -A a
+	a[0]=( 0 1 2 3 4 )
+	a[1]=( 0 1 2 3 4 )
+	a[1][5]=5
+	unset a
+DONE
+
+# ======
 exit $((Errors<125?Errors:125))
