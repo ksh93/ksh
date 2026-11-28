@@ -326,6 +326,22 @@ int nv_arrayisset(Namval_t *np, Namarr_t *arp)
  * Delete space as necessary if flag is ARRAY_DELETE
  * After the lookup is done the last @ or * subscript is incremented
  */
+/*
+ * Return true if an array's subscript table contains no compound variables.
+ * Freeing a table with compound members in a virtual subshell is unsafe, as
+ * those members may still be shared with the parent environment.
+ */
+static int array_simple_table(Namarr_t *ap)
+{
+	Namval_t *mp;
+	if(!ap->table)
+		return 1;
+	for(mp=(Namval_t*)dtfirst(ap->table); mp; mp=(Namval_t*)dtnext(ap->table,mp))
+		if(nv_isvtree(mp))
+			return 0;
+	return 1;
+}
+
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 {
 	struct index_array	*ap = (struct index_array*)arp;
@@ -752,8 +768,13 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 						nv_deferfree(ap->table);
 						ap->table = NULL;
 					}
-					else if(!sh.subshell || sh.subshare)
+					else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
 					{
+						/*
+						 * A non-scoped array in a virtual subshell is a private
+						 * copy, so its table can be freed. A scoped array's table
+						 * belongs to the parent environment and must be left.
+						 */
 						free_deferred_table(ap->table);
 						ap->table = NULL;
 					}
