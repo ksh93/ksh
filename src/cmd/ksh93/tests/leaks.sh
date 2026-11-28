@@ -901,5 +901,19 @@ DO
 	unset a
 DONE
 
+TEST	title='nested indexed array assignment in a virtual subshell'
+DO
+	typeset -a a=( ( 0 ) ( 1 ) ( 2 ) )
+	( a=(( 3 4 ) 5 6) )
+	unset a
+DONE
+
+TEST	title='nested associative array assignment in a virtual subshell'
+DO
+	typeset -A a=( [a]=( [A]=0 ) [b]=( [A]=1 ) [c]=( [A]=2 ) )
+	( a=( [a]=( [A]=3 [B]=4 ) [b]=5 [c]=6) )
+	unset a
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))

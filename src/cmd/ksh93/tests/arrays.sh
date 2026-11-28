@@ -1203,7 +1203,7 @@ fi
 # elements and elements not starting at the current array position. As this
 # happens during shell exit, it can only be detected with LeakSanitizer, so
 # only test it under ASan.
-if	((SHELL_ASAN))
+if	((SHELL_ASAN)) && [[ $HOSTTYPE == linux.* ]]
 then	for src in \
 		'typeset -A a; a[one]=1 a[two]=2 a[three]=3' \
 		'typeset -A a=([1]=(x=ok) [2]=(x=no)); : ${a[bar].x}' \

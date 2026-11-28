@@ -661,7 +661,11 @@ void sh_assignok(Namval_t *np,int add)
 		for(lp=sp->svar; lp; lp=lp->next)
 			if(is_member(lp->node,np))
 				return;
-	if((ap=nv_arrayptr(np)) && (mp=nv_opensub(np)))
+	/*
+	 * An indexed array that is being unset or moved in a virtual subshell
+	 * (add == 0) must be moved as a whole, so fall through in that case.
+	 */
+	if((ap=nv_arrayptr(np)) && (add || array_assoc(ap)) && (mp=nv_opensub(np)))
 	{
 		sh.last_root = ap->table;
 		sh_assignok(mp,add);
