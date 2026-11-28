@@ -1207,7 +1207,10 @@ if	((SHELL_ASAN))
 then	for src in \
 		'typeset -A a; a[one]=1 a[two]=2 a[three]=3' \
 		'typeset -A a=([1]=(x=ok) [2]=(x=no)); : ${a[bar].x}' \
-		'typeset -A a; a[one]=1; a[two]=2; (a[two]=herewego); :'
+		'typeset -A a; a[one]=1; a[two]=2; (a[two]=herewego); :' \
+		'got=$(typeset -a a; a[1]=( (1 2) ); :)' \
+		'got=$(typeset -A x; : "${x[b]=${x[b]}new}")' \
+		'typeset -A x; ( x[abc]=long; typeset -A x ); :'
 	do	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
 			"$SHELL" -c "$src" 2>&1)
 		(( $? == 0 )) && [[ $got != *LeakSanitizer* ]] ||

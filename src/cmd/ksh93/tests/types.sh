@@ -560,7 +560,8 @@ typeset -T u_t=(
 	}
 )
 unset z
-u_t -a x | read z
+z=$(u_t -a x)
+(( $? == 0 )) || err_exit 'creating an array of a type failed'
 [[ $z == unset ]]  && err_exit 'unset discipline called on type creation'
 
 got=$("$SHELL" -c 'typeset -T foo; typeset -T' 2>&1)
