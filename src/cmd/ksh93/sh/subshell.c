@@ -864,6 +864,9 @@ static void nv_restore(struct subshell *sp)
 			if(mp->nvalue && mp->nvalue!=Empty)
 				nv_offattr(mp,NV_NOFREE);
 		}
+		else if(!nv_isarray(mp) && !nv_isvtree(mp) && mp->nvalue && np->nvalue && mp->nvalue!=np->nvalue
+			&& np->nvmeta && nv_isarray((Namval_t*)np->nvmeta))
+			nv_offattr(mp,NV_NOFREE);	/* array element's value was replaced */
 		fp = mp->nvfun;  /* save the pre-restore parent scope disciplines list */
 		nv_unset(mp,NV_RDONLY|NV_CLONE);
 		if(nv_isarray(np))
