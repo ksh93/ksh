@@ -55,6 +55,7 @@ struct Deferred
 	Dt_t		*table;
 };
 static struct Deferred	*deferred;
+static void array_scanprep(Namval_t*);
 
 void nv_deferfree(Dt_t *table)
 {
@@ -69,6 +70,7 @@ static void free_deferred_table(Dt_t *table)
 	Namval_t *mp;
 	while((mp = (Namval_t*)dtfirst(table)))
 	{
+		array_scanprep(mp);
 		nv_unset(mp,NV_RDONLY);
 		nv_delete(mp,table,0);
 	}
@@ -355,6 +357,21 @@ int nv_arraycontains(Namval_t *pp, Namval_t *mp)
 		if(aq->val[i]==(void*)mp)
 			return 1;
 	return 0;
+}
+
+/*
+ * Prepare an array for a full unset by starting a scan. array_putval() only
+ * frees elements and subscript tables for arrays flagged as fully scanned.
+ */
+static void array_scanprep(Namval_t *np)
+{
+	Namarr_t *ap;
+	if(nv_isarray(np))
+	{
+		nv_putsub(np,NULL,0,ARRAY_SCAN);
+		if((ap=nv_arrayptr(np)) && array_elem(ap)==0)
+			ap->flags |= ARRAY_SCAN;
+	}
 }
 
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
@@ -750,7 +767,19 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 						array_clrbit(aq->bits,aq->cur,ARRAY_CHILD);
 						aq->val[aq->cur] = NULL;
 						if(!xfree)
+						{
+							/*
+							 * A nested indexed array's own storage is not freed by
+							 * nv_delete(), so unset it first, with a full scan.
+							 */
+							Namarr_t *cp;
+							if(nv_isarray(mp) && (cp=nv_arrayptr(mp)) && !array_assoc(cp) && !cp->scope)
+							{
+								array_scanprep(mp);
+								nv_unset(mp,NV_RDONLY);
+							}
 							nv_delete(mp,ap->table,0);
+						}
 					}
 					if(!array_covered((struct index_array*)ap))
 					{
@@ -1828,6 +1857,7 @@ ssize_t nv_aimax(Namval_t* np)
 void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 {
 	struct assoc_array *ap = (struct assoc_array*)nv_arrayptr(np);
+	Namarr_t *dp;
 	nvflag_t type;
 	switch(mode)
 	{
@@ -1846,6 +1876,12 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		{
 			if(!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0))
 				ap->header.nelem--;
+			/*
+			 * A nested indexed array's own storage is not freed by
+			 * nv_delete(), so unset it first, with a full scan.
+			 */
+			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
+				array_scanprep(ap->cur);
 			nv_unset(ap->cur,NV_RDONLY);
 			nv_delete(ap->cur,ap->header.table,0);
 			ap->cur = NULL;
