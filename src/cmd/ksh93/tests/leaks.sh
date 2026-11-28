@@ -871,4 +871,11 @@ DO
 DONE
 
 # ======
+
+TEST	title='compound array element created in a virtual subshell'
+DO
+	( typeset -a foo; foo[1]=(x=3) )
+DONE
+
+# ======
 exit $((Errors<125?Errors:125))

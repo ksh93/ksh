@@ -849,6 +849,19 @@ static Namfun_t *free_subshell_disciplines(Namval_t *mp, Namfun_t *saved, size_t
 }
 
 /*
+ * Return true if <np> is still on the subshell's saved-variable list. Used to
+ * make sure a parent array node has not already been freed during restore.
+ */
+static int is_saved(struct subshell *sp, Namval_t *np)
+{
+	struct Link *lp;
+	for(lp=sp->svar; lp; lp=lp->next)
+		if(lp->node==np)
+			return 1;
+	return 0;
+}
+
+/*
  * restore the variables
  */
 static void nv_restore(struct subshell *sp)
@@ -858,7 +871,8 @@ static void nv_restore(struct subshell *sp)
 	Namval_t	*mpnext;
 	Namfun_t	*fp;
 	nvflag_t	flags;
-	int		discard;
+	int		discard, orphan;
+	Namarr_t	*map;
 	sh.nv_restore = 1;
 	for(lp=sp->svar; lp; lp=lq)
 	{
@@ -885,6 +899,7 @@ static void nv_restore(struct subshell *sp)
 				ap->flags |= ARRAY_SCAN;
 		}
 		discard = 0;
+		orphan = 0;
 		if(np->nvalue==Empty)
 		{
 			if(nv_isnull(mp) && !nv_isvtree(np))
@@ -895,7 +910,20 @@ static void nv_restore(struct subshell *sp)
 			if(mp->nvalue && mp->nvalue!=Empty)
 				nv_offattr(mp,NV_NOFREE);
 			if(!nv_isarray(np) && !nv_isvtree(np))
+			{
 				discard = 1;	/* variable was unset before the subshell */
+				/*
+				 * A compound array element node that was removed from its
+				 * parent while the subshell had a saved copy is orphaned:
+				 * nv_delete() could not free it, and the parent no longer
+				 * references it. Free it after unsetting.
+				 */
+				if(mp->nvalue==Empty && np->nvmeta && is_saved(sp,(Namval_t*)np->nvmeta)
+				&& nv_isarray((Namval_t*)np->nvmeta)
+				&& (map=nv_arrayptr((Namval_t*)np->nvmeta)) && map->table
+				&& !array_assoc(map) && !nv_arraycontains((Namval_t*)np->nvmeta,mp))
+					orphan = 1;
+			}
 		}
 		else if(!np->nvalue && !nv_isarray(np) && !nv_isvtree(np))
 		{
@@ -904,9 +932,14 @@ static void nv_restore(struct subshell *sp)
 				discard = 1;
 			else if(!np->nvfun && mp->nvalue && mp->nvalue!=Empty)
 				discard = 1;
+			else if(!mp->nvalue && !mp->nvfun && np->nvmeta && is_saved(sp,(Namval_t*)np->nvmeta)
+			&& nv_isarray((Namval_t*)np->nvmeta)
+			&& (map=nv_arrayptr((Namval_t*)np->nvmeta)) && map->table
+			&& !array_assoc(map) && !nv_arraycontains((Namval_t*)np->nvmeta,mp))
+				orphan = 1;	/* removed from its parent array in the subshell */
 		}
 		else if(!nv_isarray(mp) && !nv_isvtree(mp) && mp->nvalue && np->nvalue && mp->nvalue!=np->nvalue
-			&& np->nvmeta && nv_isarray((Namval_t*)np->nvmeta))
+		&& np->nvmeta && nv_isarray((Namval_t*)np->nvmeta))
 			nv_offattr(mp,NV_NOFREE);	/* array element's value was replaced */
 		fp = mp->nvfun;  /* save the pre-restore parent scope disciplines list */
 		if(discard)
@@ -921,6 +954,13 @@ static void nv_restore(struct subshell *sp)
 		if(nv_isarray(np))
 		{
 			nv_clone(np,mp,NV_MOVE);
+			goto skip;
+		}
+		if(orphan)
+		{
+			nv_offattr(mp,NV_NOFREE);
+			if(!nv_ispredef(mp) && !mp->nvfun)
+				free(mp);
 			goto skip;
 		}
 		nv_setsize(mp,nv_size(np));
