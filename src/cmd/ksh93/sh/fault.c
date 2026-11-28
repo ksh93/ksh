@@ -904,8 +904,8 @@ static void array_notify(Namval_t *np, void *data)
 {
 	Namarr_t	*ap = nv_arrayptr(np);
 	NOT_USED(data);
-	if(ap && ap->fun)
-		(*ap->fun)(np, NULL, NV_AFREE);
+	if(ap && (ap->fun || ap->table))
+		nv_unset(np,NV_RDONLY);
 }
 
 /*
@@ -934,7 +934,18 @@ noreturn void sh_done(int sig)
 		sh_offstate(SH_ERREXIT);
 		sh_chktrap();
 	}
-	nv_scan(sh.var_tree,array_notify,NULL,NV_ARRAY,NV_ARRAY);
+	nv_deferredfree();
+	/* Free all array storage, including indexed and nested array tables. */
+	{
+		unsigned int subshell = sh.subshell;
+		char nv_restore = sh.nv_restore;
+		sh.nv_restore = 2;	/* suppress unset discipline functions and defer table frees */
+		sh.subshell = 0;	/* free tables that a virtual subshell would preserve */
+		nv_scan(sh.var_tree,array_notify,NULL,NV_ARRAY,NV_ARRAY);
+		nv_deferredfree();
+		sh.subshell = subshell;
+		sh.nv_restore = nv_restore;
+	}
 	sh_freeup();
 	if(mbwide() && sh_editor_active())
 		tty_cooked(-1);

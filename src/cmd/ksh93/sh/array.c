@@ -44,6 +44,58 @@
 #define ARRAY_CHILD		1
 #define ARRAY_NOFREE		2
 
+/*
+ * Tables that become unreachable when a virtual subshell is discarded may still
+ * be referenced by the enclosing parse or expansion until that completes. They
+ * are put on this list and freed at a safe point with nv_deferredfree().
+ */
+struct Deferred
+{
+	struct Deferred	*next;
+	Dt_t		*table;
+};
+static struct Deferred	*deferred;
+
+void nv_deferfree(Dt_t *table)
+{
+	struct Deferred *dp = sh_malloc(sizeof(*dp));
+	dp->table = table;
+	dp->next = deferred;
+	deferred = dp;
+}
+
+static void free_deferred_table(Dt_t *table)
+{
+	Namval_t *mp;
+	while((mp = (Namval_t*)dtfirst(table)))
+	{
+		nv_unset(mp,NV_RDONLY);
+		nv_delete(mp,table,0);
+	}
+	dtclose(table);
+}
+
+void nv_deferredfree(void)
+{
+	struct Deferred *dp;
+	unsigned int subshell;
+	char nv_restore;
+	if(!deferred)
+		return;
+	subshell = sh.subshell;
+	nv_restore = sh.nv_restore;
+	sh.subshell = 0;
+	sh.nv_restore = 1;	/* suppress unset disciplines while freeing */
+	while((dp = deferred))
+	{
+		deferred = dp->next;
+		free_deferred_table(dp->table);
+		free(dp);
+	}
+	sh.subshell = subshell;
+	sh.nv_restore = nv_restore;
+}
+
 struct index_array
 {
 	Namarr_t        header;
@@ -377,7 +429,11 @@ static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 			UNREACHABLE();
 		}
 		vpp = &(ap->val[ap->cur]);
-		if((!*vpp || *vpp==Empty) && nv_type(np) && nv_isvtree(np))
+		/*
+		 * Do not lazily create a type instance while a subshell is
+		 * being discarded or the shell is exiting (sh.nvrestore > 1)
+		 */
+		if((!*vpp || *vpp==Empty) && nv_type(np) && nv_isvtree(np) && sh.nv_restore<=1)
 		{
 			char *cp;
 			if(!ap->header.table)
@@ -609,6 +665,17 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 #if SHOPT_FIXEDARRAY
 	struct fixed_array	*fp;
 #endif /* SHOPT_FIXEDARRAY */
+	if(!string && is_associative(ap) && sh.nv_restore>1)
+	{
+		/*
+		 * Fully unsetting an associative array must also free elements whose
+		 * value is null: a subscript scan (NV_ANEXT) skips those, which would
+		 * leave the table and its elements behind.
+		 */
+		(*ap->fun)(np,NULL,NV_AFREE);
+		nv_offattr(np,NV_ARRAY);
+		goto done;
+	}
 	do
 	{
 		int xfree = (ap->fixed||is_associative(ap))?0:array_isbit(aq->bits,aq->cur,ARRAY_NOFREE);
@@ -677,10 +744,20 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			{
 				if(is_associative(ap))
 					(*ap->fun)(np, NULL, NV_AFREE);
-				else if(ap->table && (!sh.subshell || sh.subshare))
+				else if(ap->table)
 				{
-					dtclose(ap->table);
-					ap->table = NULL;
+					if(sh.nv_restore>1)
+					{
+						/* subshell-created array is being discarded; free the table later */
+						nv_deferfree(ap->table);
+						ap->table = NULL;
+					}
+					else if(!sh.subshell || sh.subshare)
+					{
+						free_deferred_table(ap->table);
+						ap->table = NULL;
+					}
+					/* else: leave the table for the parent environment */
 				}
 				nv_offattr(np,NV_ARRAY);
 			}
@@ -723,6 +800,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			nv_arraysettype(np,ap->hdr.type,nv_getsub(np),0);
 	}
 	while(!string && nv_nextsub(np));
+done:
 	if(ap)
 		ap->flags &= ~ARRAY_NOSCOPE;
 	if(nofree)
@@ -1741,25 +1819,34 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		ap->pos = NULL;
 		if(ap->header.scope)
 		{
+			Dt_t *scopetable = (Dt_t*)ap->header.scope;
 			ap->header.table = dtview(ap->header.table,NULL);
-			dtclose(ap->header.scope);
 			ap->header.scope = NULL;
+			if(sh.subshell && !sh.subshare)
+				nv_deferfree(scopetable);	/* subshell-owned; free at a safe point */
+			else
+				free_deferred_table(scopetable);
 		}
 		else
 		{
 			/* Delete and free all remaining elements; dtclose() below does not free them. */
 			if(ap->header.table)
 			{
-				Namval_t *mp;
-				while((mp = (Namval_t*)dtfirst(ap->header.table)))
+				if(sh.nv_restore>1)
+					nv_deferfree(ap->header.table);
+				else
 				{
-					nv_unset(mp,NV_RDONLY);
-					nv_delete(mp,ap->header.table,0);
+					Namval_t *mp;
+					while((mp = (Namval_t*)dtfirst(ap->header.table)))
+					{
+						nv_unset(mp,NV_RDONLY);
+						nv_delete(mp,ap->header.table,0);
+					}
+					ap->header.nelem = 0;
+					dtclose(ap->header.table);
 				}
-				ap->header.nelem = 0;
+				ap->header.table = NULL;
 			}
-			dtclose(ap->header.table);
-			ap->header.table = NULL;
 		}
 		return ap;
 	    case NV_ANEXT:
