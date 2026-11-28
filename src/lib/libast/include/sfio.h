@@ -70,8 +70,8 @@ struct _sffmt_s
 	char*		form;	/* format string to stack		*/
 	va_list		args;	/* corresponding arg list		*/
 
-	int		fmt;	/* format character			*/
 	ptrdiff_t	size;	/* object size				*/
+	int		fmt;	/* format character			*/
 	int		flags;	/* formatting flags			*/
 	ptrdiff_t	width;	/* width of field			*/
 	ptrdiff_t	precis;	/* precision required			*/

@@ -420,12 +420,12 @@ void nv_attribute(Namval_t *np,Sfio_t *out,char *prefix,int noname)
 				attr |= (NV_REF|NV_TAGGED);
 			if(typep)
 			{
-				char *cp = typep->nvname;
-				if(cp = strrchr(cp,'.'))
-					cp++;
+				char *str = typep->nvname;
+				if(str = strrchr(str,'.'))
+					str++;
 				else
-					cp = typep->nvname;
-				sfputr(out,cp,' ');
+					str = typep->nvname;
+				sfputr(out,str,' ');
 				fp = NULL;
 			}
 		}

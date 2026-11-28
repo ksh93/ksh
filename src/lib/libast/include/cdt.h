@@ -65,7 +65,6 @@ typedef int			(*Dtcompar_f)(Dt_t*,void*,void*,Dtdisc_t*);
 typedef unsigned int		(*Dthash_f)(Dt_t*,void*,Dtdisc_t*);
 typedef void*			(*Dtmemory_f)(Dt_t*,void*,size_t,Dtdisc_t*);
 typedef int			(*Dtevent_f)(Dt_t*,int,void*,Dtdisc_t*);
-typedef int			(*Dttype_f)(Dt_t*,int);
 
 struct _dtuser_s /* for application to access and use */
 {	unsigned int	lock;	/* used by dtapplock	*/
@@ -143,7 +142,6 @@ struct _dt_s
 	Dt_t*		view;	/* next on viewpath		*/
 	Dt_t*		walk;	/* dictionary being walked	*/
 	Dtuser_t*	user;	/* for user's usage		*/
-	Dttype_f	typef;	/* for binary compatibility	*/
 };
 
 /* structure to get status of a dictionary */
@@ -252,10 +250,6 @@ extern unsigned int	dtstrhash(unsigned int, void*, ssize_t);
 extern int		dtuserlock(Dt_t*, unsigned int, int);
 extern void*		dtuserdata(Dt_t*, void*, int);
 extern int		dtuserevent(Dt_t*, int, void*);
-
-/* deal with upward binary compatibility (operation bit translation, etc.) */
-extern Dt_t*		_dtopen(Dtdisc_t*, Dtmethod_t*, unsigned long);
-#define dtopen(dc,mt)	_dtopen((dc), (mt), CDT_VERSION)
 
 #if !defined(_CDTLIB_H)
 extern void*		dllmeth(const char*, const char*, unsigned long);

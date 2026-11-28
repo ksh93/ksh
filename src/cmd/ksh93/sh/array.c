@@ -201,7 +201,7 @@ static void **array_getup(Namval_t *np, Namarr_t *arp, int update)
 #if SHOPT_FIXEDARRAY
 	struct fixed_array *fp;
 #endif /* SHOPT_FIXEDARRAY */
-	int	nofree=0;
+	nvflag_t nofree=0;
 	if(!arp)
 		return &np->nvalue;
 	if(is_associative(ap))
@@ -605,7 +605,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 	void		**vpp;	/* pointer to value pointer */
 	Namval_t	*mp;
 	struct index_array *aq = (struct index_array*)ap;
-	int		scan,nofree = nv_isattr(np,NV_NOFREE);
+	nvflag_t	scan,nofree = nv_isattr(np,NV_NOFREE);
 #if SHOPT_FIXEDARRAY
 	struct fixed_array	*fp;
 #endif /* SHOPT_FIXEDARRAY */
@@ -1022,7 +1022,7 @@ Namarr_t *nv_setarray(Namval_t *np, void *(*fun)(Namval_t*,const char*,nvflag_t)
 			if(value)
 			{
 				/* nv_putval() may clear the node's NV_NOFREE attribute, so save it first */
-				int oldnofree = nv_isattr(np,NV_NOFREE);
+				nvflag_t oldnofree = nv_isattr(np,NV_NOFREE);
 				void *oldvalue = np->nvalue;
 				nv_putval(np, value, 0);
 				if(oldvalue && oldvalue!=Empty && oldvalue!=AltEmpty && !oldnofree)

@@ -1338,7 +1338,11 @@ static int hist_exceptf(Sfio_t* fp, int type, void *data, Sfdisc_t *handle)
 					}
 					return -1;
 				}
+				if(F_dupfd_cloexec == F_DUPFD)
+					fcntl(oldfd,F_SETFD,FD_CLOEXEC);
 			}
+			else if(O_cloexec == 0)
+				fcntl(oldfd,F_SETFD,FD_CLOEXEC);
 			if (relock)
 			{
 				if (hist_setlock(oldfd,F_WRLCK) < 0)
@@ -1350,8 +1354,6 @@ static int hist_exceptf(Sfio_t* fp, int type, void *data, Sfdisc_t *handle)
 				hp->histlockfd = oldfd;
 				hp->histlockcnt = lockcnt;
 			}
-			if(!(sh.fdstatus[oldfd]&IOCLEX))
-				sh_fcntl(oldfd,F_SETFD,FD_CLOEXEC);
 			if(lseek(oldfd,0,SEEK_END) < hp->histcnt)
 			{
 				int index = hp->histind;

@@ -35,6 +35,7 @@ probe_libdir="shlib lib"
 probe_nmflags="'' -p -B"
 probe_optimize="-Os -O"
 probe_pic="-Kpic -KPIC -fpic -fPIC -pic -PIC +z +Z"
+probe_no_math_errno="-fno-math-errno"  # ksh doesn't check errno after math functions
 probe_no_protect="'-fno-stack-protector -fno-stack-protector-all' -GS-"
 probe_no_strict_aliasing="-fno-strict-aliasing"
 probe_readonly="-R -Krodata -xMerge -Wa,-r"
@@ -144,6 +145,7 @@ libpp=
 makeoptions=
 nmedit=
 nmflags=
+no_math_errno=
 no_protect=
 no_strict_aliasing=
 optimize=
@@ -1435,6 +1437,19 @@ then	e=`wc -c < e`
 		esac
 	done
 
+	eval set x $probe_no_math_errno
+	while	:
+	do	shift
+		case $# in
+		0)	break ;;
+		esac
+		rm -f warn.$obj
+		$cc $1 -c warn.$src 2>e && test -f warn.$obj || continue
+		case $(wc -c < e) in
+		$e)	no_math_errno=$1; break ;;
+		esac
+	done
+
 	eval set x $probe_no_protect
 	while	:
 	do	shift
@@ -1990,6 +2005,7 @@ CC_MAKE_OPTIONS=$makeoptions
 CC_NM=$nm
 CC_NMEDIT=$nmedit
 CC_NMFLAGS=$nmflags
+CC_NOMATHERRNO=$no_math_errno
 CC_NOPROTECT=$no_protect
 CC_NOSTRICTALIASING=$no_strict_aliasing
 CC_OPTIMIZE=$optimize
@@ -2093,6 +2109,7 @@ case $CC_NMEDIT in
 esac
 echo CC.NMEDIT ="$CC_NMEDIT"
 echo CC.NMFLAGS = $CC_NMFLAGS
+echo CC.NOMATHERRNO = $CC_NOMATHERRNO
 echo CC.NOPROTECT = $CC_NOPROTECT
 echo CC.NOSTRICTALIASING = $CC_NOSTRICTALIASING
 echo CC.OPTIMIZE = $CC_OPTIMIZE

@@ -62,8 +62,6 @@ typedef struct edit
 	int	e_eof;
 	int	e_lnext;
 	int	e_plen;		/* length of prompt string */
-	char	e_crlf;		/* zero if cannot return to beginning of line */
-	char	e_keytrap;	/* set when in keytrap */
 	int	e_llimit;	/* line length limit */
 	int	e_hline;	/* current history line number */
 	int	e_hloff;	/* line number offset for command */
@@ -88,11 +86,16 @@ typedef struct edit
 	char	*e_prompt;	/* pointer to trimmed final line of PS1 prompt, used when redrawing command line */
 	genchar	*e_killbuf;	/* pointer to delete buffer */
 	char	e_search[MAXEXTLINE+1]; /* search string (external form) */
+	char	e_crlf;		/* zero if cannot return to beginning of line */
+	char	e_keytrap;	/* set when in keytrap */
+	char	e_inmacro;	/* processing macro expansion */
+	char	e_macro[4];	/* macro buffer */
 	genchar	*e_physbuf;	/* temporary workspace buffer */
 	int	e_lbuf[MAXLINE];	/* look-ahead buffer */
 	int	e_fd;		/* file descriptor */
 	int	e_ttyspeed;	/* line speed, also indicates tty parameters are valid */
 	int	e_tabcount;
+	int32_t e_col;		/* for sh_keytrap */
 #if _hdr_utime
 	ino_t	e_tty_ino;
 	dev_t	e_tty_dev;
@@ -100,14 +103,11 @@ typedef struct edit
 #endif
 	int	*e_globals;	/* global variables */
 	genchar	*e_window;	/* display window image */
-	char	e_inmacro;	/* processing macro expansion */
-	char	e_vi_insert[2];	/* for sh_keytrap */
-	int32_t e_col;		/* for sh_keytrap */
 	struct termios	e_ttyparm;      /* initial tty parameters */
 	struct termios	e_nttyparm;     /* raw tty parameters */
 	struct termios e_savetty;	/* saved terminal state */
 	int	e_savefd;	/* file descriptor for saved terminal state */
-	char	e_macro[4];	/* macro buffer */
+	char	e_vi_insert[2];	/* for sh_keytrap */
 	void	*e_vi;		/* vi specific data */
 	void	*e_emacs;	/* emacs specific data */
 	char	*e_stkptr;	/* saved stack pointer */

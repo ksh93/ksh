@@ -571,7 +571,7 @@ tmxdate(const char* s, char** e, Time_t now)
 				Time_t	tt;
 				char	hit[60];
 				char	mon[13];
-				char	day[7];
+				char	hodiern[7];
 
 				state |= CRON;
 				flags = 0;
@@ -646,7 +646,7 @@ tmxdate(const char* s, char** e, Time_t now)
 				 * day of week
 				 */
 
-				if ((k = range(t, &t, day, 0, 6)) < 0)
+				if ((k = range(t, &t, hodiern, 0, 6)) < 0)
 					break;
 				if (k)
 					flags |= WDAY;
@@ -682,12 +682,12 @@ tmxdate(const char* s, char** e, Time_t now)
 						{
 							if ((flags & (MDAY|WDAY)) == (MDAY|WDAY))
 							{
-								if (hit[j] && day[k])
+								if (hit[j] && hodiern[k])
 									break;
 							}
 							else if ((flags & MDAY) && hit[j])
 								break;
-							else if ((flags & WDAY) && day[k])
+							else if ((flags & WDAY) && hodiern[k])
 								break;
 							if (++j > 28)
 							{

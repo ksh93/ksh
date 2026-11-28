@@ -7,7 +7,6 @@ find \- fastfind algorithm interface
 #include <find.h>
 
 void* findopen(const char* \fIpattern\fP);
-char* findnext(void* \fIhandle\fP);
 void findclose(void* \fIhandle\fP);
 .ft
 .fi
@@ -28,14 +27,6 @@ stream for the
 .I ksh
 file pattern
 .IR pattern .
-\f[CB]findnext\fP
-returns the next pathname that matches the pattern specified by
-.IR handle .
-\f[CB]findnext\fP
-returns
-\f[CB]0\fP
-when no more pathnames match the pattern.
-Finally,
 \f[CB]findclose\fP
 closes the
 .I fastfind

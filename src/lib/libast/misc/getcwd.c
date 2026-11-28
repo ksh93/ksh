@@ -132,9 +132,9 @@ pushdir(struct dirlist* d, char* dots, char* path, char* end)
  *
  * a few environment variables are checked before the search algorithm
  * return value is placed in buf of len chars
- * if buf is 0 then space is allocated via malloc() with
+ * if buf is NULL then space is allocated via malloc() with
  * len extra chars after the path name
- * 0 is returned on error with errno set as appropriate
+ * NULL is returned on error with errno set as appropriate
  */
 
 char*

@@ -90,9 +90,9 @@ typedef struct State_s
 	Asolock_f		lockf;
 	Asoerror_f		errorf;
 	uintmax_t		hung;
-	unsigned int		hung2;
 	void*			data;
 	pid_t			pid;
+	unsigned int		hung2;
 } State_t;
 
 static unsigned int		_aso_data_signal;
@@ -133,7 +133,7 @@ static Asometh_t*	method[] =
 
 static State_t			state =
 {
-	ASO_METHOD, ASO_LOCKF
+	.meth = ASO_METHOD, .lockf = ASO_LOCKF
 };
 
 static COLD int

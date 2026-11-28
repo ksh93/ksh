@@ -67,8 +67,8 @@ typedef struct Uniq_s
 
 #include <dlldefs.h>
 
-static char		bin[] = "bin";
-static char		lib[] = "lib";
+static char		bin_str[] = "bin";
+static char		lib_str[] = "lib";
 
 /*
  * we need a sibling dir in PATH to search for dlls
@@ -153,10 +153,10 @@ dllinfo(void)
 				}
 			}
 		}
-		if (!info.sibling[0] || streq(info.sibling[0], bin))
-			info.sibling[0] = bin;
-		if (!streq(info.sibling[0], lib))
-			info.sibling[1] = lib;
+		if (!info.sibling[0] || streq(info.sibling[0], bin_str))
+			info.sibling[0] = bin_str;
+		if (!streq(info.sibling[0], lib_str))
+			info.sibling[1] = lib_str;
 		if (!info.env)
 			info.env = "LD_LIBRARY_PATH";
 		info.prefix = astconf("LIBPREFIX", NULL, NULL);
@@ -410,7 +410,7 @@ dllsread(Dllscan_t* scan)
 				if (*p == '/')
 					scan->pp = p;
 			scan->pe = p;
-			if (*scan->sp == bin)
+			if (*scan->sp == bin_str)
 				scan->off = sfprintf(scan->tmp, "%-.*s", scan->pe - scan->pb, scan->pb);
 			else
 				scan->off = sfprintf(scan->tmp, "%-.*s/%s", scan->pp - scan->pb, scan->pb, *scan->sp);

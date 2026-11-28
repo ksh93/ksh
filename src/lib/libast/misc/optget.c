@@ -96,7 +96,7 @@ typedef struct Help_s
 	const char*	name;		/* builtin help name		*/
 	int		style;		/* STYLE_*			*/
 	const char*	text;		/* --? text			*/
-	unsigned int	size;		/* strlen text			*/
+	size_t		size;		/* strlen text			*/
 } Help_t;
 
 typedef struct Font_s

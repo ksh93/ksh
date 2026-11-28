@@ -49,7 +49,6 @@ typedef int (*Shbltin_f)(int, char**, Shbltin_t*);
 
 struct Shbltin_s
 {
-	Shell_t*	shp;
 	void*		ptr;
 	int		(*shrun)(int, char**);
 	int		(*shtrap)(const char*, int);

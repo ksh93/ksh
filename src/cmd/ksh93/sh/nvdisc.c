@@ -356,14 +356,14 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 		{
 			/* nv_putv may throw a shell error and longjmp; catch to restore state */
 			struct checkpt chk;
-			int jv;
+			int jv2;
 			sh_pushcontext(&chk, SH_JMPFUN);
-			jv = sigsetjmp(chk.buff, 0);
-			if (!jv)
+			jv2 = sigsetjmp(chk.buff, 0);
+			if (!jv2)
 				nv_putv(np,cp,flags|NV_RDONLY,handle);
 			sh_popcontext(&chk);
-			if (jmpval < jv)
-				jmpval = jv;  /* siglongjmp at 'done' */
+			if (jmpval < jv2)
+				jmpval = jv2;  /* siglongjmp at 'done' */
 		}
 		nv_unset(SH_VALNOD,0);
 		/* restore everything but the nvlink field */

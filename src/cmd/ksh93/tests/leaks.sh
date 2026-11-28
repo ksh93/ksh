@@ -770,13 +770,19 @@ DONE
 # ======
 # A script file without a #! path is executed by reinitialising the shell in a
 # forked child instead of starting a new shell (see sh_reinit()). Check that
-# repeatedly executing such a script does not leak memory.
+# repeatedly executing such a script does not leak memory. This test isn't
+# compatible with gcov profile generation.
 #
 # Also assign the result of a command substitution before reinitialising
 # (_ri_dummy=$(true)), as that marks the variable as not owning its value
 # (NV_NOFREE), which previously made sh_reinit() skip freeing the variable
 # node.
-if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]]
+has_gcov() {
+	whence -q readelf || return 0  # Skip if readelf cannot validate the binary
+	[[ -n $(readelf -s "$SHELL" | grep "__gcov") ]] && return 0
+	return 1
+}
+if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]] && ! has_gcov
 then	cat > reinit_loop.sh <<-'EOF'
 	if	[[ -v _ri_initial_mem ]]
 	then	_ri_n=$((_ri_n + 1))

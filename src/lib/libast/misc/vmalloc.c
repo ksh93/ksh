@@ -10,6 +10,7 @@
 *         (with md5 checksum 84283fa8859daf213bdda5a9f8d1be1d)         *
 *                                                                      *
 *                  Martijn Dekker <martijn@inlv.org>                   *
+*            Johnothan King <johnothanking@protonmail.com>             *
 *                                                                      *
 ***********************************************************************/
 
@@ -36,7 +37,7 @@ typedef struct Vmblock
 /*
  * Helper function for failure handling.
  */
-static void *fail(Vmalloc_t *vm, size_t size)
+static COLD void *fail(Vmalloc_t *vm, size_t size)
 {
 	if (vm->outofmemory)
 		(*vm->outofmemory)(size); /* may abort or longjmp */

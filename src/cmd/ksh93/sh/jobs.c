@@ -85,8 +85,10 @@ struct jobsave
 
 static struct jobsave *job_savelist;
 static int njob_savelist;
-static struct process *pwfg;
 static int jobfork;
+#if !SHOPT_BGX
+static struct process *pwfg;
+#endif /* !SHOPT_BGX */
 
 pid_t	pid_fromstring(char *str)
 {
@@ -1400,7 +1402,9 @@ int	job_wait(pid_t pid)
 		if(pw->p_pgrp && job.parent!= (pid_t)-1)
 			job_set(job_byjid(jobid));
 	}
+#if !SHOPT_BGX
 	pwfg = pw;
+#endif /* !SHOPT_BGX */
 #ifdef DEBUG
 	sfprintf(sfstderr,"ksh: job line %4d: wait PID=%jd critical=%d job=%d PID=%jd\n",__LINE__,(Sflong_t)sh.current_pid,job.in_critical,jobid,(Sflong_t)pid);
 	if(pw)
@@ -1497,7 +1501,9 @@ int	job_wait(pid_t pid)
 	}
 	if(intr && (sh.trapnote & SH_SIGTRAPBITS))
 		sh.exitval = 1;
+#if !SHOPT_BGX
 	pwfg = NULL;
+#endif /* !SHOPT_BGX */
 	job_unlock();
 	if(pid==1)
 		return nochild;

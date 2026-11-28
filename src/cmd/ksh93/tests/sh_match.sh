@@ -1116,7 +1116,7 @@ function _checkmatch  # <lineno> [ --glob ] <string> <pattern> [ <expected group
 alias checkmatch='_checkmatch "$LINENO"'
 
 # All of the tests below already passed before #207 was fixed. The tests
-# were designed to add to our regression test converage in the area of
+# were designed to add to our regression test coverage in the area of
 # repetitions and to verify that the recursion-avoiding rewrite of the
 # repetition handling code doesn't introduce regressions.
 

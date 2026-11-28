@@ -92,7 +92,7 @@ static const char Omsg[] = "out of memory while growing stack\n";
 /*
  * default overflow exception
  */
-static noreturn void overflow(size_t n)
+static COLD noreturn void overflow(size_t n)
 {
 	NoP(n);
 	write(2,Omsg, sizeof(Omsg)-1);
