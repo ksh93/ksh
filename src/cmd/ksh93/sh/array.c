@@ -1747,15 +1747,17 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		}
 		else
 		{
-			/* Delete any remaining elements; dtclose() below does not free them. */
+			/* Delete and free all remaining elements; dtclose() below does not free them. */
 			if(ap->header.table)
 			{
-				ap->cur = NULL;	/* start the scan at the first element, not the current one */
-				while(nv_associative(np,NULL,NV_ANEXT))
-					nv_associative(np,NULL,NV_ADELETE);
+				Namval_t *mp;
+				while((mp = (Namval_t*)dtfirst(ap->header.table)))
+				{
+					nv_unset(mp,NV_RDONLY);
+					nv_delete(mp,ap->header.table,0);
+				}
+				ap->header.nelem = 0;
 			}
-			if(ap->header.nelem==0 && (ap->cur=nv_search("0",ap->header.table,0)))
-				nv_associative(np,NULL,NV_ADELETE);
 			dtclose(ap->header.table);
 			ap->header.table = NULL;
 		}
