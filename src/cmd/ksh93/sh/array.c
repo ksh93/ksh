@@ -342,6 +342,21 @@ static int array_simple_table(Namarr_t *ap)
 	return 1;
 }
 
+int nv_arraycontains(Namval_t *pp, Namval_t *mp)
+{
+	Namarr_t *ap = nv_arrayptr(pp);
+	struct index_array *aq = (struct index_array*)ap;
+	ssize_t i;
+	if(!ap || is_associative(ap))
+		return 1;	/* do not claim absence for associative arrays */
+	if(ap->table && nv_search(nv_name(mp),ap->table,0)==mp)
+		return 1;
+	for(i=0; i<aq->maxi; i++)
+		if(aq->val[i]==(void*)mp)
+			return 1;
+	return 0;
+}
+
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 {
 	struct index_array	*ap = (struct index_array*)arp;

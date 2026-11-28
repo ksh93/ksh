@@ -297,6 +297,7 @@ extern int		nv_clone(Namval_t*, Namval_t*, nvflag_t);
 extern void		*nv_context(Namval_t*);
 extern Namval_t		*nv_create(const char*, Dt_t*, nvflag_t,Namfun_t*);
 extern void		nv_delete(Namval_t*, Dt_t*, nvflag_t);
+extern int		nv_arraycontains(Namval_t*, Namval_t*);
 extern void		nv_deferfree(Dt_t*);
 extern void		nv_deferredfree(void);
 extern Dt_t		*nv_dict(Namval_t*);
