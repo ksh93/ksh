@@ -573,8 +573,9 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 {
 	char		*name;
 	int		aflag=tp->aflag;
-	Namval_t	*table;
-	if(nv_isnull(np))
+	Namval_t	*table, *savedarr;
+	savedarr = (nv_isarray(np) && !nv_arrayptr(np)) ? sh_subsavedarray(np) : np;
+	if(nv_isnull(np) && !(savedarr!=np && nv_arrayptr(savedarr)))
 	{
 		if(!np->nvflag)
 			return;
@@ -627,6 +628,42 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	if(nv_isarray(np) && nv_arrayptr(np))
 	{
 		nv_outnode(np,iop,-1,0);
+		sfwrite(iop,")\n",2);
+	}
+	else if(nv_isarray(np) && (table=savedarr) && nv_arrayptr(table))
+	{
+		/* The live array discipline is in a saved subshell scope; print its live members. */
+		char		*full, *sub, *leaf;
+		Namval_t	*x;
+		size_t		len;
+		int		first = 1, firstsub = 1;
+		sfputc(iop,'(');
+		nv_putsub(table,NULL,0,ARRAY_SCAN);
+		while((sub = nv_getsub(table)))
+		{
+			sfprintf(sh.strbuf,"%s[%s]",nv_name(np),sub);
+			full = sh_struse(sh.strbuf);
+			len = strlen(full);
+			if(!firstsub)
+				sfputc(iop,' ');
+			firstsub = 0;
+			sfprintf(iop,"[%s]=(",sh_fmtq(sub));
+			first = 1;
+			for(x=(Namval_t*)dtfirst(sh.var_tree); x; x=(Namval_t*)dtnext(sh.var_tree,x))
+			{
+				if(x->nvname && strncmp(x->nvname,full,len)==0 && x->nvname[len]=='.'
+				&& !strchr(leaf=x->nvname+len+1,'.') && !strchr(leaf,'['))
+				{
+					if(!first)
+						sfputc(iop,';');
+					first = 0;
+					sfprintf(iop,"%s=%s",leaf,sh_fmtq(nv_getval(x) ? nv_getval(x) : ""));
+				}
+			}
+			sfputc(iop,')');
+			if(!nv_nextsub(table))
+				break;
+		}
 		sfwrite(iop,")\n",2);
 	}
 	else

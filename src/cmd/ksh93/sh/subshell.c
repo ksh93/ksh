@@ -588,6 +588,27 @@ void sh_subfork(void)
 	}
 }
 
+/*
+ * Return the innermost saved subshell copy of <np> that is an array, or
+ * <np> itself if there is none.
+ */
+Namval_t *sh_subsavedarray(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	Namval_t	*mp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+		for(lp = sp->svar; lp; lp = lp->next)
+		{
+			if(lp->node != np)
+				continue;
+			mp = (Namval_t*)&lp->dict;
+			if(nv_arrayptr(mp))
+				return mp;
+		}
+	return np;
+}
+
 int nv_subsaved(Namval_t *np, nvflag_t flags)
 {
 	struct subshell	*sp;

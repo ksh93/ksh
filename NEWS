@@ -13,6 +13,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   in a virtual subshell could lose its values if the variable had the same
   name as in the parent shell environment.
 
+- Fixed typeset -p not displaying compound array values after an array was
+  unset and redeclared in nested virtual subshells.
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,
