@@ -548,6 +548,16 @@ DO
 DONE
 
 # ======
+# Converting an associative array to upper or lower case leaked the old element values.
+TEST	title='case mapping of associative array values'
+DO
+	typeset -A -u tvar=( [x]=$longval )
+	unset tvar
+	typeset -A -l tvar=( [x]=$longval )
+	unset tvar
+DONE
+
+# ======
 # Assigning to a binary variable leaked the buffer holding the previous value.
 b=VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4gMDEyMzQ1Njc4OWFiY2RlZiE=
 TEST	title='reassign a binary variable'
