@@ -548,6 +548,24 @@ DO
 DONE
 
 # ======
+# Assigning to a binary variable leaked the buffer holding the previous value.
+b=VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4gMDEyMzQ1Njc4OWFiY2RlZiE=
+TEST	title='reassign a binary variable'
+DO
+	typeset -b tvar=$b
+	tvar=$b
+	unset tvar
+DONE
+
+TEST	title='append to a binary variable'
+DO
+	typeset -b tvar=$b
+	tvar+=$b
+	unset tvar
+DONE
+unset b
+
+# ======
 # Former leaks involving shell discipline functions in combinating with subshells
 
 TEST title='assign to a variable with shell disciplines in a subshell'
