@@ -483,6 +483,24 @@ int sh_is_subtmpfile(const char *path)
 }
 
 /*
+ * Discard the state of a virtual subshell after it forks into a real one.
+ * Its state will never be restored, so release its path list references.
+ */
+static void subshell_discard(void)
+{
+	struct subshell *sp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+	{
+		if(sp->pathlist)
+		{
+			path_delete(sp->pathlist);
+			sp->pathlist = NULL;
+		}
+	}
+	subshell_data = NULL;
+}
+
+/*
  * This routine creates a temp file if necessary, then forks a virtual subshell into a real subshell.
  * The parent routine longjmps back to sh_subshell()
  * The child continues possibly with its standard output replaced by temp file
@@ -558,7 +576,7 @@ void sh_subfork(void)
 				}
 			}
 		}
-		subshell_data = NULL;
+		subshell_discard();
 		sh.subshell = 0;
 		/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
 		sp->subpid=0;
@@ -1408,7 +1426,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	if(sh.subshell==0)	/* we must have forked with sh_subfork(); this is the child process */
 	{
-		subshell_data = sp->prev;
+		subshell_discard();
 		sh_popcontext(&checkpoint);
 		/* disarm critical signal region */
 		sh.sigcritical = 0;
