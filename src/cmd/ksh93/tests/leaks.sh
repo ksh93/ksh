@@ -812,7 +812,8 @@ DONE
 # Also assign the result of a command substitution before reinitialising
 # (_ri_dummy=$(true)), as that marks the variable as not owning its value
 # (NV_NOFREE), which previously made sh_reinit() skip freeing the variable
-# node.
+# node. Perform a pattern match as well, which allocates the .sh.match
+# Vmalloc region that sh_reinit() used to leak.
 if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]]
 then	cat > reinit_loop.sh <<-'EOF'
 	if	[[ -v _ri_initial_mem ]]
@@ -821,6 +822,7 @@ then	cat > reinit_loop.sh <<-'EOF'
 		_ri_n=0
 	fi
 	_ri_dummy=$(true)
+	[[ abc == a* ]]
 	export _ri_initial_mem _ri_n
 	if	(( _ri_n < 1000 ))
 	then	exec "$0"
