@@ -344,6 +344,19 @@ static int array_simple_table(Namarr_t *ap)
 	return 1;
 }
 
+/*
+ * Clear the ARRAY_NOFREE attribute from all elements of an indexed array.
+ */
+void nv_arrayclrfree(Namval_t *np)
+{
+	Namarr_t	*ap = nv_arrayptr(np);
+	struct index_array *aq = (struct index_array*)ap;
+	ssize_t		i;
+	if(ap && !is_associative(ap))
+		for(i=0; i<aq->maxi; i++)
+			array_clrbit(aq->bits,i,ARRAY_NOFREE);
+}
+
 int nv_arraycontains(Namval_t *pp, Namval_t *mp)
 {
 	Namarr_t *ap = nv_arrayptr(pp);
@@ -613,39 +626,58 @@ static Namfun_t *array_clone(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_
 	do
 	{
 		name = nv_getsub(np);
-		nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
-		mq = NULL;
-		if(nq=nv_opensub(np))
-			mq = nv_search(name,ap->table,NV_ADD);
-		if(nq && (((flags&NV_COMVAR) && nv_isvtree(nq)) || nv_isarray(nq)))
+		nq = nv_opensub(np);
+		if(nq && (nv_isarray(nq) || ((flags&NV_COMVAR) && nv_isvtree(nq))))
 		{
-			mq->nvalue = NULL;
-			if(!is_associative(ap))
-				ar->val[ar->cur] = mq;
-			nv_clone(nq,mq,flags);
-		}
-		else if(flags&NV_ARRAY)
-		{
-			if((flags&NV_NOFREE) && !is_associative(ap))
-				array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
-			else if(nq && (flags&NV_NOFREE))
+			nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
+			if((mq = ap->table ? nv_search(name,ap->table,NV_ADD) : NULL))
 			{
-				mq->nvalue = nq->nvalue;
-				nv_onattr(nq,NV_NOFREE);
+				mq->nvalue = NULL;
+				if(!is_associative(ap))
+					ar->val[ar->cur] = mq;
+				nv_clone(nq,mq,flags);
 			}
 		}
-		else if(nv_isattr(np,NV_INTEGER))
+		else if((flags&NV_ARRAY) && (flags&NV_NOFREE) && !is_associative(ap) && nq && nv_isvtree(nq))
 		{
-			Sfdouble_t d= nv_getnum(np);
-			if(!is_associative(ap))
-				ar->val[ar->cur] = NULL;
-			nv_putval(mp,(char*)&d,NV_LDOUBLE);
+			/*
+			 * Share the compound element node instead of creating a
+			 * redundant clone table node, and keep it until the restore.
+			 */
+			ar->cur = aq->cur;
+			ar->val[ar->cur] = nq;
+			array_setbit(ar->bits,ar->cur,ARRAY_CHILD);
+			array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
+			if(ap->table)
+				dtinsert(ap->table,nq);
 		}
 		else
 		{
-			if(!is_associative(ap))
-				ar->val[ar->cur] = NULL;
-			nv_putval(mp,nv_getval(np),NV_RDONLY);
+			nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
+			mq = ap->table ? nv_search(name,ap->table,NV_ADD) : NULL;
+			if(flags&NV_ARRAY)
+			{
+				if((flags&NV_NOFREE) && !is_associative(ap))
+					array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
+				else if(nq && (flags&NV_NOFREE) && mq)
+				{
+					mq->nvalue = nq->nvalue;
+					nv_onattr(nq,NV_NOFREE);
+				}
+			}
+			else if(nv_isattr(np,NV_INTEGER))
+			{
+				Sfdouble_t d= nv_getnum(np);
+				if(!is_associative(ap))
+					ar->val[ar->cur] = NULL;
+				nv_putval(mp,(char*)&d,NV_LDOUBLE);
+			}
+			else
+			{
+				if(!is_associative(ap))
+					ar->val[ar->cur] = NULL;
+				nv_putval(mp,nv_getval(np),NV_RDONLY);
+			}
 		}
 		aq->header.flags |= ARRAY_NOSCOPE;
 	}

@@ -954,5 +954,13 @@ DO
 	unset a
 DONE
 
+TEST	title='compound array element lookup in a command substitution'
+DO
+	compound -a tarr
+	tarr[1].text=$longval
+	got=$(typeset + tarr[2])
+	unset tarr
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))
