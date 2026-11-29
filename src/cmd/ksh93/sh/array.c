@@ -822,6 +822,16 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 						free_deferred_table(ap->table);
 						ap->table = NULL;
 					}
+					else if(sh.nv_restore && !ap->scope)
+					{
+						/*
+						 * The parent array is being restored from its saved
+						 * copy, which replaces this table. Its compound members
+						 * may be shared, so free only the table structure.
+						 */
+						dtclose(ap->table);
+						ap->table = NULL;
+					}
 					/* else: leave the table for the parent environment */
 				}
 				nv_offattr(np,NV_ARRAY);

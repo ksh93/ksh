@@ -449,7 +449,7 @@ fi
 	done
 	[[ ${a1[70].text} == hello ]]
 EOF
-} 2> /dev/null
+}
 (( $? )) && err_exit  'typeset + a[i] not working'
 
 typeset groupDB="" userDB=""
