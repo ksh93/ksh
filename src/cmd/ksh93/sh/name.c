@@ -2015,8 +2015,6 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 			/* delay free in case <sp> points into free region */
 			tofree = *vpp;
 		}
-		if(nv_isattr(np,NV_BINARY) && !(flags&NV_RAW))
-			tofree = NULL;
 		if(nv_isattr(np,NV_LJUST|NV_RJUST) && nv_isattr(np,NV_LJUST|NV_RJUST)!=(NV_LJUST|NV_RJUST))
 			noreuse = 1;
 		if(!sp)
@@ -2036,7 +2034,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				{
 					if(tofree)
 					{
-						free((void*)tofree);
+						free(tofree);
 						nv_offattr(np,NV_NOFREE);
 					}
 					*vpp = (void*)sp;
@@ -2056,6 +2054,8 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				if(size <= oldsize)
 				{
 					nv_setsize(np,size);
+					if(tofree && tofree!=Empty && tofree!=AltEmpty)
+						free(tofree);
 					return;
 				}
 				dot = (size_t)base64decode(sp,dot, NULL, cp+oldsize, size-oldsize,NULL);
@@ -2064,6 +2064,8 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 					nv_setsize(np,dot);
 				else if(nv_isattr(np,NV_ZFILL) && (size>dot))
 					memset(&cp[dot],0,size-dot);
+				if(tofree && tofree!=Empty && tofree!=AltEmpty)
+					free(tofree);
 				return;
 			}
 			else
@@ -2108,7 +2110,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				{
 					if(!noreuse && tofree && tofree!=Empty && tofree!=AltEmpty)
 					{
-						cp = (char*)sh_realloc((void*)tofree, dot+append+1);
+						cp = (char*)sh_realloc(tofree, dot+append+1);
 						tofree = NULL;
 					}
 					else
@@ -2142,7 +2144,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 		if(flags&NV_APPEND)
 			stkseek(sh.stk,offset);
 		if(tofree && tofree!=Empty && tofree!=AltEmpty)
-			free((void*)tofree);
+			free(tofree);
 	}
 	if(!was_local && ((flags&NV_EXPORT) || nv_isattr(np,NV_EXPORT)))
 		env_change();
