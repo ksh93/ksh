@@ -1208,6 +1208,7 @@ then	for src in \
 		'typeset -A a; a[one]=1 a[two]=2 a[three]=3' \
 		'typeset -A a=([1]=(x=ok) [2]=(x=no)); : ${a[bar].x}' \
 		'typeset -A a; a[one]=1; a[two]=2; (a[two]=herewego); :' \
+		'compound -a a1; integer i; for ((i=1; i<4; i++)); do [[ "$(typeset + a1[i])" == "" ]] && a1[i].text=hello; done' \
 		'got=$(typeset -a a; a[1]=( (1 2) ); :)' \
 		'got=$(typeset -A x; : "${x[b]=${x[b]}new}")' \
 		'typeset -A x; ( x[abc]=long; typeset -A x ); :' \
