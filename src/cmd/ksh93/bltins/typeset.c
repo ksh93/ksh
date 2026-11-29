@@ -832,16 +832,17 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 			}
 			if(troot==sh.var_tree)
 			{
-				if(sh.subshell && !sh.subshare)
+				if(sh.subshell && !sh.subshare && !tp->pflag)
 				{
 					/*
 					 * Create local scope for virtual subshell. Variables with discipline functions
-					 * (LC_*, LINENO, etc.) need to be cloned, as moving them will remove the discipline.
+					 * need to be cloned as moving them removes the discipline. Arrays and compound
+					 * variables are scoped by assignment and must not be moved here.
 					 */
 					if((flag&NV_ARRAY) && !sh.envlist && !nv_isnull(np))
 						sh_subfork();	/* work around https://github.com/ksh93/ksh/issues/409 */
-					else
-						sh_assignok(np, !nv_isattr(np,NV_NODISC|NV_ARRAY) && !nv_isvtree(np));
+					else if(!nv_isattr(np,NV_NODISC|NV_ARRAY) && !nv_isvtree(np))
+						sh_assignok(np,1);
 				}
 				if(iarray)
 				{

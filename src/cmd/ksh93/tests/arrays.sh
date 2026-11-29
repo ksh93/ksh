@@ -710,6 +710,77 @@ unset foo
 (typeset -A foo; foo=([bar]=baz [lorem]=ipsum))
 [[ -n ${ typeset -p foo; } ]] && err_exit 'Associative array leaks out of subshell'
 
+# Redeclaring a compound array in nested virtual subshells must not lose
+# values if the variable has the same name as in the parent environment.
+exp='typeset -C -a tarr=([1]=(text=five))
+typeset -C -a tarr=([1]=(text=four))
+typeset -C -a tarr=([1]=(text=three))
+typeset -C -a tarr=([1]=(text=two))
+typeset -C -a tarr=([1]=(text=one))'
+got=$(
+	compound -a tarr
+	tarr[1].text=one
+	(
+		compound -a tarr
+		tarr[1].text=two
+		(
+			compound -a tarr
+			tarr[1].text=three
+			(
+				compound -a tarr
+				tarr[1].text=four
+				(
+					compound -a tarr
+					tarr[1].text=five
+					typeset -p tarr
+				)
+				typeset -p tarr
+			)
+			typeset -p tarr
+		)
+		typeset -p tarr
+	)
+	typeset -p tarr
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value lost in nested virtual subshell' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
+# Same, with the variable unset before each redeclaration.
+exp='five four three two one'
+got=$(
+	compound -a tarr
+	tarr[1].text=one
+	(
+		unset tarr
+		compound -a tarr
+		tarr[1].text=two
+		(
+			unset tarr
+			compound -a tarr
+			tarr[1].text=three
+			(
+				unset tarr
+				compound -a tarr
+				tarr[1].text=four
+				(
+					unset tarr
+					compound -a tarr
+					tarr[1].text=five
+					print -rn -- "${tarr[1].text} "
+				)
+				print -rn -- "${tarr[1].text} "
+			)
+			print -rn -- "${tarr[1].text} "
+		)
+		print -rn -- "${tarr[1].text} "
+	)
+	print -r -- "${tarr[1].text}"
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value lost in nested virtual subshell after unset' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
 # ======
 # Multidimensional associative arrays shouldn't be created with an extra 0 element
 unset foo
