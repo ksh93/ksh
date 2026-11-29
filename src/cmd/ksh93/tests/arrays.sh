@@ -781,6 +781,46 @@ got=$(
 	"(expected status 0 and $(printf %q "$exp")," \
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
 
+# Also check that typeset -p displays the unset-and-redeclared arrays correctly.
+exp=$'typeset -C -a tarr=([1]=(text=five))\n'\
+$'typeset -C -a tarr=([1]=(text=four))\n'\
+$'typeset -C -a tarr=([1]=(text=three))\n'\
+$'typeset -C -a tarr=([1]=(text=two))\n'\
+$'typeset -C -a tarr=([1]=(text=one))'
+e=0
+got=$("$SHELL" -c '
+	compound -a tarr
+	tarr[1].text=one
+	(
+		unset tarr
+		compound -a tarr
+		tarr[1].text=two
+		(
+			unset tarr
+			compound -a tarr
+			tarr[1].text=three
+			(
+				unset tarr
+				compound -a tarr
+				tarr[1].text=four
+				(
+					unset tarr
+					compound -a tarr
+					tarr[1].text=five
+					typeset -p tarr
+				)
+				typeset -p tarr
+			)
+			typeset -p tarr
+		)
+		typeset -p tarr
+	)
+	typeset -p tarr
+' 2>&1) || e=$?
+[[ e -eq 0 && $got == "$exp" ]] || err_exit 'compound array value not printed in nested virtual subshell after unset' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
 # ======
 # Multidimensional associative arrays shouldn't be created with an extra 0 element
 unset foo
