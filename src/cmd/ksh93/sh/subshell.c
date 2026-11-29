@@ -484,7 +484,7 @@ int sh_is_subtmpfile(const char *path)
 
 /*
  * Discard the state of a virtual subshell after it forks into a real one.
- * Its state will never be restored, so release its path list references.
+ * Its state will never be restored, so release its saved path list and directory.
  */
 static void subshell_discard(void)
 {
@@ -496,6 +496,8 @@ static void subshell_discard(void)
 			path_delete(sp->pathlist);
 			sp->pathlist = NULL;
 		}
+		free(sp->pwd);
+		sp->pwd = NULL;
 	}
 	subshell_data = NULL;
 }
