@@ -9,6 +9,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   compound variables it contained. Example reproducer:
   typeset -A -u a=( [x]=( [y]=hello ) ); print -v a
 
+- Fixed a bug, introduced on 2020-07-25, where redeclaring a compound array
+  in a virtual subshell could lose its values if the variable had the same
+  name as in the parent shell environment.
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,
