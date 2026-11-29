@@ -980,6 +980,7 @@ static void nv_restore(struct subshell *sp)
 		if(nv_isarray(np))
 		{
 			nv_clone(np,mp,NV_MOVE);
+			nv_arrayclrfree(mp);
 			goto skip;
 		}
 		if(orphan)
