@@ -3083,10 +3083,21 @@ void nv_newattr(Namval_t *np, nvflag_t newatts, ssize_t size)
 			{
 				if(trans)
 				{
+					char *ov = mp->nvalue;
+					int owned = ov && ov!=Empty && ov!=AltEmpty && !nv_isarray(mp) && !nv_isvtree(mp)
+						&& !nv_isattr(mp,NV_NOFREE);
 					nv_disc(np, &ap->hdr,NV_POP);
 					nv_clone(np,mp,0);
 					nv_disc(np, &ap->hdr,NV_FIRST);
 					nv_offattr(mp,NV_ARRAY);
+					/* nv_clone() duplicated the value; free the replaced buffer */
+					if(owned)
+					{
+						if(np->nvalue==ov)
+							np->nvalue = mp->nvalue;
+						if(ov!=mp->nvalue)
+							free(ov);
+					}
 				}
 				nv_newattr(mp,newatts&~NV_ARRAY,size);
 			}
