@@ -2,6 +2,13 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-11-29:
+
+- Fixed a bug where applying the -u (uppercase) or -l (lowercase) attribute
+  to an associative array corrupted or destroyed any nested arrays or
+  compound variables it contained. Example reproducer:
+  typeset -A -u a=( [x]=( [y]=hello ) ); print -v a
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,

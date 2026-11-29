@@ -3081,11 +3081,20 @@ void nv_newattr(Namval_t *np, nvflag_t newatts, ssize_t size)
 			strcpy(cp, sp);
 			if(sp && (mp=nv_opensub(np)))
 			{
+				/*
+				 * Do not alter nested arrays or compound variables; the
+				 * parent array's attributes do not apply to their values.
+				 */
+				if(trans && (nv_isarray(mp) || nv_isvtree(mp)))
+				{
+					free(cp);
+					cp = NULL;
+					continue;
+				}
 				if(trans)
 				{
 					char *ov = mp->nvalue;
-					int owned = ov && ov!=Empty && ov!=AltEmpty && !nv_isarray(mp) && !nv_isvtree(mp)
-						&& !nv_isattr(mp,NV_NOFREE);
+					int owned = ov && ov!=Empty && ov!=AltEmpty && !nv_isattr(mp,NV_NOFREE);
 					nv_disc(np, &ap->hdr,NV_POP);
 					nv_clone(np,mp,0);
 					nv_disc(np, &ap->hdr,NV_FIRST);

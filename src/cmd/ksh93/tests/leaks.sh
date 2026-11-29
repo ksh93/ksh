@@ -557,6 +557,15 @@ DO
 	unset tvar
 DONE
 
+# Case mapping an array with nested arrays or compound variables leaked their tables.
+TEST	title='case mapping of nested array values'
+DO
+	typeset -A -u tvar=( [a]=( [A]=$longval ) [b]=( x=$longval ) )
+	unset tvar
+	typeset -A -l tvar=( [a]=( [A]=$longval ) [b]=( x=$longval ) )
+	unset tvar
+DONE
+
 # ======
 # Assigning to a binary variable leaked the buffer holding the previous value.
 b=VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4gMDEyMzQ1Njc4OWFiY2RlZiE=
