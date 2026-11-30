@@ -1507,10 +1507,14 @@ void sh_reinit(void)
 	/* Reset arguments */
 	if(sh.arglist)
 		sh_argreset(sh.arglist,NULL);
-	/* Do not free the old shname if sh.readscript still uses it */
-	if(sh.shname != sh.readscript)
-		free(sh.shname);
-	sh.shname = error_info.id = sh_strdup(sh.st.dolv[0]);
+	/* Free the old shname, but keep sh.readscript valid if it uses it */
+	{
+		char *oldsh = sh.shname;
+		sh.shname = error_info.id = sh_strdup(sh.st.dolv[0]);
+		if(sh.readscript == oldsh)
+			sh.readscript = sh.shname;
+		free(oldsh);
+	}
 	/* Reset traps and signals */
 	memset(sh.st.trapcom,0,(sh.st.trapmax+1)*sizeof(char*));
 	sh_sigreset(0);
