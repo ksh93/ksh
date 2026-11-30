@@ -1371,4 +1371,33 @@ then	for src in \
 fi
 
 # ======
+# The element count was one too high inside a virtual subshell after a
+# compound value was assigned to an associative array element
+typeset -A a
+a[one]=(colour=red)
+got=$( ( a[two]=(colour=green); print ${#a[@]} ) )
+[[ $got == 2 ]] || err_exit 'associative array count wrong in virtual subshell' \
+	"(expected 2, got $(printf %q "$got"))"
+exp='typeset -A a=([one]=(colour=red))'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'associative array count test lost parent element' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# A subscript lookup creates an uncounted placeholder element; deleting
+# it must not decrement the element count.
+typeset -A a
+a[one]=(colour=red)
+nameref n=a[missing]
+unset n
+exp='typeset -A a=([one]=(colour=red))'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'unsetting reference to missing assoc element lost elements' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+got=$( ( unset n; print ${#a[@]} ) )
+[[ $got == 1 ]] || err_exit 'assoc array count wrong after unsetting reference to missing element' \
+	"(expected 1, got $(printf %q "$got"))"
+unset a
+
+# ======
 exit $((Errors<125?Errors:125))

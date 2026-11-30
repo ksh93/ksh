@@ -1038,10 +1038,10 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 				np->nvflag = NV_EXPORT;
 			}
 			else
-				np->nvflag = 0;
+				np->nvflag &= NV_NOCOUNT;
 		}
 		else
-			np->nvflag &= NV_MINIMAL;
+			np->nvflag &= NV_MINIMAL|NV_NOCOUNT;
 	        nv_setsize(np,0);
 		return 1;
 	}

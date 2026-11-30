@@ -175,6 +175,7 @@ struct Namval
 #define NV_REF		((nvflag_t)1 << 14)	/* reference bit */
 #define NV_TABLE	((nvflag_t)1 << 11)	/* node is a dictionary table */
 #define NV_MINIMAL	((nvflag_t)1 << 12)	/* node does not contain all fields */
+#define NV_NOCOUNT	((nvflag_t)1 << 16)	/* array element not counted in nelem */
 #if _BLD_ksh
 #if SHOPT_OPTIMIZE
 #define NV_NOOPTIMIZE	NV_TABLE		/* disable loop invariants optimizer */
