@@ -162,7 +162,11 @@ parallel+=( $! )
 	do	print hello
 		sleep .1
 	done | "$binsleep" 1
-	(( (SECONDS - s) < 2 )) || err_exit 'early termination not causing broken pipe'
+	if	((SHELL_ASAN))
+	then	warning 'skipping broken pipe timing test under ASan'
+	elif	(( (SECONDS - s) >= 2 ))
+	then	err_exit 'early termination not causing broken pipe'
+	fi
 	exit "$Errors"
 } &
 parallel+=( $! )
