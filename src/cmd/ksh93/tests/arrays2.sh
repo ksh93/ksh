@@ -334,4 +334,12 @@ got=$("$SHELL" 2> /dev/null -c 'typeset -A a; a[one]=(colour=red); ( a[two]=(col
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Unsetting an associative array element in a virtual subshell lost the
+# element in the parent shell if the array was modified afterwards
+exp='typeset -A a=([one]=(colour=red))'
+got=$("$SHELL" 2> /dev/null -c 'typeset -A a; a[one]=(colour=red); ( unset "a[one]"; a[two]=(colour=green) ); typeset -p a')
+[[ $got == "$exp" ]] || err_exit 'unset associative array element lost on subshell exit' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 exit $((Errors<125?Errors:125))
