@@ -326,4 +326,12 @@ exp='typeset -a a1=((demo) (select) if case while)'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# A compound associative array element lost its value when another element
+# was added in a virtual subshell
+exp='typeset -A a=([one]=(colour=red))'
+got=$("$SHELL" 2> /dev/null -c 'typeset -A a; a[one]=(colour=red); ( a[two]=(colour=green) ); typeset -p a')
+[[ $got == "$exp" ]] || err_exit 'compound associative array element lost on subshell exit' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 exit $((Errors<125?Errors:125))
