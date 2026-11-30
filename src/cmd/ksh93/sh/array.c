@@ -65,6 +65,17 @@ void nv_deferfree(Dt_t *table)
 	deferred = dp;
 }
 
+/*
+ * Free a compound value discipline that nv_unset() left in place because the
+ * element's value is shared with the parent environment (NV_NOFREE).
+ */
+static void free_vdisc(Namval_t *np)
+{
+	Namfun_t *fp;
+	if((fp = nv_isvtree(np)) && nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
+		free(fp);
+}
+
 static void free_deferred_table(Dt_t *table)
 {
 	Namval_t *mp;
@@ -748,7 +759,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 #if SHOPT_FIXEDARRAY
 	struct fixed_array	*fp;
 #endif /* SHOPT_FIXEDARRAY */
-	if(!string && is_associative(ap) && sh.nv_restore>1)
+	if(!string && is_associative(ap) && sh.nv_restore)
 	{
 		/*
 		 * Fully unsetting an associative array must also free elements whose
@@ -1928,6 +1939,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
 				array_scanprep(ap->cur);
 			nv_unset(ap->cur,NV_RDONLY);
+			free_vdisc(ap->cur);
 			nv_delete(ap->cur,ap->header.table,0);
 			ap->cur = NULL;
 		}
@@ -1957,6 +1969,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
 						nv_unset(mp,NV_RDONLY);
+						free_vdisc(mp);
 						nv_delete(mp,ap->header.table,0);
 					}
 					ap->header.nelem = 0;
