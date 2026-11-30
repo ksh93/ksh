@@ -3399,7 +3399,7 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 		nv_putval(np,nv_getval(nr),0);
 		if(flags&NV_MOVE)
 		{
-			if(!nv_isattr(nr,NV_MINIMAL) && (mp = nr->nvmeta) && (ap = nv_arrayptr(mp)))
+			if(!nv_isattr(nr,NV_MINIMAL|NV_NOCOUNT) && (mp = nr->nvmeta) && (ap = nv_arrayptr(mp)))
 				ap->nelem--;
 			nv_unset(nr,0);
 		}

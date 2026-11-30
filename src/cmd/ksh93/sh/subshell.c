@@ -1159,9 +1159,24 @@ static void nv_restore(struct subshell *sp)
 		 * and whose array was then saved; its saved table lacks the element.
 		 */
 		if(!newvar && mp->nvmeta && nv_isarray((Namval_t*)mp->nvmeta)
-		&& (map=nv_arrayptr((Namval_t*)mp->nvmeta)) && map->table && array_assoc(map)
-		&& !dtsearch(map->table,mp))
-			dtinsert(map->table,mp);
+		&& (map=nv_arrayptr((Namval_t*)mp->nvmeta)) && map->table && array_assoc(map))
+		{
+			Namval_t *xp = (Namval_t*)dtsearch(map->table,mp);
+			if(!xp)
+			{
+				dtinsert(map->table,mp);
+				if(!nv_isattr(mp,NV_NOCOUNT))
+					map->nelem++;
+			}
+			else if(xp!=mp && nv_isnull(xp) && !nv_isnull(mp) && !is_saved(sp,xp))
+			{
+				/* replace a null node left behind by a subscript lookup */
+				nv_delete(xp,map->table,0);
+				dtinsert(map->table,mp);
+				if(!nv_isattr(mp,NV_NOCOUNT))
+					map->nelem++;
+			}
+		}
 		if(newvar && !nv_ispredef(mp) && strchr(mp->nvname,'['))
 		{
 			/*

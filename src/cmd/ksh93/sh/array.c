@@ -498,6 +498,8 @@ static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 				}
 				return mp;
 			}
+			else if(!*vpp && flag==ARRAY_DELETE)
+				return mp;	/* also delete a null current element */
 		}
 	}
 #if SHOPT_FIXEDARRAY
@@ -1964,7 +1966,8 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 	    case NV_ADELETE:
 		if(ap->cur)
 		{
-			if(!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0))
+			if(!nv_isattr(ap->cur,NV_NOCOUNT)
+			&& (!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0)))
 				ap->header.nelem--;
 			/*
 			 * A nested indexed array's own storage is not freed by
@@ -2087,7 +2090,10 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 				 */
 				if((!ap->header.scope || !nv_search(sp,dtvnext(ap->header.table),0))
 				&& !(type==NV_UINT16 && nv_hasdisc(np, &ENUM_disc)))
+				{
 					ap->header.nelem++;
+					nv_offattr(mp,NV_NOCOUNT);
+				}
 				if(nv_isnull(mp))
 				{
 					if(ap->header.flags&ARRAY_TREE)
@@ -2104,7 +2110,11 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 				ap->nextpos = (Namval_t*)dtnext(ap->header.table,mp);
 			}
 			else if(!mp && *sp && mode==0)
+			{
+				/* a lookup creates an uncounted placeholder element */
 				mp = nv_search(sp,ap->header.table,NV_ADD|NV_NOSCOPE);
+				nv_onattr(mp,NV_NOCOUNT);
+			}
 			np = mp;
 			if(ap->pos && ap->pos==np)
 				ap->header.flags |= ARRAY_SCAN;
