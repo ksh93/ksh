@@ -661,7 +661,10 @@ static Namfun_t *array_clone(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_
 					array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
 				else if(nq && (flags&NV_NOFREE) && mq)
 				{
-					mq->nvalue = nq->nvalue;
+					if(nv_isvtree(nq))
+						nv_clone(nq,mq,flags);	/* copy compound value discipline */
+					else
+						mq->nvalue = nq->nvalue;
 					nv_onattr(nq,NV_NOFREE);
 				}
 			}

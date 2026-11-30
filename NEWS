@@ -22,6 +22,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   subshell to be lost. Example reproducer:
   compound -a a; x=$(a[0].t=1); (a[0].t=2; typeset -p a)
 
+- Fixed a bug where an associative array element lost its compound value
+  when another element was added in a virtual subshell. Example reproducer:
+  typeset -A a; a[x]=(y=1); ( a[z]=(y=2) ); typeset -p a
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,
