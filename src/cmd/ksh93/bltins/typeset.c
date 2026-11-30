@@ -574,8 +574,11 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	char		*name;
 	int		aflag=tp->aflag;
 	Namval_t	*table, *savedarr;
-	savedarr = (nv_isarray(np) && !nv_arrayptr(np)) ? sh_subsavedarray(np) : np;
-	if(nv_isnull(np) && !(savedarr!=np && nv_arrayptr(savedarr)))
+	int		useSaved;
+	savedarr = nv_isarray(np) ? sh_subsavedarray(np) : np;
+	useSaved = savedarr!=np && nv_arrayptr(savedarr) && array_elem(nv_arrayptr(savedarr))>0
+		&& (!nv_arrayptr(np) || array_elem(nv_arrayptr(np))==0);
+	if(nv_isnull(np) && !useSaved)
 	{
 		if(!np->nvflag)
 			return;
@@ -625,24 +628,30 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	sh.last_table = table;
 	if(aflag=='+')
 		return;
-	if(nv_isarray(np) && nv_arrayptr(np))
+	if(nv_isarray(np) && nv_arrayptr(np) && !useSaved)
 	{
 		nv_outnode(np,iop,-1,0);
 		sfwrite(iop,")\n",2);
 	}
-	else if(nv_isarray(np) && (table=savedarr) && nv_arrayptr(table))
+	else if(useSaved)
 	{
 		/* The live array discipline is in a saved subshell scope; print its live members. */
-		char		*full, *sub, *leaf;
+		char		*full, *sub, *esub, *leaf;
 		Namval_t	*x;
 		size_t		len;
-		int		first = 1, firstsub = 1;
+		int		first, firstsub = 1;
+		table = savedarr;
 		sfputc(iop,'(');
 		nv_putsub(table,NULL,0,ARRAY_SCAN);
 		while((sub = nv_getsub(table)))
 		{
-			sfprintf(sh.strbuf,"%s[%s]",nv_name(np),sub);
-			full = sh_struse(sh.strbuf);
+			esub = nv_subesc(sub);
+			len = strlen(nv_name(np)) + strlen(esub) + 3;
+			full = sh_malloc(len);
+			strcpy(full,nv_name(np));
+			strcat(full,"[");
+			strcat(full,esub);
+			strcat(full,"]");
 			len = strlen(full);
 			if(!firstsub)
 				sfputc(iop,' ');
@@ -661,6 +670,7 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 				}
 			}
 			sfputc(iop,')');
+			free(full);
 			if(!nv_nextsub(table))
 				break;
 		}
