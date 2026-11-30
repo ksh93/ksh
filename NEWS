@@ -26,6 +26,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   when another element was added in a virtual subshell. Example reproducer:
   typeset -A a; a[x]=(y=1); ( a[z]=(y=2) ); typeset -p a
 
+- Fixed a bug where unsetting an associative array element in a virtual
+  subshell lost that element in the parent shell if the array was modified
+  afterwards. Example reproducer:
+  typeset -A a; a[x]=1; (unset 'a[x]'; a[y]=2); typeset -p a
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,
