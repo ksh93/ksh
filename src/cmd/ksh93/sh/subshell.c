@@ -483,12 +483,52 @@ int sh_is_subtmpfile(const char *path)
 }
 
 /*
+ * Return true if <val> is the value of a saved copy or live node in the
+ * inherited subshell chain, other than <cur>.
+ */
+static int saved_used(struct subshell *sp, struct Link *cur, void *val)
+{
+	struct subshell	*xp;
+	struct Link	*lp;
+	for(xp = sp; xp; xp = xp->prev)
+	{
+		for(lp = xp->svar; lp; lp = lp->next)
+		{
+			Namval_t *np = (Namval_t*)&lp->dict;
+			if(lp != cur && (np->nvalue == val || lp->node->nvalue == val))
+				return 1;
+		}
+	}
+	return 0;
+}
+
+/*
+ * Release a saved variable copy that a forked child will never restore.
+ */
+static void free_saved(struct subshell *sp, struct Link *lp)
+{
+	Namval_t	*np = (Namval_t*)&lp->dict;	/* saved copy */
+	Namval_t	*mp = lp->node;			/* live node */
+	if(np->nvalue && np->nvalue != Empty && np->nvalue != AltEmpty)
+	{
+		if(np->nvalue == mp->nvalue)
+			nv_offattr(mp, NV_NOFREE);	/* the live node owns it now */
+		else if(!nv_isarray(np) && !nv_isvtree(np) && !nv_isref(np)
+		&& !nv_isattr(np, NV_NOFREE) && !saved_used(sp, lp, np->nvalue))
+			free(np->nvalue);
+	}
+	free(lp);
+}
+
+/*
  * Discard the state of a virtual subshell after it forks into a real one.
- * Its state will never be restored, so release its saved path list and directory.
+ * will never be restored, so release their saved variables, path list and
+ * directory.
  */
 static void subshell_discard(void)
 {
-	struct subshell *sp;
+	struct subshell	*sp;
+	struct Link	*lp;
 	for(sp = subshell_data; sp; sp = sp->prev)
 	{
 		if(sp->pathlist)
@@ -498,6 +538,11 @@ static void subshell_discard(void)
 		}
 		free(sp->pwd);
 		sp->pwd = NULL;
+		while((lp = sp->svar))
+		{
+			sp->svar = lp->next;
+			free_saved(sp, lp);
+		}
 	}
 	subshell_data = NULL;
 }
