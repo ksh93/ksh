@@ -658,11 +658,31 @@ Namval_t *sh_subsavedarray(Namval_t *np)
 	return found ? found : np;
 }
 
+/*
+ * Clear the parent pointer of any saved variable copy that refers to <np>,
+ * which is about to be freed; the pointer would otherwise dangle.
+ */
+void sh_subclearref(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+	{
+		for(lp = sp->svar; lp; lp = lp->next)
+		{
+			if(((Namval_t*)&lp->dict)->nvmeta == np)
+				((Namval_t*)&lp->dict)->nvmeta = NULL;
+			if(lp->node->nvmeta == np)
+				lp->node->nvmeta = NULL;
+		}
+	}
+}
+
 int nv_subsaved(Namval_t *np, nvflag_t flags)
 {
 	struct subshell	*sp;
-	struct Link		*lp, *lpprev;
-	for(sp = (struct subshell*)subshell_data; sp; sp=sp->prev)
+	struct Link	*lp, *lpprev;
+	for(sp = subshell_data; sp; sp=sp->prev)
 	{
 		lpprev = NULL;
 		for(lp=sp->svar; lp; lpprev=lp, lp=lp->next)
@@ -675,6 +695,7 @@ int nv_subsaved(Namval_t *np, nvflag_t flags)
 						lpprev->next = lp->next;
 					else
 						sp->svar = lp->next;
+					sh_subclearref(np);
 					free(np);
 					free(lp);
 				}
@@ -1004,6 +1025,7 @@ static void nv_restore(struct subshell *sp)
 		{
 			if(nv_isnull(mp) && !nv_isvtree(np))
 			{
+				sh_subclearref(mp);
 				free(mp);
 				goto skip;
 			}
@@ -1061,7 +1083,10 @@ static void nv_restore(struct subshell *sp)
 		{
 			nv_offattr(mp,NV_NOFREE);
 			if(!nv_ispredef(mp) && !mp->nvfun)
+			{
+				sh_subclearref(mp);
 				free(mp);
+			}
 			goto skip;
 		}
 		nv_setsize(mp,nv_size(np));

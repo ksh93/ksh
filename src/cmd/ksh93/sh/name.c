@@ -1458,6 +1458,8 @@ void nv_delete(Namval_t* np, Dt_t *root, nvflag_t flags)
 					nv_associative(np,NULL,NV_AFREE);
 					free(np->nvfun);
 				}
+				if(nv_isarray(np) || nv_isvtree(np))
+					sh_subclearref(np);
 				if(!nv_ispredef(np))
 					free(np);
 			}
