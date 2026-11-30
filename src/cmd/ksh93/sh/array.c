@@ -88,6 +88,40 @@ static void free_deferred_table(Dt_t *table)
 	dtclose(table);
 }
 
+/*
+ * Free the value disciplines of a saved subshell copy that will never be
+ * restored. Associative array element nodes are private clones whose values
+ * are shared with the live array, so mark them no-free before unsetting.
+ */
+void nv_savedfree(Namval_t *np)
+{
+	Namarr_t	*ap = (nv_isarray(np) ? nv_arrayptr(np) : NULL);
+	Namfun_t	*fp, *next;
+	if(ap && array_assoc(ap) && ap->table)
+	{
+		Namval_t *mp;
+		while((mp = (Namval_t*)dtfirst(ap->table)))
+		{
+			nv_onattr(mp,NV_NOFREE);
+			nv_unset(mp,NV_RDONLY);
+			free_vdisc(mp);
+			nv_delete(mp,ap->table,0);
+		}
+		dtclose(ap->table);
+		ap->table = NULL;
+	}
+	for(fp = np->nvfun; fp; fp = next)
+	{
+		next = fp->next;
+		if(fp != (Namfun_t*)ap && !(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+	}
+	if(ap)
+		free(ap);
+	np->nvfun = NULL;
+	nv_offattr(np,NV_ARRAY);
+}
+
 void nv_deferredfree(void)
 {
 	struct Deferred *dp;

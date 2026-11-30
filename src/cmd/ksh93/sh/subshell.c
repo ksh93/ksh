@@ -517,6 +517,7 @@ static void free_saved(struct subshell *sp, struct Link *lp)
 		&& !nv_isattr(np, NV_NOFREE) && !saved_used(sp, lp, np->nvalue))
 			free(np->nvalue);
 	}
+	nv_savedfree(np);	/* cloned array/compound value disciplines */
 	free(lp);
 }
 
