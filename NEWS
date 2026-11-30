@@ -17,6 +17,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   unset and redeclared in nested virtual subshells. This has been fixed for
   both indexed arrays and associative arrays with arbitrary quoted subscripts.
 
+- Fixed a bug where assigning an element of a compound array in a command
+  substitution could cause a later assignment to that element in a virtual
+  subshell to be lost. Example reproducer:
+  compound -a a; x=$(a[0].t=1); (a[0].t=2; typeset -p a)
+
 2026-11-24:
 
 - Fixed a longstanding bug where an interactive shell could exit silently,

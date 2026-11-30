@@ -923,7 +923,7 @@ static void nv_restore(struct subshell *sp)
 	Namval_t	*mpnext;
 	Namfun_t	*fp;
 	nvflag_t	flags;
-	int		discard, orphan;
+	int		discard, orphan, newvar;
 	Namarr_t	*map;
 	sh.nv_restore = 1;
 	for(lp=sp->svar; lp; lp=lq)
@@ -952,6 +952,10 @@ static void nv_restore(struct subshell *sp)
 		}
 		discard = 0;
 		orphan = 0;
+		/*
+		 * An empty saved copy means the variable is new in this subshell.
+		 */
+		newvar = (!np->nvalue && !np->nvflag && !np->nvfun && !np->nvmeta);
 		if(np->nvalue==Empty)
 		{
 			if(nv_isnull(mp) && !nv_isvtree(np))
@@ -1079,6 +1083,21 @@ static void nv_restore(struct subshell *sp)
 		else if(nv_isattr(np,NV_EXPORT))
 			env_change();
 		nv_onattr(mp,flags);
+		if(newvar && !nv_ispredef(mp) && strchr(mp->nvname,'['))
+		{
+			/*
+			 * Remove this subshell's compound array member nodes (e.g.
+			 * 'a[1].x'), as their husks would shadow a later element of the
+			 * same name. Plain variables may still be nameref targets.
+			 */
+			Dt_t *base = dtview(sh.var_tree,NULL);
+			if(dtsearch(sh.var_tree,mp)==mp)
+			{
+				sp->svar = lq;	/* so nv_delete() does not see it as saved */
+				nv_delete(mp,sh.var_tree,0);
+			}
+			dtview(sh.var_tree,base);
+		}
 	skip:
 		for(mp=lp->child; mp; mp=mpnext)
 		{
