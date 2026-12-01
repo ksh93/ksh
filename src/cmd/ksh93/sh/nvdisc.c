@@ -1231,9 +1231,14 @@ Namval_t *sh_addbuiltin(const char *path, Shbltin_f bltin, void *extra)
 				errormsg(SH_DICT,ERROR_exit(1),"cannot delete: %s%s",name,is_spcbuiltin);
 				UNREACHABLE();
 			}
-			if(np->nvfun && !nv_isattr(np,NV_NOFREE))
-				free(np->nvfun);
-			dtdelete(sh.bltin_tree,np);
+			if(!sh.subshare)
+			{
+				if(np->nvfun && !nv_isattr(np,NV_NOFREE))
+					free(np->nvfun);
+				np->nvfun = NULL;
+			}
+			/* in a subshare the builtin tree is shared with the parent */
+			nv_delete(np,sh.bltin_tree,sh.subshare?NV_NOFREE:0);
 			return NULL;
 		}
 		if(!bltin)
