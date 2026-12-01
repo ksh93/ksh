@@ -88,7 +88,15 @@ static Namfun_t *clone_tree(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_t
 	dp = nv_clone_disc(fp,flags);
 	if((flags&NV_COMVAR) && !(flags&NV_RAW))
 	{
+		Namfun_t	*tp;
 		walk_tree(np,mp,flags);
+		/* discard a tree discipline that walk_tree() added to <mp> */
+		while((tp = nv_hasdisc(mp,fp->disc)) && tp!=fp && tp!=dp)
+		{
+			nv_disc(mp,tp,NV_POP);
+			if(!(tp->namflags & NAMFUN_NOFREE))
+				free(tp);
+		}
 		if((flags&NV_MOVE) && !(fp->namflags & NAMFUN_NOFREE))
 			free(fp);
 	}
