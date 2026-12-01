@@ -1195,6 +1195,24 @@ done:
 }
 
 /*
+ * Deleted builtin nodes are freed when the shell exits: a cached command
+ * lookup may still refer to them.
+ */
+static Namval_t *deferred_builtins;
+
+void sh_builtin_freeup(void)
+{
+	Namval_t *np;
+	while(np = deferred_builtins)
+	{
+		deferred_builtins = (Namval_t*)np->nvmeta;
+		if(np->nvfun && !nv_isattr(np,NV_NOFREE))
+			free(np->nvfun);
+		free(np);
+	}
+}
+
+/*
  * add or replace built-in version of command corresponding to <path>
  * The <bltin> argument is a pointer to the built-in
  * if <extra>==1, the built-in will be deleted
@@ -1237,8 +1255,12 @@ Namval_t *sh_addbuiltin(const char *path, Shbltin_f bltin, void *extra)
 					free(np->nvfun);
 				np->nvfun = NULL;
 			}
-			/* in a subshare the builtin tree is shared with the parent */
-			nv_delete(np,sh.bltin_tree,sh.subshare?NV_NOFREE:0);
+			nv_delete(np,sh.bltin_tree,NV_NOFREE);
+			if(!nv_ispredef(np))
+			{
+				np->nvmeta = deferred_builtins;
+				deferred_builtins = np;
+			}
 			return NULL;
 		}
 		if(!bltin)
