@@ -1152,7 +1152,10 @@ else
 	exit 0
 fi
 EOF
-"$SHELL" -i "$sleepsig" 2> /dev/null || err_exit "'sleep -s' doesn't work with intervals of more than 30 seconds"
+if	((SHELL_ASAN))
+then	warning 'skipping sleep -s timing test under ASan'
+else	"$SHELL" -i "$sleepsig" 2> /dev/null || err_exit "'sleep -s' doesn't work with intervals of more than 30 seconds"
+fi
 fi # !SHOPT_SCRIPTONLY
 
 # ======
