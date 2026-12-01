@@ -949,6 +949,7 @@ noreturn void sh_done(int sig)
 		sh.nv_restore = nv_restore;
 	}
 	sh_freeup();
+	sh_builtin_freeup();
 	if(mbwide() && sh_editor_active())
 		tty_cooked(-1);
 	if((sh_isoption(SH_INTERACTIVE) && sh_isoption(SH_LOGIN_SHELL)) || (!sh_isoption(SH_INTERACTIVE) && (sig==SIGHUP)))
