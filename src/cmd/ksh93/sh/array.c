@@ -83,6 +83,7 @@ static void free_deferred_table(Dt_t *table)
 	{
 		array_scanprep(mp);
 		nv_unset(mp,NV_RDONLY);
+		free_vdisc(mp);
 		nv_delete(mp,table,0);
 	}
 	dtclose(table);
@@ -831,6 +832,9 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 		nv_offattr(np,NV_ARRAY);
 		goto done;
 	}
+	/* An array without elements is fully scanned by definition */
+	if(!string && !is_associative(ap) && array_elem(ap)==0)
+		ap->flags |= ARRAY_SCAN;
 	do
 	{
 		int xfree = (ap->fixed||is_associative(ap))?0:array_isbit(aq->bits,aq->cur,ARRAY_NOFREE);
@@ -884,7 +888,15 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 							{
 								array_scanprep(mp);
 								nv_unset(mp,NV_RDONLY);
+								if((cp=nv_arrayptr(mp)) && !array_assoc(cp))
+								{
+									/* stale element count; force the array container to be freed */
+									cp->nelem = 0;
+									cp->flags |= ARRAY_SCAN;
+									nv_unset(mp,NV_RDONLY);
+								}
 							}
+							free_vdisc(mp);
 							nv_delete(mp,ap->table,0);
 						}
 					}
