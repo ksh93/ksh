@@ -209,7 +209,7 @@ typedef struct _init_
 } Init_t;
 
 static int		lctype;
-static size_t		nvars;
+static size_t		nvars, ncmds;
 static void		env_init(void);
 static Init_t		*nv_init(void);
 #if SHOPT_STATS
@@ -1448,15 +1448,17 @@ static void freeup_tree(Dt_t *tree)
 }
 
 /*
- * Return true if a variable node is in the array of predefined nodes
+ * Return true if a node is part of the array of predefined nodes
  * initialized by sh_inittree(), which cannot be individually freed.
+ * This applies to both variable and builtin nodes.
  *
  * Note that freeing the node itself is distinct from freeing its value,
  * so the NV_NOFREE attribute is irrelevant here.
  */
 int nv_ispredef(Namval_t *np)
 {
-	return np >= sh.bltin_nodes && np < &sh.bltin_nodes[nvars];
+	return (sh.bltin_nodes && np >= sh.bltin_nodes && np < &sh.bltin_nodes[nvars])
+	    || (sh.bltin_cmds && np >= sh.bltin_cmds && np < &sh.bltin_cmds[ncmds]);
 }
 
 #if SHOPT_STATS
@@ -1923,7 +1925,10 @@ Dt_t *sh_inittree(const struct shtable2 *name_vals)
 		nvars = n;
 	}
 	else if(name_vals==(const struct shtable2*)shtab_builtins)
+	{
 		sh.bltin_cmds = np;
+		ncmds = n;
+	}
 	base_treep = treep = dtopen(&_Nvdisc,Dtoset);
 	for(tp=name_vals;*tp->sh_name;tp++,np++)
 	{
