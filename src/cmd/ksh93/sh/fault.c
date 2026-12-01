@@ -642,6 +642,8 @@ void	sh_sigreset(int mode)
 void	sh_sigclear(int sig)
 {
 	int flag = sh.sigflag[sig];
+	const int index = sig / 8;
+	const uint8_t sigbit = (uint8_t)(1 << sig % 8);
 	char *trap;
 	sh.st.otrapcom = NULL;
 	if(!(flag&SH_SIGFAULT))
@@ -649,7 +651,7 @@ void	sh_sigclear(int sig)
 	flag &= ~(SH_SIGTRAP|SH_SIGSET);
 	if(trap=sh.st.trapcom[sig])
 	{
-		if(!sh.subshell)
+		if(!(sh.st.trapnofree[index] & sigbit))
 			free(trap);
 		sh.st.trapcom[sig] = NULL;
 	}
