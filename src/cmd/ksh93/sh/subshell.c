@@ -696,8 +696,8 @@ int nv_subsaved(Namval_t *np, nvflag_t flags)
 					else
 						sp->svar = lp->next;
 					sh_subclearref(np);
+					free_saved(sp, lp);
 					free(np);
-					free(lp);
 				}
 				return 1;
 			}
