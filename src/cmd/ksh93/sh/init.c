@@ -975,6 +975,20 @@ void sh_setmatch(const char *v, ptrdiff_t vsize, ssize_t nmatch, ssize_t match[]
 	}
 }
 
+/*
+ * Close the .sh.match Vmalloc region, freeing all its allocations.
+ */
+void sh_matchclose(void)
+{
+	Init_t		*ip = sh.init_context;
+	struct match	*mp = &ip->SH_MATCH_init;
+	if(mp->vm)
+	{
+		vmclose(mp->vm);
+		mp->vm = NULL;
+	}
+}
+
 static char* get_match(Namval_t *np, Namfun_t *fp)
 {
 	struct match	*mp = (struct match*)fp;
@@ -1492,10 +1506,14 @@ void sh_reinit(void)
 	/* Reset arguments */
 	if(sh.arglist)
 		sh_argreset(sh.arglist,NULL);
-	/* Do not free the old shname if sh.readscript still uses it */
-	if(sh.shname != sh.readscript)
-		free(sh.shname);
-	sh.shname = error_info.id = sh_strdup(sh.st.dolv[0]);
+	/* Free the old shname, but keep sh.readscript valid if it uses it */
+	{
+		char *oldsh = sh.shname;
+		sh.shname = error_info.id = sh_strdup(sh.st.dolv[0]);
+		if(sh.readscript == oldsh)
+			sh.readscript = sh.shname;
+		free(oldsh);
+	}
 	/* Reset traps and signals */
 	memset(sh.st.trapcom,0,(sh.st.trapmax+1)*sizeof(char*));
 	sh_sigreset(0);
@@ -1617,6 +1635,7 @@ void sh_reinit(void)
 	free(sh.bltin_cmds);
 	free(sh.bltin_nodes);
 	free(sh.mathnodes);
+	sh_matchclose();
 	free(sh.init_context);
 	sh.init_context = nv_init();
 	/* Trigger verification and possible re-init of $PWD (via path_pwd called from env_init) */

@@ -710,6 +710,155 @@ unset foo
 (typeset -A foo; foo=([bar]=baz [lorem]=ipsum))
 [[ -n ${ typeset -p foo; } ]] && err_exit 'Associative array leaks out of subshell'
 
+# Redeclaring a compound array in nested virtual subshells must not lose
+# values if the variable has the same name as in the parent environment.
+exp='typeset -C -a tarr=([1]=(text=five))
+typeset -C -a tarr=([1]=(text=four))
+typeset -C -a tarr=([1]=(text=three))
+typeset -C -a tarr=([1]=(text=two))
+typeset -C -a tarr=([1]=(text=one))'
+got=$(
+	compound -a tarr
+	tarr[1].text=one
+	(
+		compound -a tarr
+		tarr[1].text=two
+		(
+			compound -a tarr
+			tarr[1].text=three
+			(
+				compound -a tarr
+				tarr[1].text=four
+				(
+					compound -a tarr
+					tarr[1].text=five
+					typeset -p tarr
+				)
+				typeset -p tarr
+			)
+			typeset -p tarr
+		)
+		typeset -p tarr
+	)
+	typeset -p tarr
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value lost in nested virtual subshell' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
+# Same, with the variable unset before each redeclaration.
+exp='five four three two one'
+got=$(
+	compound -a tarr
+	tarr[1].text=one
+	(
+		unset tarr
+		compound -a tarr
+		tarr[1].text=two
+		(
+			unset tarr
+			compound -a tarr
+			tarr[1].text=three
+			(
+				unset tarr
+				compound -a tarr
+				tarr[1].text=four
+				(
+					unset tarr
+					compound -a tarr
+					tarr[1].text=five
+					print -rn -- "${tarr[1].text} "
+				)
+				print -rn -- "${tarr[1].text} "
+			)
+			print -rn -- "${tarr[1].text} "
+		)
+		print -rn -- "${tarr[1].text} "
+	)
+	print -r -- "${tarr[1].text}"
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value lost in nested virtual subshell after unset' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
+# Also check that typeset -p displays the unset-and-redeclared arrays correctly.
+exp='typeset -C -a tarr=([1]=(text=five))
+typeset -C -a tarr=([1]=(text=four))
+typeset -C -a tarr=([1]=(text=three))
+typeset -C -a tarr=([1]=(text=two))
+typeset -C -a tarr=([1]=(text=one))'
+got=$(
+	compound -a tarr
+	tarr[1].text=one
+	(
+		unset tarr
+		compound -a tarr
+		tarr[1].text=two
+		(
+			unset tarr
+			compound -a tarr
+			tarr[1].text=three
+			(
+				unset tarr
+				compound -a tarr
+				tarr[1].text=four
+				(
+					unset tarr
+					compound -a tarr
+					tarr[1].text=five
+					typeset -p tarr
+				)
+				typeset -p tarr
+			)
+			typeset -p tarr
+		)
+		typeset -p tarr
+	)
+	typeset -p tarr
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value not printed in nested virtual subshell after unset' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
+# Same, for an associative array with an awkward quoted subscript.
+exp="typeset -C -A tarr=(['a][b']=(text=five))
+typeset -C -A tarr=(['a][b']=(text=four))
+typeset -C -A tarr=(['a][b']=(text=three))
+typeset -C -A tarr=(['a][b']=(text=two))
+typeset -C -A tarr=(['a][b']=(text=one))"
+got=$(
+	compound -A tarr
+	tarr['a][b'].text=one
+	(
+		unset tarr
+		compound -A tarr
+		tarr['a][b'].text=two
+		(
+			unset tarr
+			compound -A tarr
+			tarr['a][b'].text=three
+			(
+				unset tarr
+				compound -A tarr
+				tarr['a][b'].text=four
+				(
+					unset tarr
+					compound -A tarr
+					tarr['a][b'].text=five
+					typeset -p tarr
+				)
+				typeset -p tarr
+			)
+			typeset -p tarr
+		)
+		typeset -p tarr
+	)
+	typeset -p tarr
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound associative array value not printed after unset' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
 # ======
 # Multidimensional associative arrays shouldn't be created with an extra 0 element
 unset foo
@@ -1197,6 +1346,58 @@ else	got=${a[4194304]}
 	[[ $got == *"$exp" && $got != *reached* ]] || err_exit 'out-of-range negative subscript was not rejected' \
 		"(expected match of *$(printf %q "$exp") without 'reached', got $(printf %q "$got"))"
 fi
+
+# ======
+# At shell exit, all associative array elements must be freed, including null
+# elements and elements not starting at the current array position. As this
+# happens during shell exit, it can only be detected with LeakSanitizer, so
+# only test it under ASan.
+if	((SHELL_ASAN)) && [[ $HOSTTYPE == linux.* ]]
+then	for src in \
+		'typeset -A a; a[one]=1 a[two]=2 a[three]=3' \
+		'typeset -A a=([1]=(x=ok) [2]=(x=no)); : ${a[bar].x}' \
+		'typeset -A a; a[one]=1; a[two]=2; (a[two]=herewego); :' \
+		'compound -a a1; integer i; for ((i=1; i<4; i++)); do [[ "$(typeset + a1[i])" == "" ]] && a1[i].text=hello; done' \
+		'got=$(typeset -a a; a[1]=( (1 2) ); :)' \
+		'got=$(typeset -A x; : "${x[b]=${x[b]}new}")' \
+		'typeset -A x; ( x[abc]=long; typeset -A x ); :' \
+		'z=([0]=a [1]=b [2]=c); unset x; typeset -m x[1]=z; (x=0); :'
+	do	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+			"$SHELL" -c "$src" 2>&1)
+		(( $? == 0 )) && [[ $got != *LeakSanitizer* ]] ||
+			err_exit "leak on shell exit: $(printf %q "$src")" \
+				"(got $(printf %q "$got"))"
+	done
+fi
+
+# ======
+# The element count was one too high inside a virtual subshell after a
+# compound value was assigned to an associative array element
+typeset -A a
+a[one]=(colour=red)
+got=$( ( a[two]=(colour=green); print ${#a[@]} ) )
+[[ $got == 2 ]] || err_exit 'associative array count wrong in virtual subshell' \
+	"(expected 2, got $(printf %q "$got"))"
+exp='typeset -A a=([one]=(colour=red))'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'associative array count test lost parent element' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# A subscript lookup creates an uncounted placeholder element; deleting
+# it must not decrement the element count.
+typeset -A a
+a[one]=(colour=red)
+nameref n=a[missing]
+unset n
+exp='typeset -A a=([one]=(colour=red))'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'unsetting reference to missing assoc element lost elements' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+got=$( ( unset n; print ${#a[@]} ) )
+[[ $got == 1 ]] || err_exit 'assoc array count wrong after unsetting reference to missing element' \
+	"(expected 1, got $(printf %q "$got"))"
+unset a
 
 # ======
 exit $((Errors<125?Errors:125))

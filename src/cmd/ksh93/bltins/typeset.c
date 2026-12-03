@@ -573,8 +573,12 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 {
 	char		*name;
 	int		aflag=tp->aflag;
-	Namval_t	*table;
-	if(nv_isnull(np))
+	Namval_t	*table, *savedarr;
+	int		useSaved;
+	savedarr = nv_isarray(np) ? sh_subsavedarray(np) : np;
+	useSaved = savedarr!=np && nv_arrayptr(savedarr) && array_elem(nv_arrayptr(savedarr))>0
+		&& (!nv_arrayptr(np) || array_elem(nv_arrayptr(np))==0);
+	if(nv_isnull(np) && !useSaved)
 	{
 		if(!np->nvflag)
 			return;
@@ -624,9 +628,52 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	sh.last_table = table;
 	if(aflag=='+')
 		return;
-	if(nv_isarray(np) && nv_arrayptr(np))
+	if(nv_isarray(np) && nv_arrayptr(np) && !useSaved)
 	{
 		nv_outnode(np,iop,-1,0);
+		sfwrite(iop,")\n",2);
+	}
+	else if(useSaved)
+	{
+		/* The live array discipline is in a saved subshell scope; print its live members. */
+		char		*full, *sub, *esub, *leaf;
+		Namval_t	*x;
+		size_t		len;
+		int		first, firstsub = 1;
+		table = savedarr;
+		sfputc(iop,'(');
+		nv_putsub(table,NULL,0,ARRAY_SCAN);
+		while((sub = nv_getsub(table)))
+		{
+			esub = nv_subesc(sub);
+			len = strlen(nv_name(np)) + strlen(esub) + 3;
+			full = sh_malloc(len);
+			strcpy(full,nv_name(np));
+			strcat(full,"[");
+			strcat(full,esub);
+			strcat(full,"]");
+			len = strlen(full);
+			if(!firstsub)
+				sfputc(iop,' ');
+			firstsub = 0;
+			sfprintf(iop,"[%s]=(",sh_fmtq(sub));
+			first = 1;
+			for(x=(Namval_t*)dtfirst(sh.var_tree); x; x=(Namval_t*)dtnext(sh.var_tree,x))
+			{
+				if(x->nvname && strncmp(x->nvname,full,len)==0 && x->nvname[len]=='.'
+				&& !strchr(leaf=x->nvname+len+1,'.') && !strchr(leaf,'['))
+				{
+					if(!first)
+						sfputc(iop,';');
+					first = 0;
+					sfprintf(iop,"%s=%s",leaf,sh_fmtq(nv_getval(x) ? nv_getval(x) : ""));
+				}
+			}
+			sfputc(iop,')');
+			free(full);
+			if(!nv_nextsub(table))
+				break;
+		}
 		sfwrite(iop,")\n",2);
 	}
 	else
@@ -836,16 +883,17 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 			}
 			if(troot==sh.var_tree)
 			{
-				if(sh.subshell && !sh.subshare)
+				if(sh.subshell && !sh.subshare && !tp->pflag)
 				{
 					/*
 					 * Create local scope for virtual subshell. Variables with discipline functions
-					 * (LC_*, LINENO, etc.) need to be cloned, as moving them will remove the discipline.
+					 * need to be cloned as moving them removes the discipline. Arrays and compound
+					 * variables are scoped by assignment and must not be moved here.
 					 */
 					if((flag&NV_ARRAY) && !sh.envlist && !nv_isnull(np))
 						sh_subfork();	/* work around https://github.com/ksh93/ksh/issues/409 */
-					else
-						sh_assignok(np, !nv_isattr(np,NV_NODISC|NV_ARRAY) && !nv_isvtree(np));
+					else if(!nv_isattr(np,NV_NODISC|NV_ARRAY) && !nv_isvtree(np))
+						sh_assignok(np,1);
 				}
 				if(iarray)
 				{

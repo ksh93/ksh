@@ -483,6 +483,72 @@ int sh_is_subtmpfile(const char *path)
 }
 
 /*
+ * Return true if <val> is the value of a saved copy or live node in the
+ * inherited subshell chain, other than <cur>.
+ */
+static int saved_used(struct subshell *sp, struct Link *cur, void *val)
+{
+	struct subshell	*xp;
+	struct Link	*lp;
+	for(xp = sp; xp; xp = xp->prev)
+	{
+		for(lp = xp->svar; lp; lp = lp->next)
+		{
+			Namval_t *np = (Namval_t*)&lp->dict;
+			if(lp != cur && (np->nvalue == val || lp->node->nvalue == val))
+				return 1;
+		}
+	}
+	return 0;
+}
+
+/*
+ * Release a saved variable copy that a forked child will never restore.
+ */
+static void free_saved(struct subshell *sp, struct Link *lp)
+{
+	Namval_t	*np = (Namval_t*)&lp->dict;	/* saved copy */
+	Namval_t	*mp = lp->node;			/* live node */
+	if(np->nvalue && np->nvalue != Empty && np->nvalue != AltEmpty)
+	{
+		if(np->nvalue == mp->nvalue)
+			nv_offattr(mp, NV_NOFREE);	/* the live node owns it now */
+		else if(!nv_isarray(np) && !nv_isvtree(np) && !nv_isref(np)
+		&& !nv_isattr(np, NV_NOFREE) && !saved_used(sp, lp, np->nvalue))
+			free(np->nvalue);
+	}
+	nv_savedfree(np);	/* cloned array/compound value disciplines */
+	free(lp);
+}
+
+/*
+ * Discard the state of a virtual subshell after it forks into a real one.
+ * will never be restored, so release their saved variables, path list and
+ * directory.
+ */
+static void subshell_discard(void)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+	{
+		if(sp->pathlist)
+		{
+			path_delete(sp->pathlist);
+			sp->pathlist = NULL;
+		}
+		free(sp->pwd);
+		sp->pwd = NULL;
+		while((lp = sp->svar))
+		{
+			sp->svar = lp->next;
+			free_saved(sp, lp);
+		}
+	}
+	subshell_data = NULL;
+}
+
+/*
  * This routine creates a temp file if necessary, then forks a virtual subshell into a real subshell.
  * The parent routine longjmps back to sh_subshell()
  * The child continues possibly with its standard output replaced by temp file
@@ -529,7 +595,36 @@ void sh_subfork(void)
 		 */
 		if(!sp->rand_state)
 			sh_invalidate_rand_seed();
-		subshell_data = NULL;
+		/*
+		 * This process is now a real subshell and will never restore the variables
+		 * saved by sh_assignok(). Clear the NV_NOFREE attribute from values that
+		 * were only marked as shared with a saved copy; otherwise those values
+		 * would leak when this process exits. The checks mirror nv_restore().
+		 */
+		{
+			struct subshell	*xp;
+			struct Link	*lp;
+			Namval_t	*mp, *np;
+			for(xp=sp; xp; xp=xp->prev)
+			{
+				for(lp=xp->svar; lp; lp=lp->next)
+				{
+					mp = lp->node;
+					np = (Namval_t*)&lp->dict;
+					if(!mp->nvname)
+						continue;
+					if(np->nvalue==Empty)
+					{
+						if(mp->nvalue && mp->nvalue!=Empty)
+							nv_offattr(mp,NV_NOFREE);
+					}
+					else if(!nv_isarray(mp) && !nv_isvtree(mp) && mp->nvalue && np->nvalue
+						&& mp->nvalue!=np->nvalue && np->nvmeta && nv_isarray((Namval_t*)np->nvmeta))
+						nv_offattr(mp,NV_NOFREE);	/* array element's value was replaced */
+				}
+			}
+		}
+		subshell_discard();
 		sh.subshell = 0;
 		/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
 		sp->subpid=0;
@@ -539,11 +634,57 @@ void sh_subfork(void)
 	}
 }
 
+/*
+ * Return a saved subshell copy of <np> that is a non-empty array, else
+ * any saved array copy, else <np> itself.
+ */
+Namval_t *sh_subsavedarray(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	Namval_t	*mp, *found = NULL;
+	for(sp = subshell_data; sp; sp = sp->prev)
+		for(lp = sp->svar; lp; lp = lp->next)
+		{
+			if(lp->node != np)
+				continue;
+			mp = (Namval_t*)&lp->dict;
+			if(nv_arrayptr(mp))
+			{
+				if(array_elem(nv_arrayptr(mp)))
+					return mp;
+				if(!found)
+					found = mp;
+			}
+		}
+	return found ? found : np;
+}
+
+/*
+ * Clear the parent pointer of any saved variable copy that refers to <np>,
+ * which is about to be freed; the pointer would otherwise dangle.
+ */
+void sh_subclearref(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+	{
+		for(lp = sp->svar; lp; lp = lp->next)
+		{
+			if(((Namval_t*)&lp->dict)->nvmeta == np)
+				((Namval_t*)&lp->dict)->nvmeta = NULL;
+			if(lp->node->nvmeta == np)
+				lp->node->nvmeta = NULL;
+		}
+	}
+}
+
 int nv_subsaved(Namval_t *np, nvflag_t flags)
 {
 	struct subshell	*sp;
-	struct Link		*lp, *lpprev;
-	for(sp = (struct subshell*)subshell_data; sp; sp=sp->prev)
+	struct Link	*lp, *lpprev;
+	for(sp = subshell_data; sp; sp=sp->prev)
 	{
 		lpprev = NULL;
 		for(lp=sp->svar; lp; lpprev=lp, lp=lp->next)
@@ -556,6 +697,7 @@ int nv_subsaved(Namval_t *np, nvflag_t flags)
 						lpprev->next = lp->next;
 					else
 						sp->svar = lp->next;
+					sh_subclearref(np);
 					free(np);
 					free(lp);
 				}
@@ -632,7 +774,11 @@ void sh_assignok(Namval_t *np,int add)
 		for(lp=sp->svar; lp; lp=lp->next)
 			if(is_member(lp->node,np))
 				return;
-	if((ap=nv_arrayptr(np)) && (mp=nv_opensub(np)))
+	/*
+	 * An indexed array that is being unset or moved in a virtual subshell
+	 * (add == 0) must be moved as a whole, so fall through in that case.
+	 */
+	if((ap=nv_arrayptr(np)) && (add || array_assoc(ap)) && (mp=nv_opensub(np)))
 	{
 		sh.last_root = ap->table;
 		sh_assignok(mp,add);
@@ -822,6 +968,19 @@ static Namfun_t *free_subshell_disciplines(Namval_t *mp, Namfun_t *saved, size_t
 }
 
 /*
+ * Return true if <np> is still on the subshell's saved-variable list. Used to
+ * make sure a parent array node has not already been freed during restore.
+ */
+static int is_saved(struct subshell *sp, Namval_t *np)
+{
+	struct Link *lp;
+	for(lp=sp->svar; lp; lp=lp->next)
+		if(lp->node==np)
+			return 1;
+	return 0;
+}
+
+/*
  * restore the variables
  */
 static void nv_restore(struct subshell *sp)
@@ -831,6 +990,8 @@ static void nv_restore(struct subshell *sp)
 	Namval_t	*mpnext;
 	Namfun_t	*fp;
 	nvflag_t	flags;
+	int		discard, orphan, newvar;
+	Namarr_t	*map;
 	sh.nv_restore = 1;
 	for(lp=sp->svar; lp; lp=lq)
 	{
@@ -856,21 +1017,78 @@ static void nv_restore(struct subshell *sp)
 			if ((ap = nv_arrayptr(mp)) && array_elem(ap)==0)
 				ap->flags |= ARRAY_SCAN;
 		}
+		discard = 0;
+		orphan = 0;
+		/*
+		 * An empty saved copy means the variable is new in this subshell.
+		 */
+		newvar = (!np->nvalue && !np->nvflag && !np->nvfun && !np->nvmeta);
 		if(np->nvalue==Empty)
 		{
 			if(nv_isnull(mp) && !nv_isvtree(np))
 			{
+				sh_subclearref(mp);
 				free(mp);
 				goto skip;
 			}
 			if(mp->nvalue && mp->nvalue!=Empty)
 				nv_offattr(mp,NV_NOFREE);
+			if(!nv_isarray(np) && !nv_isvtree(np))
+			{
+				discard = 1;	/* variable was unset before the subshell */
+				/*
+				 * A compound array element node that was removed from its
+				 * parent while the subshell had a saved copy is orphaned:
+				 * nv_delete() could not free it, and the parent no longer
+				 * references it. Free it after unsetting.
+				 */
+				if(mp->nvalue==Empty && np->nvmeta && is_saved(sp,(Namval_t*)np->nvmeta)
+				&& nv_isarray((Namval_t*)np->nvmeta)
+				&& (map=nv_arrayptr((Namval_t*)np->nvmeta)) && map->table
+				&& !array_assoc(map) && !nv_arraycontains((Namval_t*)np->nvmeta,mp))
+					orphan = 1;
+			}
 		}
+		else if(!np->nvalue && !nv_isarray(np) && !nv_isvtree(np))
+		{
+			/* array, compound or scalar was created in the subshell */
+			if(nv_isarray(mp) || nv_isvtree(mp))
+				discard = 1;
+			else if(!np->nvfun && mp->nvalue && mp->nvalue!=Empty)
+				discard = 1;
+			else if(!mp->nvalue && !mp->nvfun && np->nvmeta && is_saved(sp,(Namval_t*)np->nvmeta)
+			&& nv_isarray((Namval_t*)np->nvmeta)
+			&& (map=nv_arrayptr((Namval_t*)np->nvmeta)) && map->table
+			&& !array_assoc(map) && !nv_arraycontains((Namval_t*)np->nvmeta,mp))
+				orphan = 1;	/* removed from its parent array in the subshell */
+		}
+		else if(!nv_isarray(mp) && !nv_isvtree(mp) && mp->nvalue && np->nvalue && mp->nvalue!=np->nvalue
+		&& np->nvmeta && nv_isarray((Namval_t*)np->nvmeta))
+			nv_offattr(mp,NV_NOFREE);	/* array element's value was replaced */
 		fp = mp->nvfun;  /* save the pre-restore parent scope disciplines list */
-		nv_unset(mp,NV_RDONLY|NV_CLONE);
+		if(discard)
+		{
+			/* data created in the subshell is private: let the table frees be deferred */
+			sh.nv_restore = 2;
+			nv_unset(mp,NV_RDONLY|NV_CLONE);
+			sh.nv_restore = 1;
+		}
+		else
+			nv_unset(mp,NV_RDONLY|NV_CLONE);
 		if(nv_isarray(np))
 		{
 			nv_clone(np,mp,NV_MOVE);
+			nv_arrayclrfree(mp);
+			goto skip;
+		}
+		if(orphan)
+		{
+			nv_offattr(mp,NV_NOFREE);
+			if(!nv_ispredef(mp) && !mp->nvfun)
+			{
+				sh_subclearref(mp);
+				free(mp);
+			}
 			goto skip;
 		}
 		nv_setsize(mp,nv_size(np));
@@ -936,6 +1154,44 @@ static void nv_restore(struct subshell *sp)
 		else if(nv_isattr(np,NV_EXPORT))
 			env_change();
 		nv_onattr(mp,flags);
+		/*
+		 * Reattach an associative array element that was unset in the subshell
+		 * and whose array was then saved; its saved table lacks the element.
+		 */
+		if(!newvar && mp->nvmeta && nv_isarray((Namval_t*)mp->nvmeta)
+		&& (map=nv_arrayptr((Namval_t*)mp->nvmeta)) && map->table && array_assoc(map))
+		{
+			Namval_t *xp = (Namval_t*)dtsearch(map->table,mp);
+			if(!xp)
+			{
+				dtinsert(map->table,mp);
+				if(!nv_isattr(mp,NV_NOCOUNT))
+					map->nelem++;
+			}
+			else if(xp!=mp && nv_isnull(xp) && !nv_isnull(mp) && !is_saved(sp,xp))
+			{
+				/* replace a null node left behind by a subscript lookup */
+				nv_delete(xp,map->table,0);
+				dtinsert(map->table,mp);
+				if(!nv_isattr(mp,NV_NOCOUNT))
+					map->nelem++;
+			}
+		}
+		if(newvar && !nv_ispredef(mp) && strchr(mp->nvname,'['))
+		{
+			/*
+			 * Remove this subshell's compound array member nodes (e.g.
+			 * 'a[1].x'), as their husks would shadow a later element of the
+			 * same name. Plain variables may still be nameref targets.
+			 */
+			Dt_t *base = dtview(sh.var_tree,NULL);
+			if(dtsearch(sh.var_tree,mp)==mp)
+			{
+				sp->svar = lq;	/* so nv_delete() does not see it as saved */
+				nv_delete(mp,sh.var_tree,0);
+			}
+			dtview(sh.var_tree,base);
+		}
 	skip:
 		for(mp=lp->child; mp; mp=mpnext)
 		{
@@ -1312,7 +1568,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	if(sh.subshell==0)	/* we must have forked with sh_subfork(); this is the child process */
 	{
-		subshell_data = sp->prev;
+		subshell_discard();
 		sh_popcontext(&checkpoint);
 		/* disarm critical signal region */
 		sh.sigcritical = 0;
@@ -1650,5 +1906,11 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	if(jmpval && sh.toomany)
 		siglongjmp(*sh.jmplist,jmpval);
+	/*
+	 * Free array/compound tables that were orphaned when the subshell's data was
+	 * discarded. This cannot be done during nv_restore() as the restore may still
+	 * reference the tables; at this point the subshell's commands have completed.
+	 */
+	nv_deferredfree();
 	return iop;
 }

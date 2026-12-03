@@ -428,6 +428,18 @@ typeset -A -u s=( [1]=hello [0]=world [2]=chicken )
 expected=$'(\n\t[0]=WORLD\n\t[1]=HELLO\n\t[2]=CHICKEN\n)'
 [[ $(print -v s) == "$expected" ]] || err_exit 'typeset -u for associative array does not display correctly'
 
+# Case mapping an array with nested arrays or compound variables corrupted or destroyed their values.
+unset s
+typeset -A -u s=( [a]=( [A]=hello ) [b]=( hello world ) [c]=( x=hello ) )
+[[ ${s[a][A]} == hello ]] || err_exit 'typeset -u corrupts nested associative array values'
+[[ ${s[b][1]} == world ]] || err_exit 'typeset -u corrupts nested indexed array values'
+[[ $(typeset -p s) == *'x=hello'* ]] || err_exit 'typeset -u corrupts nested compound values'
+unset s
+typeset -A -l s=( [a]=( [A]=HELLO ) [b]=( HELLO WORLD ) [c]=( x=HELLO ) )
+[[ ${s[a][A]} == HELLO ]] || err_exit 'typeset -l corrupts nested associative array values'
+[[ ${s[b][1]} == WORLD ]] || err_exit 'typeset -l corrupts nested indexed array values'
+[[ $(typeset -p s) == *'x=HELLO'* ]] || err_exit 'typeset -l corrupts nested compound values'
+
 unset s
 if	command typeset -M totitle s 2> /dev/null
 then	[[ $(typeset +p s) == 'typeset -M totitle s' ]] || err_exit 'typeset -M totitle does not display correctly with typeset -p'
@@ -440,7 +452,7 @@ fi
 	done
 	[[ ${a1[70].text} == hello ]]
 EOF
-} 2> /dev/null
+}
 (( $? )) && err_exit  'typeset + a[i] not working'
 
 typeset groupDB="" userDB=""

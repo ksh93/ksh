@@ -175,6 +175,7 @@ struct Namval
 #define NV_REF		((nvflag_t)1 << 14)	/* reference bit */
 #define NV_TABLE	((nvflag_t)1 << 11)	/* node is a dictionary table */
 #define NV_MINIMAL	((nvflag_t)1 << 12)	/* node does not contain all fields */
+#define NV_NOCOUNT	((nvflag_t)1 << 16)	/* array element not counted in nelem */
 #if _BLD_ksh
 #if SHOPT_OPTIMIZE
 #define NV_NOOPTIMIZE	NV_TABLE		/* disable loop invariants optimizer */
@@ -297,6 +298,11 @@ extern int		nv_clone(Namval_t*, Namval_t*, nvflag_t);
 extern void		*nv_context(Namval_t*);
 extern Namval_t		*nv_create(const char*, Dt_t*, nvflag_t,Namfun_t*);
 extern void		nv_delete(Namval_t*, Dt_t*, nvflag_t);
+extern int		nv_arraycontains(Namval_t*, Namval_t*);
+extern void		nv_arrayclrfree(Namval_t*);
+extern void		nv_savedfree(Namval_t*);
+extern void		nv_deferfree(Dt_t*);
+extern void		nv_deferredfree(void);
 extern Dt_t		*nv_dict(Namval_t*);
 extern Sfdouble_t	nv_getn(Namval_t*, Namfun_t*);
 extern Sfdouble_t	nv_getnum(Namval_t*);

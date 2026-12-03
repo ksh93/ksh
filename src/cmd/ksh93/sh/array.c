@@ -44,6 +44,105 @@
 #define ARRAY_CHILD		1
 #define ARRAY_NOFREE		2
 
+/*
+ * Tables that become unreachable when a virtual subshell is discarded may still
+ * be referenced by the enclosing parse or expansion until that completes. They
+ * are put on this list and freed at a safe point with nv_deferredfree().
+ */
+struct Deferred
+{
+	struct Deferred	*next;
+	Dt_t		*table;
+};
+static struct Deferred	*deferred;
+static void array_scanprep(Namval_t*);
+
+void nv_deferfree(Dt_t *table)
+{
+	struct Deferred *dp = sh_malloc(sizeof(*dp));
+	dp->table = table;
+	dp->next = deferred;
+	deferred = dp;
+}
+
+/*
+ * Free a compound value discipline that nv_unset() left in place because the
+ * element's value is shared with the parent environment (NV_NOFREE).
+ */
+static void free_vdisc(Namval_t *np)
+{
+	Namfun_t *fp;
+	if((fp = nv_isvtree(np)) && nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
+		free(fp);
+}
+
+static void free_deferred_table(Dt_t *table)
+{
+	Namval_t *mp;
+	while((mp = (Namval_t*)dtfirst(table)))
+	{
+		array_scanprep(mp);
+		nv_unset(mp,NV_RDONLY);
+		nv_delete(mp,table,0);
+	}
+	dtclose(table);
+}
+
+/*
+ * Free the value disciplines of a saved subshell copy that will never be
+ * restored. Associative array element nodes are private clones whose values
+ * are shared with the live array, so mark them no-free before unsetting.
+ */
+void nv_savedfree(Namval_t *np)
+{
+	Namarr_t	*ap = (nv_isarray(np) ? nv_arrayptr(np) : NULL);
+	Namfun_t	*fp, *next;
+	if(ap && array_assoc(ap) && ap->table)
+	{
+		Namval_t *mp;
+		while((mp = (Namval_t*)dtfirst(ap->table)))
+		{
+			nv_onattr(mp,NV_NOFREE);
+			nv_unset(mp,NV_RDONLY);
+			free_vdisc(mp);
+			nv_delete(mp,ap->table,0);
+		}
+		dtclose(ap->table);
+		ap->table = NULL;
+	}
+	for(fp = np->nvfun; fp; fp = next)
+	{
+		next = fp->next;
+		if(fp != (Namfun_t*)ap && !(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+	}
+	if(ap)
+		free(ap);
+	np->nvfun = NULL;
+	nv_offattr(np,NV_ARRAY);
+}
+
+void nv_deferredfree(void)
+{
+	struct Deferred *dp;
+	unsigned int subshell;
+	char nv_restore;
+	if(!deferred)
+		return;
+	subshell = sh.subshell;
+	nv_restore = sh.nv_restore;
+	sh.subshell = 0;
+	sh.nv_restore = 1;	/* suppress unset disciplines while freeing */
+	while((dp = deferred))
+	{
+		deferred = dp->next;
+		free_deferred_table(dp->table);
+		free(dp);
+	}
+	sh.subshell = subshell;
+	sh.nv_restore = nv_restore;
+}
+
 struct index_array
 {
 	Namarr_t        header;
@@ -274,6 +373,65 @@ int nv_arrayisset(Namval_t *np, Namarr_t *arp)
  * Delete space as necessary if flag is ARRAY_DELETE
  * After the lookup is done the last @ or * subscript is incremented
  */
+/*
+ * Return true if an array's subscript table contains no compound variables.
+ * Freeing a table with compound members in a virtual subshell is unsafe, as
+ * those members may still be shared with the parent environment.
+ */
+static int array_simple_table(Namarr_t *ap)
+{
+	Namval_t *mp;
+	if(!ap->table)
+		return 1;
+	for(mp=(Namval_t*)dtfirst(ap->table); mp; mp=(Namval_t*)dtnext(ap->table,mp))
+		if(nv_isvtree(mp))
+			return 0;
+	return 1;
+}
+
+/*
+ * Clear the ARRAY_NOFREE attribute from all elements of an indexed array.
+ */
+void nv_arrayclrfree(Namval_t *np)
+{
+	Namarr_t	*ap = nv_arrayptr(np);
+	struct index_array *aq = (struct index_array*)ap;
+	ssize_t		i;
+	if(ap && !is_associative(ap))
+		for(i=0; i<aq->maxi; i++)
+			array_clrbit(aq->bits,i,ARRAY_NOFREE);
+}
+
+int nv_arraycontains(Namval_t *pp, Namval_t *mp)
+{
+	Namarr_t *ap = nv_arrayptr(pp);
+	struct index_array *aq = (struct index_array*)ap;
+	ssize_t i;
+	if(!ap || is_associative(ap))
+		return 1;	/* do not claim absence for associative arrays */
+	if(ap->table && nv_search(nv_name(mp),ap->table,0)==mp)
+		return 1;
+	for(i=0; i<aq->maxi; i++)
+		if(aq->val[i]==(void*)mp)
+			return 1;
+	return 0;
+}
+
+/*
+ * Prepare an array for a full unset by starting a scan. array_putval() only
+ * frees elements and subscript tables for arrays flagged as fully scanned.
+ */
+static void array_scanprep(Namval_t *np)
+{
+	Namarr_t *ap;
+	if(nv_isarray(np))
+	{
+		nv_putsub(np,NULL,0,ARRAY_SCAN);
+		if((ap=nv_arrayptr(np)) && array_elem(ap)==0)
+			ap->flags |= ARRAY_SCAN;
+	}
+}
+
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 {
 	struct index_array	*ap = (struct index_array*)arp;
@@ -340,6 +498,8 @@ static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 				}
 				return mp;
 			}
+			else if(!*vpp && flag==ARRAY_DELETE)
+				return mp;	/* also delete a null current element */
 		}
 	}
 #if SHOPT_FIXEDARRAY
@@ -377,7 +537,11 @@ static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 			UNREACHABLE();
 		}
 		vpp = &(ap->val[ap->cur]);
-		if((!*vpp || *vpp==Empty) && nv_type(np) && nv_isvtree(np))
+		/*
+		 * Do not lazily create a type instance while a subshell is
+		 * being discarded or the shell is exiting (sh.nvrestore > 1)
+		 */
+		if((!*vpp || *vpp==Empty) && nv_type(np) && nv_isvtree(np) && sh.nv_restore<=1)
 		{
 			char *cp;
 			if(!ap->header.table)
@@ -509,39 +673,61 @@ static Namfun_t *array_clone(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_
 	do
 	{
 		name = nv_getsub(np);
-		nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
-		mq = NULL;
-		if(nq=nv_opensub(np))
-			mq = nv_search(name,ap->table,NV_ADD);
-		if(nq && (((flags&NV_COMVAR) && nv_isvtree(nq)) || nv_isarray(nq)))
+		nq = nv_opensub(np);
+		if(nq && (nv_isarray(nq) || ((flags&NV_COMVAR) && nv_isvtree(nq))))
 		{
-			mq->nvalue = NULL;
-			if(!is_associative(ap))
-				ar->val[ar->cur] = mq;
-			nv_clone(nq,mq,flags);
-		}
-		else if(flags&NV_ARRAY)
-		{
-			if((flags&NV_NOFREE) && !is_associative(ap))
-				array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
-			else if(nq && (flags&NV_NOFREE))
+			nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
+			if((mq = ap->table ? nv_search(name,ap->table,NV_ADD) : NULL))
 			{
-				mq->nvalue = nq->nvalue;
-				nv_onattr(nq,NV_NOFREE);
+				mq->nvalue = NULL;
+				if(!is_associative(ap))
+					ar->val[ar->cur] = mq;
+				nv_clone(nq,mq,flags);
 			}
 		}
-		else if(nv_isattr(np,NV_INTEGER))
+		else if((flags&NV_ARRAY) && (flags&NV_NOFREE) && !is_associative(ap) && nq && nv_isvtree(nq))
 		{
-			Sfdouble_t d= nv_getnum(np);
-			if(!is_associative(ap))
-				ar->val[ar->cur] = NULL;
-			nv_putval(mp,(char*)&d,NV_LDOUBLE);
+			/*
+			 * Share the compound element node instead of creating a
+			 * redundant clone table node, and keep it until the restore.
+			 */
+			ar->cur = aq->cur;
+			ar->val[ar->cur] = nq;
+			array_setbit(ar->bits,ar->cur,ARRAY_CHILD);
+			array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
+			if(ap->table)
+				dtinsert(ap->table,nq);
 		}
 		else
 		{
-			if(!is_associative(ap))
-				ar->val[ar->cur] = NULL;
-			nv_putval(mp,nv_getval(np),NV_RDONLY);
+			nv_putsub(mp,name,0,ARRAY_ADD|ARRAY_NOSCOPE);
+			mq = ap->table ? nv_search(name,ap->table,NV_ADD) : NULL;
+			if(flags&NV_ARRAY)
+			{
+				if((flags&NV_NOFREE) && !is_associative(ap))
+					array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
+				else if(nq && (flags&NV_NOFREE) && mq)
+				{
+					if(nv_isvtree(nq))
+						nv_clone(nq,mq,flags);	/* copy compound value discipline */
+					else
+						mq->nvalue = nq->nvalue;
+					nv_onattr(nq,NV_NOFREE);
+				}
+			}
+			else if(nv_isattr(np,NV_INTEGER))
+			{
+				Sfdouble_t d= nv_getnum(np);
+				if(!is_associative(ap))
+					ar->val[ar->cur] = NULL;
+				nv_putval(mp,(char*)&d,NV_LDOUBLE);
+			}
+			else
+			{
+				if(!is_associative(ap))
+					ar->val[ar->cur] = NULL;
+				nv_putval(mp,nv_getval(np),NV_RDONLY);
+			}
 		}
 		aq->header.flags |= ARRAY_NOSCOPE;
 	}
@@ -609,6 +795,17 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 #if SHOPT_FIXEDARRAY
 	struct fixed_array	*fp;
 #endif /* SHOPT_FIXEDARRAY */
+	if(!string && is_associative(ap) && sh.nv_restore)
+	{
+		/*
+		 * Fully unsetting an associative array must also free elements whose
+		 * value is null: a subscript scan (NV_ANEXT) skips those, which would
+		 * leave the table and its elements behind.
+		 */
+		(*ap->fun)(np,NULL,NV_AFREE);
+		nv_offattr(np,NV_ARRAY);
+		goto done;
+	}
 	do
 	{
 		int xfree = (ap->fixed||is_associative(ap))?0:array_isbit(aq->bits,aq->cur,ARRAY_NOFREE);
@@ -652,7 +849,19 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 						array_clrbit(aq->bits,aq->cur,ARRAY_CHILD);
 						aq->val[aq->cur] = NULL;
 						if(!xfree)
+						{
+							/*
+							 * A nested indexed array's own storage is not freed by
+							 * nv_delete(), so unset it first, with a full scan.
+							 */
+							Namarr_t *cp;
+							if(nv_isarray(mp) && (cp=nv_arrayptr(mp)) && !array_assoc(cp) && !cp->scope)
+							{
+								array_scanprep(mp);
+								nv_unset(mp,NV_RDONLY);
+							}
 							nv_delete(mp,ap->table,0);
+						}
 					}
 					if(!array_covered((struct index_array*)ap))
 					{
@@ -677,10 +886,35 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			{
 				if(is_associative(ap))
 					(*ap->fun)(np, NULL, NV_AFREE);
-				else if(ap->table && (!sh.subshell || sh.subshare))
+				else if(ap->table)
 				{
-					dtclose(ap->table);
-					ap->table = NULL;
+					if(sh.nv_restore>1)
+					{
+						/* subshell-created array is being discarded; free the table later */
+						nv_deferfree(ap->table);
+						ap->table = NULL;
+					}
+					else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
+					{
+						/*
+						 * A non-scoped array in a virtual subshell is a private
+						 * copy, so its table can be freed. A scoped array's table
+						 * belongs to the parent environment and must be left.
+						 */
+						free_deferred_table(ap->table);
+						ap->table = NULL;
+					}
+					else if(sh.nv_restore && !ap->scope)
+					{
+						/*
+						 * The parent array is being restored from its saved
+						 * copy, which replaces this table. Its compound members
+						 * may be shared, so free only the table structure.
+						 */
+						dtclose(ap->table);
+						ap->table = NULL;
+					}
+					/* else: leave the table for the parent environment */
 				}
 				nv_offattr(np,NV_ARRAY);
 			}
@@ -723,6 +957,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			nv_arraysettype(np,ap->hdr.type,nv_getsub(np),0);
 	}
 	while(!string && nv_nextsub(np));
+done:
 	if(ap)
 		ap->flags &= ~ARRAY_NOSCOPE;
 	if(nofree)
@@ -1714,6 +1949,7 @@ ssize_t nv_aimax(Namval_t* np)
 void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 {
 	struct assoc_array *ap = (struct assoc_array*)nv_arrayptr(np);
+	Namarr_t *dp;
 	nvflag_t type;
 	switch(mode)
 	{
@@ -1730,9 +1966,17 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 	    case NV_ADELETE:
 		if(ap->cur)
 		{
-			if(!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0))
+			if(!nv_isattr(ap->cur,NV_NOCOUNT)
+			&& (!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0)))
 				ap->header.nelem--;
+			/*
+			 * A nested indexed array's own storage is not freed by
+			 * nv_delete(), so unset it first, with a full scan.
+			 */
+			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
+				array_scanprep(ap->cur);
 			nv_unset(ap->cur,NV_RDONLY);
+			free_vdisc(ap->cur);
 			nv_delete(ap->cur,ap->header.table,0);
 			ap->cur = NULL;
 		}
@@ -1741,20 +1985,35 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		ap->pos = NULL;
 		if(ap->header.scope)
 		{
+			Dt_t *scopetable = (Dt_t*)ap->header.scope;
 			ap->header.table = dtview(ap->header.table,NULL);
-			dtclose(ap->header.scope);
 			ap->header.scope = NULL;
+			if(sh.subshell && !sh.subshare)
+				nv_deferfree(scopetable);	/* subshell-owned; free at a safe point */
+			else
+				free_deferred_table(scopetable);
 		}
 		else
 		{
-			/* Delete any remaining elements; dtclose() below does not free them. */
+			/* Delete and free all remaining elements; dtclose() below does not free them. */
 			if(ap->header.table)
-				while(nv_associative(np,NULL,NV_ANEXT))
-					nv_associative(np,NULL,NV_ADELETE);
-			if(ap->header.nelem==0 && (ap->cur=nv_search("0",ap->header.table,0)))
-				nv_associative(np,NULL,NV_ADELETE);
-			dtclose(ap->header.table);
-			ap->header.table = NULL;
+			{
+				if(sh.nv_restore>1)
+					nv_deferfree(ap->header.table);
+				else
+				{
+					Namval_t *mp;
+					while((mp = (Namval_t*)dtfirst(ap->header.table)))
+					{
+						nv_unset(mp,NV_RDONLY);
+						free_vdisc(mp);
+						nv_delete(mp,ap->header.table,0);
+					}
+					ap->header.nelem = 0;
+					dtclose(ap->header.table);
+				}
+				ap->header.table = NULL;
+			}
 		}
 		return ap;
 	    case NV_ANEXT:
@@ -1831,7 +2090,10 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 				 */
 				if((!ap->header.scope || !nv_search(sp,dtvnext(ap->header.table),0))
 				&& !(type==NV_UINT16 && nv_hasdisc(np, &ENUM_disc)))
+				{
 					ap->header.nelem++;
+					nv_offattr(mp,NV_NOCOUNT);
+				}
 				if(nv_isnull(mp))
 				{
 					if(ap->header.flags&ARRAY_TREE)
@@ -1848,7 +2110,11 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 				ap->nextpos = (Namval_t*)dtnext(ap->header.table,mp);
 			}
 			else if(!mp && *sp && mode==0)
+			{
+				/* a lookup creates an uncounted placeholder element */
 				mp = nv_search(sp,ap->header.table,NV_ADD|NV_NOSCOPE);
+				nv_onattr(mp,NV_NOCOUNT);
+			}
 			np = mp;
 			if(ap->pos && ap->pos==np)
 				ap->header.flags |= ARRAY_SCAN;

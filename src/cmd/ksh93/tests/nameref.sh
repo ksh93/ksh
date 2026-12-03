@@ -439,7 +439,7 @@ nameref z=ar[0]
 unset c x
 typeset +n c x
 compound c=( typeset -a x )
-nameref x=c.x
+nameref x=c.x || err_exit 'nameref to array member failed'
 x[4]=1
 [[ ${ typeset -p c.x ;} == *-C* ]] && err_exit 'c.x should not have -C attributes'
 

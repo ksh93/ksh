@@ -1454,6 +1454,8 @@ void nv_delete(Namval_t* np, Dt_t *root, nvflag_t flags)
 					nv_associative(np,NULL,NV_AFREE);
 					free(np->nvfun);
 				}
+				if(nv_isarray(np) || nv_isvtree(np))
+					sh_subclearref(np);
 				if(!nv_ispredef(np))
 					free(np);
 			}
@@ -2011,8 +2013,6 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 			/* delay free in case <sp> points into free region */
 			tofree = *vpp;
 		}
-		if(nv_isattr(np,NV_BINARY) && !(flags&NV_RAW))
-			tofree = NULL;
 		if(nv_isattr(np,NV_LJUST|NV_RJUST) && nv_isattr(np,NV_LJUST|NV_RJUST)!=(NV_LJUST|NV_RJUST))
 			noreuse = 1;
 		if(!sp)
@@ -2032,7 +2032,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				{
 					if(tofree)
 					{
-						free((void*)tofree);
+						free(tofree);
 						nv_offattr(np,NV_NOFREE);
 					}
 					*vpp = (void*)sp;
@@ -2052,6 +2052,8 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				if(size <= oldsize)
 				{
 					nv_setsize(np,size);
+					if(tofree && tofree!=Empty && tofree!=AltEmpty)
+						free(tofree);
 					return;
 				}
 				dot = (size_t)base64decode(sp,dot, NULL, cp+oldsize, size-oldsize,NULL);
@@ -2060,6 +2062,8 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 					nv_setsize(np,dot);
 				else if(nv_isattr(np,NV_ZFILL) && (size>dot))
 					memset(&cp[dot],0,size-dot);
+				if(tofree && tofree!=Empty && tofree!=AltEmpty)
+					free(tofree);
 				return;
 			}
 			else
@@ -2104,7 +2108,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 				{
 					if(!noreuse && tofree && tofree!=Empty && tofree!=AltEmpty)
 					{
-						cp = (char*)sh_realloc((void*)tofree, dot+append+1);
+						cp = (char*)sh_realloc(tofree, dot+append+1);
 						tofree = NULL;
 					}
 					else
@@ -2138,7 +2142,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 		if(flags&NV_APPEND)
 			stkseek(sh.stk,offset);
 		if(tofree && tofree!=Empty && tofree!=AltEmpty)
-			free((void*)tofree);
+			free(tofree);
 	}
 	if(!was_local && ((flags&NV_EXPORT) || nv_isattr(np,NV_EXPORT)))
 		env_change();
@@ -3028,12 +3032,32 @@ void nv_newattr(Namval_t *np, nvflag_t newatts, ssize_t size)
 			strcpy(cp, sp);
 			if(sp && (mp=nv_opensub(np)))
 			{
+				/*
+				 * Do not alter nested arrays or compound variables; the
+				 * parent array's attributes do not apply to their values.
+				 */
+				if(trans && (nv_isarray(mp) || nv_isvtree(mp)))
+				{
+					free(cp);
+					cp = NULL;
+					continue;
+				}
 				if(trans)
 				{
+					char *ov = mp->nvalue;
+					int owned = ov && ov!=Empty && ov!=AltEmpty && !nv_isattr(mp,NV_NOFREE);
 					nv_disc(np, &ap->hdr,NV_POP);
 					nv_clone(np,mp,0);
 					nv_disc(np, &ap->hdr,NV_FIRST);
 					nv_offattr(mp,NV_ARRAY);
+					/* nv_clone() duplicated the value; free the replaced buffer */
+					if(owned)
+					{
+						if(np->nvalue==ov)
+							np->nvalue = mp->nvalue;
+						if(ov!=mp->nvalue)
+							free(ov);
+					}
 				}
 				nv_newattr(mp,newatts&~NV_ARRAY,size);
 			}
@@ -3375,7 +3399,7 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 		nv_putval(np,nv_getval(nr),0);
 		if(flags&NV_MOVE)
 		{
-			if(!nv_isattr(nr,NV_MINIMAL) && (mp = nr->nvmeta) && (ap = nv_arrayptr(mp)))
+			if(!nv_isattr(nr,NV_MINIMAL|NV_NOCOUNT) && (mp = nr->nvmeta) && (ap = nv_arrayptr(mp)))
 				ap->nelem--;
 			nv_unset(nr,0);
 		}

@@ -1038,10 +1038,10 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 				np->nvflag = NV_EXPORT;
 			}
 			else
-				np->nvflag = 0;
+				np->nvflag &= NV_NOCOUNT;
 		}
 		else
-			np->nvflag &= NV_MINIMAL;
+			np->nvflag &= NV_MINIMAL|NV_NOCOUNT;
 	        nv_setsize(np,0);
 		return 1;
 	}
@@ -1366,6 +1366,18 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 	}
 	if(nv_isarray(np) && (ap=nv_arrayptr(np)) && array_elem(ap))
 		return;
+	if(sh.nv_restore>1)
+	{
+		/* subshell-created compound is being discarded; free its table later */
+		dtview(root,NULL);
+		if(sh.last_root==root)
+			sh.last_root = NULL;
+		nv_deferfree(root);
+		if(!(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+		np->nvfun = NULL;
+		return;
+	}
 	memset(&data,0,sizeof(data));
 	data.mapname = nv_name(np);
 	nv_scan(sh.fun_tree,delete_fun,&data,NV_FUNCTION,NV_FUNCTION|NV_NOSCOPE);

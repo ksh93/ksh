@@ -83,7 +83,7 @@ static Namval_t *create_tree(Namval_t *np,const char *name,nvflag_t flag,Namfun_
 static Namfun_t *clone_tree(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_t *fp)
 {
 	Namfun_t	*dp;
-	if ((flags&NV_MOVE) && nv_type(np))
+	if ((flags&NV_MOVE) && (nv_type(np) || !(flags&NV_COMVAR)))
 		return fp;
 	dp = nv_clone_disc(fp,flags);
 	if((flags&NV_COMVAR) && !(flags&NV_RAW))

@@ -548,6 +548,43 @@ DO
 DONE
 
 # ======
+# Converting an associative array to upper or lower case leaked the old element values.
+TEST	title='case mapping of associative array values'
+DO
+	typeset -A -u tvar=( [x]=$longval )
+	unset tvar
+	typeset -A -l tvar=( [x]=$longval )
+	unset tvar
+DONE
+
+# Case mapping an array with nested arrays or compound variables leaked their tables.
+TEST	title='case mapping of nested array values'
+DO
+	typeset -A -u tvar=( [a]=( [A]=$longval ) [b]=( x=$longval ) )
+	unset tvar
+	typeset -A -l tvar=( [a]=( [A]=$longval ) [b]=( x=$longval ) )
+	unset tvar
+DONE
+
+# ======
+# Assigning to a binary variable leaked the buffer holding the previous value.
+b=VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4gMDEyMzQ1Njc4OWFiY2RlZiE=
+TEST	title='reassign a binary variable'
+DO
+	typeset -b tvar=$b
+	tvar=$b
+	unset tvar
+DONE
+
+TEST	title='append to a binary variable'
+DO
+	typeset -b tvar=$b
+	tvar+=$b
+	unset tvar
+DONE
+unset b
+
+# ======
 # Former leaks involving shell discipline functions in combinating with subshells
 
 TEST title='assign to a variable with shell disciplines in a subshell'
@@ -776,7 +813,8 @@ DONE
 # Also assign the result of a command substitution before reinitialising
 # (_ri_dummy=$(true)), as that marks the variable as not owning its value
 # (NV_NOFREE), which previously made sh_reinit() skip freeing the variable
-# node.
+# node. Perform a pattern match as well, which allocates the .sh.match
+# Vmalloc region that sh_reinit() used to leak.
 has_gcov() {
 	whence -q readelf || return 0  # Skip if readelf cannot validate the binary
 	[[ -n $(readelf -s "$SHELL" | grep "__gcov") ]] && return 0
@@ -790,6 +828,7 @@ then	cat > reinit_loop.sh <<-'EOF'
 		_ri_n=0
 	fi
 	_ri_dummy=$(true)
+	[[ abc == a* ]]
 	export _ri_initial_mem _ri_n
 	if	(( _ri_n < 1000 ))
 	then	exec "$0"
@@ -874,6 +913,59 @@ DONE
 TEST	title='function call before unset'
 DO
 	eval 'function f { :; }; f; unset -f f'
+DONE
+
+# ======
+
+TEST	title='compound array element created in a virtual subshell'
+DO
+	( typeset -a foo; foo[1]=(x=3) )
+DONE
+
+# ======
+
+TEST	title='unset of associative array with grown nested indexed arrays'
+DO
+	typeset -A a
+	integer i j
+	for ((i=0; i<2; i++))
+	do	for ((j=0; j<5; j++))
+		do	a[i][j]=$j
+		done
+	done
+	a[1][5]=5
+	unset a
+DONE
+
+TEST	title='unset of associative array with compound-assigned grown nested arrays'
+DO
+	typeset -A a
+	a[0]=( 0 1 2 3 4 )
+	a[1]=( 0 1 2 3 4 )
+	a[1][5]=5
+	unset a
+DONE
+
+TEST	title='nested indexed array assignment in a virtual subshell'
+DO
+	typeset -a a=( ( 0 ) ( 1 ) ( 2 ) )
+	( a=(( 3 4 ) 5 6) )
+	unset a
+DONE
+
+TEST	title='nested associative array assignment in a virtual subshell'
+DO
+	typeset -A a=( [a]=( [A]=0 ) [b]=( [A]=1 ) [c]=( [A]=2 ) )
+	( a=( [a]=( [A]=3 [B]=4 ) [b]=5 [c]=6) )
+	unset a
+DONE
+
+TEST	title='compound array element lookup in a command substitution'
+DO
+	compound -a tarr
+	tarr[1].text=$longval
+	got=$(typeset + tarr[2])
+	unset tarr
 DONE
 
 # ======
