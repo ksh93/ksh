@@ -647,10 +647,10 @@ static void chkmail(char *files)
 						|| statb.st_size > lastmail.st_size))
 					{
 						/* save and restore $_ */
-						char *save = sh.lastarg;
+						char *savearg = sh.lastarg;
 						sh.lastarg = cp;
 						errormsg(SH_DICT,0,sh_mactry(qp?qp+1:(char*)e_mailmsg));
-						sh.lastarg = save;
+						sh.lastarg = savearg;
 					}
 					lastmail = statb;
 					break;

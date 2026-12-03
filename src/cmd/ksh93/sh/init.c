@@ -1409,7 +1409,6 @@ Shell_t *sh_init(int argc,char *argv[], Shinit_f userinit)
 	login_files[0] = (char*)e_profile;
 	sh.login_files = login_files;
 	sh.bltindata.version = SH_VERSION;
-	sh.bltindata.shp = &sh;
 	sh.bltindata.shrun = sh_run;
 	sh.bltindata.shtrap = sh_trap;
 	sh.bltindata.shexit = sh_exit;

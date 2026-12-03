@@ -259,6 +259,7 @@ struct Shell_s
 	int		savexit;	/* $? == exit status of the last command executed */
 #if _BLD_ksh
 	/* The rest are for ksh's internal use only */
+	int		inuse_bits;
 	struct limits	lim;
 	uid_t		userid;
 	uid_t		euserid;
@@ -268,7 +269,6 @@ struct Shell_s
 	pid_t		ppid;		/* $PPID, the main shell's parent's PID */
 	pid_t		current_pid;	/* ${.sh.pid}, PID of current ksh process (updates when subshell forks) */
 	pid_t		current_ppid;	/* PPID of current ksh process (updates when subshell forks) */
-	unsigned char	sigruntime[2];
 	Namval_t	*bltin_nodes;
 	Namval_t	*bltin_cmds;
 	History_t	*hist_ptr;
@@ -276,19 +276,16 @@ struct Shell_s
 	char		**sigmsg;
 	char		**login_files;
 	void		*ed_context;
-	int		sigmax;
 	Shwait_f	waitevent;
+	int		sigmax;
 	unsigned int	subshell;	/* set for virtual subshell */
 	int		realsubshell;	/* ${.sh.subshell}, actual subshell level (including virtual and forked) */
-	char		nv_restore;	/* set while restoring variables upon terminating a virtual subshell */
 	int32_t		shlvl;		/* $SHLVL, non-subshell child shell level */
-	char		shcomp;		/* set when running shcomp */
 	struct sh_scoped st;		/* scoped information */
 	Stk_t		*stk;		/* stack pointer */
 	Sfio_t		*heredocs;	/* current here-doc temp file */
 	int		**fdptrs;	/* internally tracked file descriptors (not user redirects) */
 	char		*lastarg;	/* $_ */
-	int		path_err;	/* last error on path search */
 	Dt_t		*var_base;	/* global level variables */
 	Dt_t		*fun_base;	/* global level functions */
 	Dt_t		*openmatch;
@@ -297,11 +294,12 @@ struct Shell_s
 	Namval_t	*prev_table;	/* previous table used in nv_open */
 	Sfio_t		*outpool;	/* output stream pool */
 	long		timeout;	/* read timeout */
-	char		readavail;	/* set for read -n/-N to read available input, not a record */
 	unsigned int	curenv;		/* current subshell number */
 	unsigned int	jobenv;		/* subshell number for jobs */
 	int		infd;		/* input file descriptor */
-	short		nextprompt;	/* next prompt is PS<nextprompt> */
+#if _lib_openat
+	int		pwdfd;		/* file descriptor for pwd */
+#endif /* _lib_openat */
 	char		*outbuff;	/* pointer to output buffer */
 	char		*errbuff;	/* pointer to stderr buffer */
 	char		*prompt;	/* pointer to prompt string */
@@ -321,6 +319,8 @@ struct Shell_s
 	unsigned char	*sigflag;	/* pointer to signal states */
 	char		intrap;		/* set while executing a trap action */
 	char		intrap_exit_n;	/* set if 'exit n' within trap */
+	char		comsub;		/* set to 1 when in `...`, 2 when in ${ ...; }, 3 when in $(...); not reset upon fork */
+	char		subshare;	/* set when comsub==2 (shared-state ${ ...; } command substitution) */
 	uint32_t	srand_upper_bound;
 	char		forked;
 	char		binscript;
@@ -328,48 +328,43 @@ struct Shell_s
 	char		used_pos;	/* used positional parameter */
 	char		universe;
 	char		winch;		/* set upon window size change or 'set -b' notification */
-	int32_t		lines;		/* current vertical terminal size */
-	int32_t		columns;	/* current horizontal terminal size */
-	short		arithrecursion;	/* current arithmetic recursion level */
 	char		indebug; 	/* set when in debug trap */
 	unsigned char	ignsig;		/* ignored signal in subshell */
 	unsigned char	lastsig;	/* last signal received */
 	char		chldexitsig;	/* set if the last command was a child process that exited due to a signal */
 	char		pathinit;	/* pathinit called from subshell */
-	char		comsub;		/* set to 1 when in `...`, 2 when in ${ ...; }, 3 when in $(...); not reset upon fork */
-	char		subshare;	/* set when comsub==2 (shared-state ${ ...; } command substitution) */
 	char		toomany;	/* set when out of fd's */
 	char		instance;	/* in set_instance */
 	char		radixpoint;	/* current radix point ('.' or ',') */
 	char		redir0;		/* redirect of 0 */
 	char		intrace;	/* set when trace expands PS4 */
+	short		arithrecursion;	/* current arithmetic recursion level */
+	short		nextprompt;	/* next prompt is PS<nextprompt> */
+	int32_t		lines;		/* current vertical terminal size */
+	int32_t		columns;	/* current horizontal terminal size */
+	mode_t		mask;
 	char		*readscript;	/* set before reading a script */
 	int		*inpipe;	/* input pipe pointer */
 	int		*outpipe;	/* output pipe pointer */
 	int		cpipe[3];
 	int		coutpipe;
-	int		inuse_bits;
 	char		*fifo;		/* FIFO name for current process substitution */
 	Dt_t		*fifo_tree;	/* for cleaning up process substitution FIFOs */
 	struct argnod	*envlist;
 	struct dolnod	*arglist;
-	int16_t		fn_depth;	/* scoped ksh-style function call depth */
-	int16_t		dot_depth;	/* dot-script and POSIX function call depth */
 	void		*funtrap;	/* caller trap tables for current ksh function */
-	char		invoc_local;	/* set when inside of an invocation-local scope */
 	ssize_t		xargmin;
 	ssize_t		xargmax;
 	int		xargexit;
+	int		path_err;	/* last error on path search */
 	size_t		save_env_n;	/* number of saved pointers to environment variables with invalid names */
 	char		**save_env;	/* saved pointers to environment variables with invalid names */
-	mode_t		mask;
 	void		*init_context;
 	void		*mac_context;
 	void		*lex_context;
 	void		*arg_context;
 	void		*pathlist;
 	void		*cdpathlist;
-	char		cond_expan;	/* set while processing ${var=val}, ${var:=val}, ${var?err}, ${var:?err} */
 	struct sh_scoped global;
 	struct checkpt	checkbase;
 	Shinit_f	userinit;
@@ -379,9 +374,6 @@ struct Shell_s
 	Sfio_t		**sftable;
 	uint8_t		*fdstatus;
 	char		*pwd;
-#if _lib_openat
-	int		pwdfd;		/* file descriptor for pwd */
-#endif /* _lib_openat */
 	void		*jmpbuffer;
 	void		*mktype;
 	Sfio_t		*strbuf;
@@ -400,8 +392,16 @@ struct Shell_s
 	Namval_t	*typeinit;
 	char		*mathnodes;
 	char		*bltin_dir;
+	int16_t		fn_depth;	/* scoped ksh-style function call depth */
+	int16_t		dot_depth;	/* dot-script and POSIX function call depth */
+	char		nv_restore;	/* set while restoring variables upon terminating a virtual subshell */
+	char		shcomp;		/* set when running shcomp */
+	char		invoc_local;	/* set when inside of an invocation-local scope */
 	char		tilde_block;	/* set to block .sh.tilde.{get,set} discipline */
 	char		dont_optimize_builtins;
+	char		cond_expan;	/* set while processing ${var=val}, ${var:=val}, ${var?err}, ${var:?err} */
+	char		readavail;	/* set for read -n/-N to read available input, not a record */
+	unsigned char	sigruntime[2];
 	/* nv_putsub() hack for nv_create() to avoid double arithmetic evaluation */
 	char		nv_putsub_already_called_sh_arith;
 	int		nv_putsub_idx;	/* saves array index obtained by nv_putsub() using sh_arith() */

@@ -89,11 +89,11 @@ typedef struct Cut_s
 	int		nosplit;
 	int		sflag;
 	int		nlflag;
+	unsigned char	eob;
 	size_t		reclen;
 	Delim_t		wdelim;
 	Delim_t		ldelim;
 	unsigned char	space[UCHAR_MAX+1];
-	unsigned char	eob;
 	ptrdiff_t	list[];		/* NOTE: must be last member */
 } Cut_t;
 

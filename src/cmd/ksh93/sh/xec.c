@@ -1430,12 +1430,12 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 #if SHOPT_NAMESPACE
 						if(*np->nvname=='.')
 						{
-							char *cp = strchr(np->nvname+1,'.');
-							if(cp)
+							char *str = strchr(np->nvname+1,'.');
+							if(str)
 							{
-								*cp = 0;
+								*str = 0;
 								namespace = nv_search(np->nvname,sh.var_base,NV_NOSCOPE);
-								*cp = '.';
+								*str = '.';
 							}
 						}
 						namespace = enter_namespace(namespace);
@@ -2017,7 +2017,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			int flag = errorflg|ARG_OPTIMIZE, refresh = 1;
 			struct dolnod	*volatile argsav = NULL;
 			struct comnod	*tp;
-			char *cp, *trap, *null_pointer = NULL;
+			char *cq, *trap, *null_pointer = NULL;
 			int nargs, nameref;
 			char *av[5];
 #if SHOPT_OPTIMIZE
@@ -2046,11 +2046,14 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			np = nv_open(t->for_.fornam, sh.var_tree,NV_NOARRAY|NV_VARNAME|NV_NOREF);
 			nameref = nv_isref(np)!=0;
 			sh.st.loopcnt++;
-			cp = *args;
-			while(cp && sh.st.breakcnt==0)
+			cq = *args;
+			while(cq && sh.st.breakcnt==0)
 			{
 				if(t->tre.tretyp&COMSCAN)
 				{
+					/*
+					 * The 'select' keyword
+					 */
 					char *val;
 					short save_prompt;
 					if(refresh)
@@ -2074,12 +2077,12 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					{
 						int c;  /* user's menu choice */
 						int oerrno = errno;
-						if(*(cp=val) == 0)
+						if(*(cq=val) == 0)
 						{
 							refresh++;
 							goto check;
 						}
-						while(c = *cp++)
+						while(c = *cq++)
 							if(c < '0' || c > '9')
 								break;
 						errno = 0;
@@ -2088,9 +2091,9 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 						else
 							c = strtoi(val, NULL, 10)-1;
 						if(c<0 || c >= nargs || errno==ERANGE)
-							cp = Empty;
+							cq = Empty;
 						else
-							cp = args[c];
+							cq = args[c];
 						errno = oerrno;
 					}
 				}
@@ -2098,7 +2101,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					nv_offattr(np,NV_REF|NV_NOOPTIMIZE);
 				else if(nv_isattr(np, NV_ARRAY))
 					nv_putsub(np,NULL,0,0);
-				nv_putval(np,cp,0);
+				nv_putval(np,cq,0);
 				if(nameref)
 				{
 					nv_setref(np,NULL,NV_VARNAME);
@@ -2109,7 +2112,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					av[0] = (t->tre.tretyp&COMSCAN)?"select":"for";
 					av[1] = t->for_.fornam;
 					av[2] = "in";
-					av[3] = cp;
+					av[3] = cq;
 					av[4] = NULL;
 					sh_debug(trap,NULL,NULL,av,0);
 				}
@@ -2117,11 +2120,11 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				flag &= ~ARG_OPTIMIZE;
 				if(t->tre.tretyp&COMSCAN)
 				{
-					if((cp=nv_getval(sh_scoped(REPLYNOD))) && *cp==0)
+					if((cq=nv_getval(sh_scoped(REPLYNOD))) && *cq==0)
 						refresh++;
 				}
 				else
-					cp = *++args;
+					cq = *++args;
 			check:
 				/* decrease 'continue' level */
 				if(sh.st.breakcnt<0)
@@ -2160,7 +2163,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 #if SHOPT_FILESCAN
 			Sfio_t *volatile iop = NULL;
 			volatile int savein = -1;
-			int topfd = sh.topfd;
+			int save_topfd = sh.topfd;
 #endif /* SHOPT_FILESCAN */
 #if SHOPT_OPTIMIZE
 			struct checkpt *buffp = stkalloc(sh.stk,sizeof(struct checkpt));
@@ -2245,8 +2248,8 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				sh_close(savein);
 				sh.cur_line = NULL;
 				fifo_cleanup();
-				if(sh.topfd > topfd)
-					sh_iorestore(topfd,jmpval);
+				if(sh.topfd > save_topfd)
+					sh_iorestore(save_topfd,jmpval);
 			}
 #endif /* SHOPT_FILESCAN */
 			break;
@@ -2340,9 +2343,6 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			break;
 		    }
 
-		    /*
-		     * The 'time' keyword: time a pipeline
-		     */
 		    case TTIME:
 		    {
 			const char *format = e_timeformat;
@@ -2350,10 +2350,16 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			struct timeval before_usr, before_sys, after_usr, after_sys, tm[3];
 			if(type!=TTIME)
 			{
+				/*
+				 * The '!' keyword
+				 */
 				sh_exec(t->par.partre, flags & ARG_OPTIMIZE);
 				sh.exitval = !sh.exitval;
 				break;
 			}
+			/*
+			 * The 'time' keyword: time a pipeline
+			 */
 			if(t->par.partre)
 			{
 				int timer_on = sh_isstate(SH_TIMING);
@@ -2401,7 +2407,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			Namval_t *np = NULL;
 			struct slnod *slp;
 			char *fname = ((struct functnod*)t)->functnam;
-			char *cp = strrchr(fname,'.');
+			char *namestr = strrchr(fname,'.');
 			Namval_t *npv = NULL, *mp;
 #if SHOPT_NAMESPACE
 			/* Namespace definition: a modified function definition */
@@ -2413,7 +2419,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				nvflag_t nvflgs =NV_NOARRAY|NV_VARNAME;
 				struct checkpt *chkp = stkalloc(sh.stk,sizeof(struct checkpt));
 				int jmpval;
-				if(cp)
+				if(namestr)
 				{
 					errormsg(SH_DICT,ERROR_exit(1),e_ident,fname);
 					UNREACHABLE();
@@ -2451,25 +2457,25 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 #endif /* SHOPT_NAMESPACE */
 			/* look for discipline functions */
 			error_info.line = t->funct.functline-sh.st.firstline;
-			if(cp || sh.prefix)
+			if(namestr || sh.prefix)
 			{
 				ptrdiff_t offset = stktell(sh.stk);
 				if(sh.prefix)
 				{
-					cp = sh.prefix;
+					namestr = sh.prefix;
 					sh.prefix = NULL;
-					npv = nv_open(cp,sh.var_tree,NV_NOARRAY|NV_VARNAME);
-					sh.prefix = cp;
-					cp = fname;
+					npv = nv_open(namestr,sh.var_tree,NV_NOARRAY|NV_VARNAME);
+					sh.prefix = namestr;
+					namestr = fname;
 				}
 				else
 				{
-					sfwrite(sh.stk,fname,(size_t)(cp++-fname));
+					sfwrite(sh.stk,fname,(size_t)(namestr++-fname));
 					sfputc(sh.stk,0);
 					npv = nv_open(stkptr(sh.stk,offset),sh.var_tree,NV_NOARRAY|NV_VARNAME);
 				}
 				offset = stktell(sh.stk);
-				sfprintf(sh.stk,"%s.%s%c",nv_name(npv),cp,0);
+				sfprintf(sh.stk,"%s.%s%c",nv_name(npv),namestr,0);
 				fname = stkptr(sh.stk,offset);
 			}
 			else if((mp=nv_search(fname,sh.bltin_tree,0)))
@@ -2497,9 +2503,9 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					 */
 					if(sh.subshell && !sh.subshare)
 						sh_assignok(npv, 1);
-					cp = nv_setdisc(npv,cp,np,(Namfun_t*)npv);
+					namestr = nv_setdisc(npv,namestr,np,(Namfun_t*)npv);
 				}
-				if(!cp)
+				if(!namestr)
 				{
 					errormsg(SH_DICT,ERROR_exit(1),e_baddisc,fname);
 					UNREACHABLE();
@@ -2515,13 +2521,13 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					stkclose(slp->slptr);
 				if(rp->sdict)
 				{
-					Namval_t *mp, *nq;
+					Namval_t *mq, *nq;
 					sh.last_root = rp->sdict;
-					for(mp=(Namval_t*)dtfirst(rp->sdict);mp;mp=nq)
+					for(mq=(Namval_t*)dtfirst(rp->sdict);mq;mq=nq)
 					{
-						nv_unset(mp,NV_RDONLY);
-						nq = dtnext(rp->sdict,mp);
-						nv_delete(mp,rp->sdict,0);
+						nv_unset(mq,NV_RDONLY);
+						nq = dtnext(rp->sdict,mq);
+						nv_delete(mq,rp->sdict,0);
 					}
 					dtclose(rp->sdict);
 					rp->sdict = NULL;
@@ -3162,15 +3168,15 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 				sh_exec((Shnode_t*)(nv_funtree(fp->node)),sh_isstate(SH_ERREXIT));
 			else
 			{
-				char		**arg = sh.st.real_fun->argv;
+				char		**args = sh.st.real_fun->argv;
 				Namval_t	*np, *nq, **nref;
 				int		i;
 				if(nref=fp->nref)
 				{
 					sh.last_root = NULL;
-					for(r=0; arg[r]; r++)
+					for(r=0; args[r]; r++)
 					{
-						np = nv_search(arg[r],sh.var_tree,NV_NOSCOPE|NV_ADD);
+						np = nv_search(args[r],sh.var_tree,NV_NOSCOPE|NV_ADD);
 						if(np && (nq=*nref++))
 						{
 							np->nvalue = sh_newof(0,struct Namref,1,0);
@@ -3184,9 +3190,9 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 				{
 					/* Free the temporary parameter namerefs created above */
 					nref = fp->nref;
-					for(i=0; arg[i]; i++)
+					for(i=0; args[i]; i++)
 					{
-						np = nv_search(arg[i],sh.var_tree,NV_NOSCOPE);
+						np = nv_search(args[i],sh.var_tree,NV_NOSCOPE);
 						if(np && (nq=*nref++) && nv_isref(np) && np->nvalue && ((struct Namref*)np->nvalue)->np==nq)
 						{
 							struct Namref *nrp = np->nvalue;

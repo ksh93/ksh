@@ -104,9 +104,9 @@ typedef struct _emacs_
 	char	overflow;	/* Screen overflow flag set */
 	char	scvalid;	/* Screen is up to date */
 	char	lastdraw;	/* last update type */
-	int	offset;		/* Screen offset */
 	char	ehist;		/* hist handling required */
 	Histloc_t _location;
+	int	offset;		/* Screen offset */
 	int	prevdirection;
 	Edit_t	*ed;	/* pointer to edit data */
 } Emacs_t;
@@ -893,7 +893,7 @@ static int escape(Emacs_t* ep,genchar *out,int count)
 		/* search back for character */
 		case cntl(']'):	/* feature not in book */
 		{
-			int c = ed_getchar(ep->ed,1);
+			int chr = ed_getchar(ep->ed,1);
 			if ((value == 0) || (value > eol))
 			{
 				beep();
@@ -904,14 +904,14 @@ static int escape(Emacs_t* ep,genchar *out,int count)
 				i--;
 			while (i >= 0)
 			{
-				if (out[i] == c && --value==0)
+				if (out[i] == chr && --value==0)
 					goto update;
 				i--;
 			}
 			i = eol;
 			while (i > cur)
 			{
-				if (out[i] == c && --value==0)
+				if (out[i] == chr && --value==0)
 					break;
 				i--;
 			};

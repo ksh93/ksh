@@ -1292,7 +1292,7 @@ unset cmd
 
 # ======
 # Lexical analysis in ksh has many buffer overflow bugs upon crossing buffer
-# boundaries; these are worked around by eliminating the buffer bounaries,
+# boundaries; these are worked around by eliminating the buffer boundaries,
 # which means reading the entire script in memory if possible, or using a 2 MiB
 # per-line buffer otherwise (for a script read from a pipe).
 # https://github.com/ksh93/ksh/issues/861

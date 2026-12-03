@@ -64,14 +64,14 @@ struct vars				/* vars stacked per invocation */
 	const char	*nextchr;	/* next char in current expression */
 	const char	*errchr; 	/* next char after error	*/
 	const char	*errstr;	/* error string			*/
-	struct lval	errmsg;	 	/* error message text		*/
 	ptrdiff_t	offset;		/* offset for pushchr macro	*/
 	ptrdiff_t	staksize;	/* current stack size needed	*/
 	ptrdiff_t	stakmaxsize;	/* maximum stack size needed	*/
 	int		flags;		/* ARITH_* bit flags		*/
 	int		infun;		/* incremented by comma inside function	*/
-	unsigned int	paren;	 	/* parenthesis level		*/
 	Sfdouble_t	(*convert)(const char**,struct lval*,int,Sfdouble_t);
+	struct lval	errmsg;	 	/* error message text		*/
+	unsigned int	paren;	 	/* parenthesis level		*/
 };
 
 typedef Sfdouble_t (*Math_f)(Sfdouble_t,...);
@@ -167,7 +167,7 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 	if(sh.arithrecursion++ >= MAXLEVEL)
 	{
 		arith_error(e_recursive,ep->expr);
-		return 0;
+		UNREACHABLE();
 	}
 	if(ep->staksize < SMALL_STACK)
 		sp = small_stack;

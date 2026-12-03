@@ -53,13 +53,13 @@ ssize_t sfwrite(Sfio_t*		f,	/* write to this stream. 	*/
 
 		if(f->mode&SFIO_PKRD)
 		{	/* read past peeked data */
-			char		buf[16];
+			char		pkrd_buf[16];
 			ssize_t	r;
 
 			for(w = (ssize_t)n; w > 0; )
-			{	if((r = w) > (ssize_t)sizeof(buf))
-					r = sizeof(buf);
-				if((r = read(f->file,buf,(size_t)r)) <= 0)
+			{	if((r = w) > (ssize_t)sizeof(pkrd_buf))
+					r = sizeof(pkrd_buf);
+				if((r = read(f->file,pkrd_buf,(size_t)r)) <= 0)
 				{	n -= (size_t)w;
 					break;
 				}

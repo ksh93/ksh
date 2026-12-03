@@ -49,7 +49,6 @@
 typedef struct pathcomp
 {
 	struct pathcomp *next;
-	int		refcount;
 	dev_t		dev;
 	ino_t		ino;
 	time_t		mtime;
@@ -58,6 +57,7 @@ typedef struct pathcomp
 	char		*bbuf;
 	char		*blib;
 	size_t		len;
+	int		refcount;
 	uint16_t	flags;
 } Pathcomp_t;
 

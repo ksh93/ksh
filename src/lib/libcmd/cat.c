@@ -249,7 +249,6 @@ vcat(char* states, Sfio_t* ip, Sfio_t* op, Reserve_f reserve, int flags)
 			{
 				if ((n = states[*++cp]) == T_ENDBUF)
 				{
-					ssize_t	sfv;
 					if (cp < end || last != '\n')
 						break;
 					nxt = (unsigned char*)(*reserve)(ip, SFIO_UNBOUND, 0);

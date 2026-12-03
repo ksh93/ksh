@@ -68,20 +68,20 @@
 
 struct lval
 {
-	char		*value;
-	char		*ovalue;
-	Sfdouble_t	(*fun)(Sfdouble_t,...);
-	const char	*expr;
-	const void	*enum_p;	/* pointer to the lvalue's enum type */
-	void		*sub_np;	/* Namval_t array subscript reference saved for ASSIGN */
-	ptrdiff_t	sub_idx;	/* char index to potential array subscript */
-	size_t		elen;
-	int		nosub;
-	int		flags;		/* ARITH_* bit flags */
-	short		nargs;
-	short		level;
 	char		isenum;		/* set if the lvalue is of an enum type */
 	char		isfloat;
+	short		nargs;
+	short		level;
+	int		nosub;
+	int		flags;		/* ARITH_* bit flags */
+	size_t		elen;
+	ptrdiff_t	sub_idx;	/* char index to potential array subscript */
+	char		*value;
+	char		*ovalue;
+	const char	*expr;
+	void		*sub_np;	/* Namval_t array subscript reference saved for ASSIGN */
+	const void	*enum_p;	/* pointer to the lvalue's enum type */
+	Sfdouble_t	(*fun)(Sfdouble_t,...);
 };
 
 struct mathtab

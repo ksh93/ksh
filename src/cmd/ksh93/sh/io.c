@@ -1020,7 +1020,7 @@ static void pat_redir_free(void)
 }
 
 /*
- * Match an input line against the given <# patten
+ * Match an input line against the given <# pattern
  */
 static size_t pat_line(const regex_t* rp, const char *buff, size_t n)
 {
@@ -2518,7 +2518,7 @@ static ssize_t slowread(Sfio_t *iop,void *buff,size_t size,Sfdisc_t *handle)
 	else
 #endif	/* SHOPT_ESH */
 #if SHOPT_VSH
-	/* In multibyte locales, vi handles the no-editor mode as well. TODO: is this actually still needed? */
+	/* In multibyte locales, vi handles the no-editor mode as well. */
 	if(sh_isoption(SH_VI) || mbwide())
 		readf = ed_viread;
 	else

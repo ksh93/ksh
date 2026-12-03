@@ -95,9 +95,9 @@ typedef struct Cenv_s
 	unsigned char*	literal;	/* literal restart pattern	*/
 	int		parno;		/* number of last open paren	*/
 	int		parnest;	/* paren nest count		*/
-	int		posixkludge; 	/* to make * nonspecial		*/
 	Token_t		token;		/* token lookahead		*/
 	Stats_t		stats;		/* RE statistics		*/
+	int		posixkludge; 	/* to make * nonspecial		*/
 	int		terminator;	/* pattern terminator		*/
 	Rex_t*		paren[2*(BACK_REF_MAX+2)];
 					/* paren[i]!=0 if \i defined	*/

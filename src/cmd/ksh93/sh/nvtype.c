@@ -525,7 +525,6 @@ static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 	if(!val)
 	{
 		Namtype_t	*dp = (Namtype_t*)fp;
-		Namval_t	*nq;
 		Namarr_t	*ap;
 		size_t		i;
 		if(nv_isarray(np) && (ap=nv_arrayptr(np)) && ap->nelem>0)
@@ -575,7 +574,7 @@ static Namfun_t *clone_inttype(Namval_t* np, Namval_t *mp, nvflag_t flags, Namfu
 	return pp;
 }
 
-static int typeinfo(Opt_t* op, Sfio_t *out, const char *str, Optdisc_t *fp)
+static int typeinfo(Opt_t* op, Sfio_t *out, const char *str, Optdisc_t *ofp)
 {
 	char		*cp,**help,buffer[256];
 	Namtype_t	*dp;
@@ -585,7 +584,7 @@ static int typeinfo(Opt_t* op, Sfio_t *out, const char *str, Optdisc_t *fp)
 	ptrdiff_t	offset=stktell(sh.stk);
 	Sfio_t		*sp;
 	NOT_USED(op);
-	np = *(Namval_t**)(fp+1);
+	np = *(Namval_t**)(ofp+1);
 	sfputr(sh.stk,NV_CLASS,'.');
 	sfputr(sh.stk,np->nvname,0);
 	np = nv_open(cp=stkptr(sh.stk,offset), sh.var_tree, NV_NOADD|NV_VARNAME);
@@ -970,7 +969,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		}
 		if(qp)
 		{
-			Nambfun_t	*bp;
+			Nambfun_t	*bfp;
 			dp = (Namtype_t*)nv_hasdisc(nv_type(np), &type_disc);
 			memcpy(pp->nodes,dp->nodes,(size_t)dp->numnodes*NV_MINSZ);
 			offset = nv_size(np);
@@ -995,12 +994,12 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 					}
 				}
 			}
-			if(bp=(Nambfun_t*)nv_hasdisc(np,nv_discfun(NV_DCADD)))
+			if(bfp=(Nambfun_t*)nv_hasdisc(np,nv_discfun(NV_DCADD)))
 			{
-				for(j=0; j < (size_t)bp->num; j++)
+				for(j=0; j < (size_t)bfp->num; j++)
 				{
-					pp->names[nd++] = (char*)bp->bnames[j];
-					mnodes[j] = bp->bltins[j];
+					pp->names[nd++] = (char*)bfp->bnames[j];
+					mnodes[j] = bfp->bltins[j];
 				}
 			}
 			qp = NULL;
