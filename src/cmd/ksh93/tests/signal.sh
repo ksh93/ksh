@@ -18,6 +18,23 @@
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
 
+# These tests leave SIG[] as a cache of available signals that is used by other tests
+unset n s t
+typeset -A SIG
+for s in $(kill -l)
+do	if	! n=$(kill -l $s 2>/dev/null)
+	then	err_exit "'kill -l $s' failed"
+	elif	! t=$(kill -l $n 2>/dev/null)
+	then	err_exit "'kill -l $n' failed"
+	elif	[[ $s == ?(SIG)$t ]]
+	then	SIG[${s#SIG}]=1
+	elif	! m=$(kill -l $t 2>/dev/null)
+	then	err_exit "'kill -l $t' failed"
+	elif	[[ $m != $n ]]
+	then	err_exit "'kill -l $s' => $n, 'kill -l $n' => $t, kill -l $t => $m -- expected $n"
+	fi
+done
+
 # ======
 # The following tests are run in parallel because they are slow; they are checked at the end
 # note: Errors is known to be 0 upon invoking these
@@ -228,6 +245,40 @@ typeset -a parallel=( )  # array of PIDs
 ) &
 parallel+=( $! )
 
+(
+	yes() for ((;;)); do print y; done
+	export bindate=$(command -vx date)
+	for exp in TERM VTALRM PIPE
+	do	if	[[ ${SIG[$exp]} ]]
+		then	{ "$SHELL" <<-EOF
+				parentready=ready.$exp.\$\$
+				foo() { return 0; }
+				trap foo EXIT
+				{
+					typeset -i t=0
+					while	[[ ! -e \$parentready && t++ -lt 30 ]]
+					do	sleep .1
+					done
+					[[ -e \$parentready ]] || exit
+					kill -$exp \$\$
+					sleep 4
+					kill -KILL \$\$ 2>/dev/nll
+				} &
+				yes |
+				while read yes
+				do	("\$bindate"; sleep .1)
+					: >\$parentready
+				done > /dev/null
+			EOF
+			} 2>/dev/null
+			e=$?
+			got=$(let "e>128" && kill -l "$e")
+			[[ $got == "$exp" ]] || err_exit "kill -$exp \$\$ failed, got exit status $e${got:+/SIG$got}"
+		fi
+	done
+) &
+parallel+=( $! )
+
 # Test for 'trap - INT' backported from ksh93v- 2013-07-27
 (
 	SECONDS=0
@@ -283,7 +334,7 @@ parallel+=( $! )
 	[[ $e == 3 ]] || err_exit "exit status failed -- expected 3, got $e"
 	x=$(<$tmpf)
 	[[ $x == done ]] || err_exit "output failed -- expected 'done', got '$x'"
-	(( (SECONDS - s) > 3.5 )) && err_exit "took $SECONDS seconds, expected around 2"
+	(( SECONDS > 3.5 )) && err_exit "took $SECONDS seconds, expected around 2"
 	exit "$Errors"
 ) &
 parallel+=( $! )
@@ -358,22 +409,6 @@ parallel+=( $! )
 parallel+=( $! )
 
 # ======
-unset n s t
-typeset -A SIG
-for s in $(kill -l)
-do	if	! n=$(kill -l $s 2>/dev/null)
-	then	err_exit "'kill -l $s' failed"
-	elif	! t=$(kill -l $n 2>/dev/null)
-	then	err_exit "'kill -l $n' failed"
-	elif	[[ $s == ?(SIG)$t ]]
-	then	SIG[${s#SIG}]=1
-	elif	! m=$(kill -l $t 2>/dev/null)
-	then	err_exit "'kill -l $t' failed"
-	elif	[[ $m != $n ]]
-	then	err_exit "'kill -l $s' => $n, 'kill -l $n' => $t, kill -l $t => $m -- expected $n"
-	fi
-done
-
 (
 	: disabling xtrace for this test
 	set +x --pipefail
@@ -449,38 +484,6 @@ then	float s
 	unset s
 fi
 
-yes() for ((;;)); do print y; done
-export bindate=$(command -vx date)
-for exp in TERM VTALRM PIPE
-do	if	[[ ${SIG[$exp]} ]]
-	then	{ "$SHELL" <<-EOF
-			parentready=ready.$exp.\$\$
-			foo() { return 0; }
-			trap foo EXIT
-			{
-				typeset -i t=0
-				while	[[ ! -e \$parentready && t++ -lt 30 ]]
-				do	sleep .1
-				done
-				[[ -e \$parentready ]] || exit
-				kill -$exp \$\$
-				sleep 4
-				kill -KILL \$\$ 2>/dev/nll
-			} &
-			yes |
-			while read yes
-			do	("\$bindate"; sleep .1)
-				: >\$parentready
-			done > /dev/null
-		EOF
-		} 2>/dev/null
-		e=$?
-		got=$(let "e>128" && kill -l "$e")
-		[[ $got == "$exp" ]] || err_exit "kill -$exp \$\$ failed, got exit status $e${got:+/SIG$got}"
-	fi
-done
-unset bindate
-unset -f yes
 
 # The test for SIGBUS trap handling below is incompatible with ASan or UBSan
 # because these implement their own SIGBUS handler independently of ksh.

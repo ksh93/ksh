@@ -25,6 +25,152 @@ typeset -si can_close_stdout=$?
 
 unset HISTFILE
 
+# ======
+# The following tests are run in parallel because they are slow; they are checked at the end
+# note: Errors is known to be 0 upon invoking these
+
+typeset -a parallel=( )  # array of PIDs
+
+(
+	(
+		print -n 'prompt1: '
+		sleep .5
+		print line2
+		sleep .5
+		print -n 'prompt2: '
+		sleep .5
+	) | {
+		read -t1 -n 1000 line1
+		read -t1 -n 1000 line2
+		read -t1 -n 1000 line3
+		read -t1 -n 1000 line4
+	}
+	[[ $? == 0 ]]			&& err_exit 'should have timed out'
+	[[ $line1 == 'prompt1: ' ]] 	|| err_exit "line1 should be 'prompt1: '"
+	[[ $line2 == line2 ]]		|| err_exit "line2 should be line2"
+	[[ $line3 == 'prompt2: ' ]]	|| err_exit "line3 should be 'prompt2: '"
+	[[ ! $line4 ]]			|| err_exit "line4 should be empty"
+	exit "$Errors"
+) &
+parallel+=( $! )
+
+(
+	unset y
+	read -n1 y <<-!
+	abc
+	!
+	if	[[ $y != a ]]
+	then	err_exit  'read -n1 not working'
+	fi
+	unset a
+	{ read -N3 a; read -N1 b; } <<-!
+	abcdefg
+	!
+	[[ $a == abc ]] || err_exit 'read -N3 here-document not working'
+	[[ $b == d ]] || err_exit 'read -N1 here-document not working'
+	read -n3 a <<-!
+	abcdefg
+	!
+	[[ $a == abc ]] || err_exit 'read -n3 here-document not working'
+	(print -n a; sleep 1; print -n bcde) | { read -N3 a; read -N1 b;}
+	[[ $a == abc ]] || err_exit 'read -N3 from pipe not working'
+	[[ $b == d ]] || err_exit 'read -N1 from pipe not working'
+	(print -n a; sleep 1; print -n bcde) 2>/dev/null |read -n3 a
+	[[ $a == a ]] || err_exit 'read -n3 from pipe not working'
+	exit "$Errors"
+) &
+parallel+=( $! )
+
+(
+	if	mkfifo "$tmp/fifo$$" 2> /dev/null
+	then
+		(print -n a; sleep 1; print -n bcde) > $tmp/fifo$$ &
+		{
+		read -u5 -n3 -t2 a || err_exit 'read -n3 from fifo timed out'
+		read -u5 -n1 -t2 b || err_exit 'read -n1 from fifo timed out'
+		} 5< $tmp/fifo$$
+		exp=a
+		got=$a
+		[[ $got == "$exp" ]] || err_exit "read -n3 from fifo failed -- expected '$exp', got '$got'"
+		exp=b
+		got=$b
+		[[ $got == "$exp" ]] || err_exit "read -n1 from fifo failed -- expected '$exp', got '$got'"
+		rm -f "$tmp/fifo$$"
+		wait
+
+		mkfifo "$tmp/fifo$$" 2> /dev/null
+		(print -n a; sleep 1; print -n bcde) > $tmp/fifo$$ &
+		{
+		read -u5 -N3 -t2 a || err_exit 'read -N3 from fifo timed out'
+		read -u5 -N1 -t2 b || err_exit 'read -N1 from fifo timed out'
+		} 5< $tmp/fifo$$
+		exp=abc
+		got=$a
+		[[ $got == "$exp" ]] || err_exit "read -N3 from fifo failed -- expected '$exp', got '$got'"
+		exp=d
+		got=$b
+		[[ $got == "$exp" ]] || err_exit "read -N1 from fifo failed -- expected '$exp', got '$got'"
+		wait
+	else	warning "mkfifo failed; cannot test read -[nN] from FIFO"
+	fi
+	exit "$Errors"
+) &
+parallel+=( $! )
+
+(
+	if	(export LC_ALL=C.UTF-8; c=$'\342\202\254'; [[ ${#c} == 1 ]]) 2>/dev/null
+	then	lc_utf8=C.UTF-8
+	else	lc_utf8=''
+	fi
+
+	integer i
+	typeset -a e o=(-n2 -N2)
+	set -- \
+		'a'	'bcd'	'a bcd'	'ab cd' \
+		'ab'	'cd'	'ab cd'	'ab cd' \
+		'abc'	'd'	'ab cd'	'ab cd' \
+		'abcd'	''	'ab cd'	'ab cd'
+	while	(( $# >= 3 ))
+	do	a=$1
+		b=$2
+		e[0]=$3
+		e[1]=$4
+		shift 4
+		for ((i = 0; i < 2; i++))
+		do	for lc_all in C $lc_utf8
+			do	g=$(LC_ALL=$lc_all $SHELL -c "{ print -n '$a'; sleep .05; print -n '$b'; sleep .05; } | { read ${o[i]} a; print -n \$a; read a; print -n \ \$a; }")
+				[[ $g == "${e[i]}" ]] || err_exit "LC_ALL=$lc_all read ${o[i]} from pipe '$a $b' failed -- expected '${e[i]}', got '$g'"
+			done
+		done
+	done
+
+	if	[[ $lc_utf8 ]]
+	then	export LC_ALL=$lc_utf8
+		typeset -a c=( '' 'A' $'\303\274' $'\342\202\254' )
+		integer i w
+		typeset o
+		if	(( ${#c[2]} == 1 && ${#c[3]} == 1 ))
+		then	for i in 1 2 3
+			do	for o in n N
+				do	for w in 1 2 3
+					do	print -nr "${c[w]}" | read -${o}${i} g
+						if	[[ $o == N ]] && (( i > 1 ))
+						then	e=''
+						else	e=${c[w]}
+						fi
+						[[ $g == "$e" ]] || err_exit "read -${o}${i} failed for '${c[w]}' -- expected '$e', got '$g'"
+					done
+				done
+			done
+		fi
+	fi
+
+	exit "$Errors"
+) &
+parallel+=( $! )
+
+# ======
+
 function fun
 {
 	while  redirect 3>&1
@@ -154,7 +300,7 @@ exec 3>&- 4>&-
 	read -r line; print -r -- "$line"
 	(
 	        read -r line; print -r -- "$line"
-	) & wait
+	) & wait "$!"
 	while	read -r line
 	do	print -r -- "$line"
 	done
@@ -328,129 +474,6 @@ print $'hello\nworld' > $tmp/1
 if	! $SHELL -c head  < $tmp/1 <#((6)) <>; $tmp/1  2> /dev/null
 then	[[ $(<$tmp/1) == world ]] || err_exit '<>; not truncating file on success of behead'
 fi
-
-unset y
-read -n1 y <<!
-abc
-!
-if	[[ $y != a ]]
-then	err_exit  'read -n1 not working'
-fi
-unset a
-{ read -N3 a; read -N1 b;}  <<!
-abcdefg
-!
-[[ $a == abc ]] || err_exit 'read -N3 here-document not working'
-[[ $b == d ]] || err_exit 'read -N1 here-document not working'
-read -n3 a <<!
-abcdefg
-!
-[[ $a == abc ]] || err_exit 'read -n3 here-document not working'
-(print -n a; sleep .1; print -n bcde) | { read -N3 a; read -N1 b;}
-[[ $a == abc ]] || err_exit 'read -N3 from pipe not working'
-[[ $b == d ]] || err_exit 'read -N1 from pipe not working'
-
-(print -n a; sleep .1; print -n bcde) 2>/dev/null |read -n3 a
-[[ $a == a ]] || err_exit 'read -n3 from pipe not working'
-
-if	mkfifo $tmp/fifo 2> /dev/null
-then
-	(print -n a; sleep .2; print -n bcde) > $tmp/fifo &
-	{
-	read -u5 -n3 -t1 a || err_exit 'read -n3 from fifo timed out'
-	read -u5 -n1 -t1 b || err_exit 'read -n1 from fifo timed out'
-	} 5< $tmp/fifo
-	exp=a
-	got=$a
-	[[ $got == "$exp" ]] || err_exit "read -n3 from fifo failed -- expected '$exp', got '$got'"
-	exp=b
-	got=$b
-	[[ $got == "$exp" ]] || err_exit "read -n1 from fifo failed -- expected '$exp', got '$got'"
-	rm -f $tmp/fifo
-	wait
-
-	mkfifo $tmp/fifo 2> /dev/null
-	(print -n a; sleep .2; print -n bcde) > $tmp/fifo &
-	{
-	read -u5 -N3 -t1 a || err_exit 'read -N3 from fifo timed out'
-	read -u5 -N1 -t1 b || err_exit 'read -N1 from fifo timed out'
-	} 5< $tmp/fifo
-	exp=abc
-	got=$a
-	[[ $got == "$exp" ]] || err_exit "read -N3 from fifo failed -- expected '$exp', got '$got'"
-	exp=d
-	got=$b
-	[[ $got == "$exp" ]] || err_exit "read -N1 from fifo failed -- expected '$exp', got '$got'"
-	wait
-else	warning "mkfifo failed; cannot test read -[nN] from FIFO"
-fi
-
-(
-	print -n 'prompt1: '
-	sleep .01
-	print line2
-	sleep .01
-	print -n 'prompt2: '
-	sleep .01
-) | {
-	read -t1 -n 1000 line1
-	read -t1 -n 1000 line2
-	read -t1 -n 1000 line3
-	read -t1 -n 1000 line4
-}
-[[ $? == 0 ]]			&& err_exit 'should have timed out'
-[[ $line1 == 'prompt1: ' ]] 	|| err_exit "line1 should be 'prompt1: '"
-[[ $line2 == line2 ]]		|| err_exit "line2 should be line2"
-[[ $line3 == 'prompt2: ' ]]	|| err_exit "line3 should be 'prompt2: '"
-[[ ! $line4 ]]			|| err_exit "line4 should be empty"
-
-if	$SHELL -c "export LC_ALL=C.UTF-8; c=$'\342\202\254'; [[ \${#c} == 1 ]]" 2>/dev/null
-then	lc_utf8=C.UTF-8
-else	lc_utf8=''
-fi
-
-integer i
-typeset -a e o=(-n2 -N2)
-set -- \
-	'a'	'bcd'	'a bcd'	'ab cd' \
-	'ab'	'cd'	'ab cd'	'ab cd' \
-	'abc'	'd'	'ab cd'	'ab cd' \
-	'abcd'	''	'ab cd'	'ab cd'
-while	(( $# >= 3 ))
-do	a=$1
-	b=$2
-	e[0]=$3
-	e[1]=$4
-	shift 4
-	for ((i = 0; i < 2; i++))
-	do	for lc_all in C $lc_utf8
-		do	g=$(LC_ALL=$lc_all $SHELL -c "{ print -n '$a'; sleep .02; print -n '$b'; sleep .02; } | { read ${o[i]} a; print -n \$a; read a; print -n \ \$a; }")
-			[[ $g == "${e[i]}" ]] || err_exit "LC_ALL=$lc_all read ${o[i]} from pipe '$a $b' failed -- expected '${e[i]}', got '$g'"
-		done
-	done
-done
-
-if	[[ $lc_utf8 ]]
-then	export LC_ALL=$lc_utf8
-	typeset -a c=( '' 'A' $'\303\274' $'\342\202\254' )
-	integer i w
-	typeset o
-	if	(( ${#c[2]} == 1 && ${#c[3]} == 1 ))
-	then	for i in 1 2 3
-		do	for o in n N
-			do	for w in 1 2 3
-				do	print -nr "${c[w]}" | read -${o}${i} g
-					if	[[ $o == N ]] && (( i > 1 ))
-					then	e=''
-					else	e=${c[w]}
-					fi
-					[[ $g == "$e" ]] || err_exit "read -${o}${i} failed for '${c[w]}' -- expected '$e', got '$g'"
-				done
-			done
-		done
-	fi
-fi
-LC_ALL=C command true  # restore correct shellquoting on old ksh: https://github.com/ksh93/ksh/issues/5
 
 file=$tmp/file
 (
@@ -888,7 +911,7 @@ if kill -0 "$procsub_pid" 2>/dev/null; then
 	kill -TERM "$procsub_pid" # don't leave around what is effectively a zombie process
 	err_exit "process substitutions loop or linger after parent shell finishes"
 fi
-(true <(true) >(true) <(true) >(true); wait) &
+(true <(true) >(true) <(true) >(true); wait "$!") &
 sleep .25
 if kill -0 $! 2> /dev/null; then
 	kill -TERM $!
@@ -1287,7 +1310,7 @@ if	mkfifo "$tmp/fifo_patredir" 2> /dev/null
 then	printf 'first line\nsecond line\nthird line\n' > $tmp/fifo_patredir &
 	exp='first line'
 	got=$($SHELL -c '<# first*; read -r; print -r -- "$REPLY"' < $tmp/fifo_patredir)
-	wait
+	wait "$!"
 	[[ $got == "$exp" ]] || err_exit '<#pattern on a pipe loses the matching line' \
 		"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 	rm -f $tmp/fifo_patredir &
@@ -1427,5 +1450,10 @@ then	unset i
 		"(got \$?==$got, $(printf %q "$gotout"))"
 fi
 
-# ======
+# ====== ADD NEW TESTS ABOVE THIS LINE ======
+# check tests run in parallel (see top)
+for pid in "${parallel[@]}"
+do	wait "$pid" || ((Errors += $?))
+done
+
 exit $((Errors<125?Errors:125))
