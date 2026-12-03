@@ -263,9 +263,9 @@
 #include "lclib.h"
 #define SFSETLOCALE(dp,tp) \
 	do if (*(dp) == 0) { \
-		Lc_numeric_t*	lv = (Lc_numeric_t*)LCINFO(AST_LC_NUMERIC)->data; \
-		*(dp) = lv->decimal; \
-		*(tp) = lv->thousand; \
+		Lc_numeric_t*	_lv = (Lc_numeric_t*)LCINFO(AST_LC_NUMERIC)->data; \
+		*(dp) = _lv->decimal; \
+		*(tp) = _lv->thousand; \
 	} while (0)
 
 /* stream pool structure. */
@@ -454,14 +454,14 @@ typedef struct _sfextern_s
 /* set/unset sequential states for mmap */
 #if _lib_madvise && defined(MADV_SEQUENTIAL) && defined(MADV_NORMAL)
 #define SFMMSEQON(f,a,s) \
-		do { int oerrno = errno; \
+		do { int _oerrno = errno; \
 		     (void)madvise((caddr_t)(a),(size_t)(s),MADV_SEQUENTIAL); \
-		     errno = oerrno; \
+		     errno = _oerrno; \
 		} while(0)
 #define SFMMSEQOFF(f,a,s) \
-		do { int oerrno = errno; \
+		do { int _oerrno = errno; \
 		     (void)madvise((caddr_t)(a),(size_t)(s),MADV_NORMAL); \
-		     errno = oerrno; \
+		     errno = _oerrno; \
 		} while(0)
 #else
 #define SFMMSEQON(f,a,s)
@@ -557,9 +557,9 @@ typedef struct _sfextern_s
 #define HIFORLINE	128
 
 /* string stream extent */
-#define SFSTRSIZE(f)	{ Sfoff_t s = (f)->next - (f)->data; \
-			  if(s > (f)->here) \
-			    { (f)->here = s; if(s > (f)->extent) (f)->extent = s; } \
+#define SFSTRSIZE(f)	{ Sfoff_t _offset = (f)->next - (f)->data; \
+			  if(_offset > (f)->here) \
+			    { (f)->here = _offset; if(_offset > (f)->extent) (f)->extent = _offset; } \
 			}
 
 /* control flags for open() */

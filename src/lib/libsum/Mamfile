@@ -19,7 +19,7 @@ make install virtual
 	bind -last
 	make sum.req
 		makp %{INSTALLROOT}/bin/mkreq
-		exec - mkreq %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} : %{LDFLAGS} : sum md ast
+		exec - mkreq %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} : %{LDFLAGS} : sum md ast
 	done
 
 	note *
@@ -37,7 +37,7 @@ make install virtual
 				make FEATURE/sum
 					makp features/sum
 					exec - iffe %{IFFEFLAGS} -v -c \
-					exec -  '%{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{LDFLAGS}' \
+					exec -  '%{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS}' \
 					exec -	ref -I%{INCLUDE_AST} -I%{INSTALLROOT}/include %{mam_libast} : run %{<}
 				done
 				make sum-att.c
@@ -59,7 +59,7 @@ make install virtual
 					prev %{INCLUDE_AST}/assert.h
 				done
 			done
-			exec - %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} -I. -I%{INCLUDE_AST} -c %{<}
+			exec - %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} -I. -I%{INCLUDE_AST} -c %{<}
 		done sumlib.o
 
 		note * include shell action for linking the library

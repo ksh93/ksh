@@ -66,39 +66,39 @@ struct Comsubpipe
  */
 static struct subshell
 {
-	struct subshell	*prev;	/* previous subshell data */
-	struct subshell	*pipe;	/* subshell where output goes to pipe on fork */
-	struct Link	*svar;	/* save shell variable table */
-	Dt_t		*sfun;	/* function scope for subshell */
-	Dt_t		*strack;/* tracked alias scope for subshell */
-	Dt_t		*sfaldt;/* subshell function autoload loop detection tree */
-	Pathcomp_t	*pathlist; /* for PATH variable */
-	Shopt_t		options;/* save shell options */
-	pid_t		subpid;	/* child process ID */
-	Sfio_t*		saveout;/* saved standard output */
-	char		*pwd;	/* present working directory */
-	void		*jobs;	/* save job info */
-	mode_t		mask;	/* saved umask */
-	int		tmpfd;	/* saved tmp file descriptor */
-	int		pipefd;	/* read fd if pipe is created */
-	char		jobcontrol;
-	uint8_t		fdstatus;
-	int		fdsaved; /* bit mask for saved file descriptors */
-	int		sig;	/* signal for $$ */
+	struct subshell	*prev;		/* previous subshell data */
+	struct subshell	*pipe;		/* subshell where output goes to pipe on fork */
+	struct Link	*svar;		/* save shell variable table */
+	Dt_t		*sfun;		/* function scope for subshell */
+	Dt_t		*strack;	/* tracked alias scope for subshell */
+	Dt_t		*sfaldt;	/* subshell function autoload loop detection tree */
+	Pathcomp_t	*pathlist;	/* for PATH variable */
+	Shopt_t		options;	/* save shell options */
+	pid_t		subpid;		/* child process ID */
+	int		comsubtmp;	/* set if comsub output is a real temp file */
+	Sfio_t*		saveout;	/* saved standard output */
+	char		*pwd;		/* present working directory */
+	void		*jobs;		/* save job info */
+	struct Comsubpipe *cpipes;	/* pending command substitution output pipes */
+	dev_t		comsubdev;	/* device of the comsub output temp file */
+	ino_t		comsubino;	/* inode of the comsub output temp file */
+	mode_t		mask;		/* saved umask */
+	int		tmpfd;		/* saved tmp file descriptor */
+	int		pipefd;		/* read fd if pipe is created */
+	int		fdsaved;	/* bit mask for saved file descriptors */
+	int		sig;		/* signal for $$ */
 	pid_t		bckpid;
 	pid_t		cpid;
 	int		coutpipe;
 	int		cpipe;
-	char		subshare;
-	char		comsub;
+	int		pwdfd;              /* parent shell's file descriptor for PWD */
 	unsigned int	rand_seed;          /* parent shell $RANDOM seed */
 	int		rand_last;          /* last random number from $RANDOM in parent shell */
 	char		rand_state;         /* 0 means sp->rand_seed hasn't been set, 1 is the opposite */
-	int		pwdfd;              /* parent shell's file descriptor for PWD */
-	struct Comsubpipe *cpipes;          /* pending command substitution output pipes */
-	int		comsubtmp;          /* set if comsub output is a real temp file */
-	dev_t		comsubdev;          /* device of the comsub output temp file */
-	ino_t		comsubino;          /* inode of the comsub output temp file */
+	char		jobcontrol;
+	char		subshare;
+	char		comsub;
+	uint8_t		fdstatus;
 #if !_lib_openat
 	char		pwdclose;
 #endif /* !_lib_openat */
@@ -842,7 +842,7 @@ static inline void restore_specialvar(Namval_t *mp, Namval_t *np)
 	int mp_freeable = !nv_isattr(mp, NV_NOFREE);
 	if (np_flags & NV_INTEGER)
 	{
-		/* For numeric types, re-use attribute logic from nv_putval. */
+		/* For numeric types, reuse attribute logic from nv_putval. */
 		Sfdouble_t ld = nv_getnum(np);
 		if ((np_flags & NV_DOUBLE) == NV_DOUBLE)
 		{
@@ -1718,19 +1718,19 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 			/* Free all elements of the subshell function table. */
 			for(np = (Namval_t*)dtfirst(sp->sfun); np; np = next_np)
 			{
-				struct Ufunction *rp = np->nvalue;
+				struct Ufunction *rq = np->nvalue;
 				next_np = (Namval_t*)dtnext(sp->sfun,np);
-				if(!rp)
+				if(!rq)
 				{
 					/* Dummy node created by unall() to mask parent shell function. */
 					nv_delete(np,sp->sfun,0);
 					continue;
 				}
 				nv_onattr(np,NV_FUNCTION);  /* in case invalidated by unall() */
-				if(rp->fname && sh.fpathdict && nv_search(rp->fname,sh.fpathdict,0))
+				if(rq->fname && sh.fpathdict && nv_search(rq->fname,sh.fpathdict,0))
 				{
 					/* Autoloaded function. It must not be freed. */
-					rp->fdict = NULL;
+					rq->fdict = NULL;
 					nv_delete(np,sp->sfun,NV_FUNCTION|NV_NOFREE);
 				}
 				else

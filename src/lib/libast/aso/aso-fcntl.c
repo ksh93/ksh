@@ -121,8 +121,11 @@ aso_init_fcntl(void* data, const char* details)
 	}
 	else
 	{
-		if ((size = (size_t)lseek(fd, 0, SEEK_END)) <= sizeof(references))
+		off_t result = lseek(fd, 0, SEEK_END);
+		if (result <= (ssize_t)sizeof(references))
 			goto bad;
+		else
+			size = (size_t)result;
 		size -= sizeof(references);
 		lock.l_type = F_WRLCK;
 		lock.l_whence = SEEK_SET;

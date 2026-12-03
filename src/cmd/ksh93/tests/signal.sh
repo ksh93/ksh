@@ -731,7 +731,7 @@ done
 e=$?
 exp_e=$(( $(kill -l USR2) + 256 ))
 exp='AB'
-[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unseet trap and reset signal from within trap action' \
+[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unset trap and reset signal from within trap action' \
 	"(expected status $exp_e$( ((exp_e>128)) && print -n /SIG && kill -l "$exp_e") and $(printf %q "$exp")," \
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and $(printf %q "$got"))"
 
@@ -751,7 +751,7 @@ exp='AB'
 e=$?
 exp_e=$(( $(kill -l USR2) + 256 ))
 exp='ABC'
-[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unseet trap and reset signal from POSIX function called by trap action' \
+[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unset trap and reset signal from POSIX function called by trap action' \
 	"(expected status $exp_e$( ((exp_e>128)) && print -n /SIG && kill -l "$exp_e") and $(printf %q "$exp")," \
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and $(printf %q "$got"))"
 
@@ -771,7 +771,7 @@ exp='ABC'
 e=$?
 exp_e=0
 exp='ABCEF'
-[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unseet trap and reset signal from ksh function called by trap action' \
+[[ e -eq exp_e && $got == "$exp" ]] || err_exit 'unset trap and reset signal from ksh function called by trap action' \
 	"(expected status $exp_e$( ((exp_e>128)) && print -n /SIG && kill -l "$exp_e") and $(printf %q "$exp")," \
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and $(printf %q "$got"))"
 

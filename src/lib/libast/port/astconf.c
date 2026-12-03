@@ -95,8 +95,8 @@ typedef struct Feature_s
 	char*		std;
 	char*		ast;
 	ssize_t		length;
-	short		standard;
 	unsigned int	flags;
+	short		standard;
 	short		op;
 } Feature_t;
 

@@ -76,7 +76,7 @@ make install virtual
 	shim - {
 	shim -     s=$1
 	shim -     shift
-	shim -     set -- %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{LDFLAGS} "$@"
+	shim -     set -- %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS} "$@"
 	shim -     iffe %{IFFEFLAGS} -v -X ast -X std -c "$*" run "$s"
 	shim - }
 
@@ -271,13 +271,13 @@ make install virtual
 		note *
 		makp %{INSTALLROOT}/bin/mkreq
 		exec - set -o errexit
-		exec - mkreq %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} : %{LDFLAGS} : ast iconv w
+		exec - mkreq %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} : %{LDFLAGS} : ast iconv w
 		note *
 		note * some systems move -lc routines to -lm; see astmath.c for details
 		note *
 		make astmath.out
 			makp port/astmath.c
-			setv _math_test %{CC} %{CCLDFLAGS} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{LDFLAGS} -DN=$N -DIS -o astmath.exe %{<}
+			setv _math_test %{CC} %{CCLDFLAGS} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS} -DN=$N -DIS -o astmath.exe %{<}
 			exec - X=1
 			exec - for N in 1 2 3 4 5 6 7 8
 			exec - do	if	%{_math_test} 2>/dev/null
@@ -348,7 +348,7 @@ make install virtual
 						exec - EOF
 					done
 					makp comp/conf.tab
-					setv _run_conf_ conf -v %{<} %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING}
+					setv _run_conf_ conf -v %{<} %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO}
 					exec - %{_run_conf_}
 				done
 				make conftab.h
@@ -570,7 +570,7 @@ make install virtual
 			done
 			make lcgen
 				makp port/lcgen.c
-				exec - %{CC} %{CCLDFLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{LDFLAGS} -o lcgen port/lcgen.c
+				exec - %{CC} %{CCLDFLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS} -o lcgen port/lcgen.c
 			done
 			makp port/lc.tab
 			setv _run_lcgen_ lcgen lc.h lctab.c < port/lc.tab
@@ -617,7 +617,7 @@ make install virtual
 	shim - {
 	shim -     s=$1
 	shim -     shift
-	shim -     %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} -I. -Icomp "$@" -Iinclude -Istd -c "$s"
+	shim -     %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} -I. -Icomp "$@" -Iinclude -Istd -c "$s"
 	shim - }
 
 	note *
@@ -3391,7 +3391,7 @@ make install virtual
 			done
 			exec - compile %{<} -D_PACKAGE_ast
 		done
-		exec - %{CC} %{CCLDFLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{LDFLAGS} -o %{@} %{<} %{mam_libast} || exit
+		exec - %{CC} %{CCLDFLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS} -o %{@} %{<} %{mam_libast} || exit
 		note *
 		note * We purposely do not have a make target of %{INSTALLROOT}/bin/mamake here;
 		note * this helps to ensure that the package.sh-built version gets overwritten.

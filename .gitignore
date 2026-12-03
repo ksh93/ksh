@@ -12,14 +12,14 @@ FEATURE/
 /bin/ar
 /bin/cc
 /bin/crossexec
-/bin/dylink       
+/bin/dylink
 /bin/iffe
 /bin/ksh
 /bin/mamake
 /bin/mamprobe
 /bin/mkdeps
 /bin/mkreq
-/bin/mkreq-maplib 
+/bin/mkreq-maplib
 /bin/mktest
 /bin/ok/
 /bin/probe

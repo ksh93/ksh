@@ -243,7 +243,7 @@ static void check_typedef(struct comnod *tp, char intypeset)
 	}
 	if(cp)
 	{
-		Dt_t *tp = sh.bltin_tree;
+		Dt_t *save_tree = sh.bltin_tree;
 		if(!dcl_tree)
 		{
 			dcl_tree = dtopen(&_Nvdisc, Dtoset);
@@ -251,7 +251,7 @@ static void check_typedef(struct comnod *tp, char intypeset)
 		}
 		sh.bltin_tree = dcl_tree;
 		nv_onattr(sh_addbuiltin(cp, b_dummy, NULL), NV_BLTIN|BLT_DCL);
-		sh.bltin_tree = tp;
+		sh.bltin_tree = save_tree;
 	}
 }
 /*

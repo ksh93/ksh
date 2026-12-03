@@ -162,8 +162,8 @@ struct regdisc_s
 {
 	unsigned long	re_version;	/* discipline version		*/
 	regflags_t	re_flags;	/* discipline flags		*/
-	regerror_t	re_errorf;	/* error function		*/
 	int		re_errorlevel;	/* errorf level			*/
+	regerror_t	re_errorf;	/* error function		*/
 	regresize_t	re_resizef;	/* alloc/free function		*/
 	void*		re_resizehandle;/* resizef handle		*/
 	regcomp_t	re_compf;	/* (?{...}) compile function	*/

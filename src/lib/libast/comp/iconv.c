@@ -1002,10 +1002,8 @@ _ast_iconv(_ast_iconv_t cd, char** fb, size_t* fn, char** tb, size_t* tn)
 
 	if (!fb || !*fb)
 	{
-		/* TODO: reset to the initial state */
 		if (!tb || !*tb)
 			return 0;
-		/* TODO: write the initial state shift sequence */
 		return 0;
 	}
 	n = *tn;

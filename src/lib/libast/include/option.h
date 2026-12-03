@@ -53,18 +53,18 @@ typedef struct Optdisc_s
 typedef struct Opt_s
 {
 	int		again;		/* see optjoin()		*/
+	int		index;		/* argv index			*/
 	char*		arg;		/* {:,#} string argument	*/
 	char**		argv;		/* most recent argv		*/
-	int		index;		/* argv index			*/
 	char*		msg;		/* error/usage message buffer	*/
 	long		num;		/* OBSOLETE -- use number	*/
 	int		offset;		/* char offset in argv[index]	*/
 	char		option[8];	/* current flag {-,+} + option  */
 	char		name[64];	/* current long name or flag	*/
-	Optdisc_t*	disc;		/* user discipline		*/
-	intmax_t	number;		/* # numeric argument		*/
 	unsigned char	assignment;	/* option arg assignment op	*/
 	char		posix;		/* set for POSIX compliance	*/
+	Optdisc_t*	disc;		/* user discipline		*/
+	intmax_t	number;		/* # numeric argument		*/
 	_OPT_PRIVATE_
 } Opt_t;
 

@@ -410,7 +410,9 @@ then the file is atomically created with
 .B O_EXCL
 and the open file descriptor is stored in
 .IR *fdp .
-The generated path name is returned, 0 on error.
+The generated path name is returned,
+\f[CB]NULL\fP
+on error.
 .IR access (2)
 is used to avoid file conflicts when
 .I fdp

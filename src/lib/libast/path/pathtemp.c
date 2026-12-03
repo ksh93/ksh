@@ -315,7 +315,7 @@ pathtemp(char* buf, size_t len, const char* dir, const char* pfx, int* fdp)
 	{
 		if (!tmp.rng || !tmp.seed && (attempt || tmp.pid != getpid()))
 		{
-			uint32_t r;
+			uint32_t rnum;
 
 			/*
 			 * get a quasi-random coefficient
@@ -331,8 +331,8 @@ pathtemp(char* buf, size_t len, const char* dir, const char* pfx, int* fdp)
 			 * Knuth vol.2, page.16, Thm.A
 			 */
 
-			if ((r = (tmp.rng - 1) & 03))
-				tmp.rng += 4 - r;
+			if ((rnum = (tmp.rng - 1) & 03))
+				tmp.rng += 4 - rnum;
 		}
 
 		/*

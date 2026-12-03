@@ -172,7 +172,7 @@ crc_open(const Method_t* method, const char* name)
 	}
 	if (sum->rotate)
 	{
-		Crcnum_t	t;
+		Crcnum_t	tt;
 		Crcnum_t	p[8];
 
 		p[0] = polynomial;
@@ -180,15 +180,15 @@ crc_open(const Method_t* method, const char* name)
 			p[i] = (p[i-1] << 1) ^ ((p[i-1] & 0x80000000) ? polynomial : 0);
 		for (i = 0; i < elementsof(sum->tabdata); i++)
 		{
-			t = 0;
+			tt = 0;
 			x = (Crcnum_t)i;
 			for (j = 0; j < 8; j++)
 			{
 				if (x & 1)
-					t ^= p[j];
+					tt ^= p[j];
 				x >>= 1;
 			}
-			sum->tabdata[i] = t;
+			sum->tabdata[i] = tt;
 		}
 	}
 	else

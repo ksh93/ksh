@@ -28,7 +28,8 @@ from the environment and returns the empty string.
 \f[CB]setenviron(0)\fP
 reserves a few slots in an internal array and is usually called by
 a parent process that expects many children.
-0 is returned on error.
+\f[CB]NULL\fP
+is returned on error.
 \f[CB]setenviron\fP
 preserves the
 .IR ksh (1)

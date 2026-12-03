@@ -422,10 +422,10 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 				{
 					if(tp->com.comarg.ap)
 					{
-						struct argnod *ap = tp->com.comset;
-						while(ap->argnxt.ap)
-							ap = ap->argnxt.ap;
-						ap->argnxt.ap = tp->com.comarg.ap;
+						struct argnod *arp = tp->com.comset;
+						while(arp->argnxt.ap)
+							arp = arp->argnxt.ap;
+						arp->argnxt.ap = tp->com.comarg.ap;
 					}
 					tp->com.comarg.ap = tp->com.comset;
 					tp->com.comset = NULL;
@@ -574,9 +574,9 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 						 * subscripts following the last element. */
 						if(sub > 0)
 						{
-							struct argnod *aq = shift_words(comset,sub);
-							if(aq)
-								comset = aq;
+							struct argnod *arp = shift_words(comset,sub);
+							if(arp)
+								comset = arp;
 						}
 						/* For correct nested assignments, propagate sh.first_root into
 						 * the recursive nv_setlist() call, so its 'vartree' variable
@@ -933,9 +933,9 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 				Namval_t *mp;
 				if((rp=sh.st.real_fun) && !rp->sdict && (flags&NV_STATIC))
 				{
-					Dt_t *dp = dtview(sh.var_tree,NULL);
+					Dt_t *dq = dtview(sh.var_tree,NULL);
 					rp->sdict = dtopen(&_Nvdisc,Dtoset);
-					dtview(rp->sdict,dp);
+					dtview(rp->sdict,dq);
 					dtview(sh.var_tree,rp->sdict);
 				}
 				if(mp = nv_search(name,sh.var_tree,0))
@@ -1004,10 +1004,10 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 					{
 						if(nv_isnull(np) && c!='.')
 						{
-							Namfun_t *fp = nv_enforcedisc(nq);
-							if (fp)
-								nv_stack(np,fp);
-							if (fp || nq==OPTINDNOD)
+							Namfun_t *fq = nv_enforcedisc(nq);
+							if (fq)
+								nv_stack(np,fq);
+							if (fq || nq==OPTINDNOD)
 							{
 								np->nvname = nq->nvname;
 #if SHOPT_NAMESPACE
@@ -1259,8 +1259,8 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 							sp[len-1] = ']';
 							if((ssize_t)len < m)
 							{
-								char *dp = sp+len;
-								while(*dp++=*cp++);
+								char *dq = sp+len;
+								while(*dq++=*cp++);
 								cp = sp+len;
 							}
 						}
@@ -1308,18 +1308,18 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 						sp = cp;
 						if(!(nq = nv_opensub(np)))
 						{
-							Namarr_t *ap = nv_arrayptr(np);
+							Namarr_t *aq = nv_arrayptr(np);
 							if(!sub && (flags&NV_NOADD))
 								return NULL;
 							nvflags = mode|((flags&NV_NOADD)?0:NV_ADD);
-							if(!ap && (nvflags&NV_ADD))
+							if(!aq && (nvflags&NV_ADD))
 							{
 								nv_putsub(np,sub,0,ARRAY_FILL);
-								ap = nv_arrayptr(np);
+								aq = nv_arrayptr(np);
 							}
-							if(nvflags && ap && !ap->table)
-								ap->table = dtopen(&_Nvdisc,Dtoset);
-							if(ap && ap->table && (nq=nv_search(sub,ap->table,nvflags)))
+							if(nvflags && aq && !aq->table)
+								aq->table = dtopen(&_Nvdisc,Dtoset);
+							if(aq && aq->table && (nq=nv_search(sub,aq->table,nvflags)))
 								nq->nvmeta = np;
 							if(nq && nv_isnull(nq))
 								nq = nv_arraychild(np,nq,c);
@@ -3706,7 +3706,7 @@ char *nv_subesc(const char *sub)
 		case '\\':
 			esc = 1;
 			n++;
-			/* FALLTHRUOGH */
+			/* FALLTHROUGH */
 		default:
 			n++;
 	}
