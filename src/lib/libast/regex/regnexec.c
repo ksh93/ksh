@@ -1083,6 +1083,7 @@ collelt(Celt_t* ce, char* key, int c, ptrdiff_t x)
 
 	assert(ast.locale.transform != NULL);
 	ast.locale.transform((char*)elt, key, COLL_KEY_MAX);
+	elt[COLL_KEY_MAX] = 0;
 	for (;; ce++)
 	{
 		switch (ce->typ)
