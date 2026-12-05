@@ -723,19 +723,19 @@ esac
 cd "$tmp"
 getPsOutput() {
 	# UNIX95=1 makes this work on HP-UX.
-	actual=$(UNIX95=1 ps -o args= -p "$1" 2>&1)
+	got=$(UNIX95=1 ps -o args= -p "$1" 2>&1)
 	# BSD: setproctitle(3) prepends "ksh:" and ps(1) appends " (ksh)". Remove.
-	actual=${actual#'ksh: '}
-	actual=${actual%' (ksh)'}
+	got=${got#'ksh: '}
+	got=${got%' (ksh)'}
 	# Some 'ps' implementations add leading and/or trailing whitespace. Remove.
-	while [[ $actual == [[:space:]]* ]]; do actual=${actual#?}; done
-	while [[ $actual == *[[:space:]] ]]; do actual=${actual%?}; done
+	while [[ $got == [[:space:]]* ]]; do got=${got#?}; done
+	while [[ $got == *[[:space:]] ]]; do got=${got%?}; done
 }
 getCmdline() {
 	if [[ $(uname -s) =~ ^UnixWare$ ]]; then
 		# UnixWare's ps does not trust the value stored in argv[0] as a
 		# security measure. It is still accessible within cmdline.
-		actual=$(< "/proc/${1}/cmdline")
+		got=$(< "/proc/${1}/cmdline")
 	else
 		getPsOutput "$1"
 	fi
@@ -747,21 +747,24 @@ check_profiling_or_asan() {
 	[[ -n $(readelf -s "$SHELL" | grep -E "_asan_|__gcov") ]] && return 0
 	return 1
 }
-if ! check_profiling_or_asan
-then	if	[[ ! $(uname -s) =~ ^SunOS$ ]] &&
-		getPsOutput "$$" &&
-		[[ "$SHELL $0" == "$actual"* ]]  # "$SHELL $0" is how shtests invokes this script
-	then	expect='./atest 1 2'
-		echo 'sleep 10; exit 0' >atest
-		chmod 755 atest
-		./atest 1 2 &
-		getCmdline "$!"
-		kill "$!"
-		[[ $actual == "$expect" ]] || err_exit "ksh didn't rewrite argv correctly" \
-			"(expected $(printf %q "$expect"), got $(printf %q "$actual"))"
-	fi
-	unset -f getPsOutput getCmdline
+if	! check_profiling_or_asan &&
+	[[ ! $(uname -s) =~ ^SunOS$ ]] &&
+	getPsOutput "$$" &&
+	[[ "$SHELL $0" == "$got"* ]]  # "$SHELL $0" is how shtests invokes this script
+then	exp='./atest 1 2'
+	echo ': >atest_ready; sleep 10; exit 0' >atest
+	chmod 755 atest
+	./atest 1 2 &
+	for ((i=0; i<100; i++))
+	do	[[ -e atest_ready ]] && break
+		sleep .01
+	done
+	getCmdline "$!"
+	kill "$!"
+	[[ $got == "$exp" ]] || err_exit "ksh didn't rewrite argv correctly" \
+		"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 fi
+unset -f getPsOutput getCmdline
 
 # ======
 # https://bugzilla.redhat.com/1241013

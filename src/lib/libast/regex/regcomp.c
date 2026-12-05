@@ -1064,6 +1064,7 @@ col(Celt_t* ce, int ic, unsigned char* bp, int bw, int bc, unsigned char* ep, in
 		}
 		*k = 0;
 		ast.locale.transform((char*)ce->beg, (const char*)key, COLL_KEY_MAX);
+		ce->beg[COLL_KEY_MAX] = 0;
 		if (ep)
 		{
 			k = key;
@@ -1120,6 +1121,7 @@ col(Celt_t* ce, int ic, unsigned char* bp, int bw, int bc, unsigned char* ep, in
 			}
 			*k = 0;
 			ast.locale.transform((char*)ce->end, (const char*)key, COLL_KEY_MAX);
+			ce->end[COLL_KEY_MAX] = 0;
 			k = key;
 			c = mbchar(k);
 			if (iswupper((wint_t)c))
@@ -1424,10 +1426,12 @@ bra(Cenv_t* env)
 				{
 					cc->nam[0] = (unsigned char)primary[i];
 					ast.locale.transform((char*)cc->key, (const char*)cc->nam, COLL_KEY_MAX);
+					cc->key[COLL_KEY_MAX] = 0;
 					dtinsert(dt, cc);
 				}
 				for (i = 0; i < elementsof(cc->key); i++)
 					cc->key[i] = (unsigned char)~0;
+				cc->key[COLL_KEY_MAX] = 0;
 				dtinsert(dt, cc);
 				LCINFO(AST_LC_COLLATE)->data = dt;
 			}
@@ -1598,6 +1602,7 @@ bra(Cenv_t* env)
 						for (;;)
 						{
 							ast.locale.transform((char*)key.key, (const char*)pp, COLL_KEY_MAX);
+							key.key[COLL_KEY_MAX] = 0;
 							if (!(cc = (Cchr_t*)dtsearch(dt, &key)) && !(cc = (Cchr_t*)dtprev(dt, &key)))
 							{
 								if (i)
