@@ -1206,7 +1206,7 @@ void sh_builtin_freeup(void)
 	while(np = deferred_builtins)
 	{
 		deferred_builtins = (Namval_t*)np->nvmeta;
-		if(np->nvfun && !nv_isattr(np,NV_NOFREE))
+		if(np->nvfun && nv_isattr(np,NV_OWNCTX))
 			free(np->nvfun);
 		free(np);
 	}
@@ -1251,7 +1251,7 @@ Namval_t *sh_addbuiltin(const char *path, Shbltin_f bltin, void *extra)
 			}
 			if(!sh.subshare)
 			{
-				if(np->nvfun && !nv_isattr(np,NV_NOFREE))
+				if(np->nvfun && nv_isattr(np,NV_OWNCTX))
 					free(np->nvfun);
 				np->nvfun = NULL;
 			}

@@ -1326,7 +1326,13 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					}
 					bp->bnode = NULL;
 					if(bp->ptr != nv_context(np))
+					{
 						np->nvfun = bp->ptr;
+						if(bp->ptr)
+							nv_onattr(np,NV_OWNCTX);
+						else
+							nv_offattr(np,NV_OWNCTX);
+					}
 					if(execflg && !was_nofork)
 						sh_offstate(SH_NOFORK);
 					if(suspendable)
