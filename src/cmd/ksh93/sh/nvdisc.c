@@ -975,19 +975,41 @@ void clone_all_disc( Namval_t *np, Namval_t *mp, nvflag_t flags)
  */
 int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 {
-	Namfun_t	*fp, *fpnext;
+	Namfun_t	*fp, *fpnext, *tail = NULL, **pp;
 	const char	*val = mp->nvalue;
 	nvflag_t	flag = mp->nvflag;
 	size_t		size = mp->nvsize;
-	for(fp=mp->nvfun; fp; fp=fpnext)
+	/*
+	 * Find a trailing discipline that must be kept for a compound variable.
+	 */
+	if(flags&NV_COMVAR)
+	{
+		for(fp=mp->nvfun; fp; fp=fp->next)
+			if(!fp->next && fp->disc && fp->disc->namef)
+				tail = fp;
+	}
+	/*
+	 * Release owned type instance blocks before freeing the other
+	 * disciplines: member trees of the block may still refer to them.
+	 */
+	pp = &mp->nvfun;
+	while(fp = *pp)
+	{
+		if(fp->disc == &TYPE_disc && !(fp->namflags & NAMFUN_NOFREE))
+		{
+			*pp = fp->next;
+			nv_savedfree_type(fp);
+		}
+		else
+			pp = &fp->next;
+	}
+	for(fp = mp->nvfun; fp && fp != tail; fp = fpnext)
 	{
 		fpnext = fp->next;
-		if(!fpnext && (flags&NV_COMVAR) && fp->disc && fp->disc->namef)
-			break;
 		if(!(fp->namflags & NAMFUN_NOFREE))
 			free(fp);
 	}
-	mp->nvfun = fp;
+	mp->nvfun = tail;
 	if(fp=np->nvfun)
 	{
 		if(nv_isattr(mp,NV_EXPORT|NV_MINIMAL) == (NV_EXPORT|NV_MINIMAL))
