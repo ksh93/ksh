@@ -3361,12 +3361,17 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 	}
 	if(!mp && index>=0 && nv_isvtree(nr))
 	{
+		char *oldval = cp;
 		sfprintf(sh.strbuf,"%s[%jd]",nv_name(np),(intmax_t)index);
 		/* create a virtual node */
 		if(mp = nv_open(sh_struse(sh.strbuf),sh.var_tree,NV_VARNAME|NV_ADD|NV_ARRAY))
 		{
-			if(ap = nv_arrayptr(np))
-				ap->nelem++;
+			/*
+			 * The new node replaces the element's scalar value.
+			 * Free that value unless the new node inherited it.
+			 */
+			if(oldval && oldval!=Empty && oldval!=AltEmpty && mp->nvalue!=oldval)
+				free(oldval);
 			mp->nvmeta = nvmeta = np;
 		}
 	}
@@ -3396,7 +3401,8 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 	sh.last_root = last_root;
 	if(flags&NV_MOVE)
 	{
-		if(arraynp && !nv_isattr(np,NV_MINIMAL) && (mp = np->nvmeta) && (ap = nv_arrayptr(mp)) && !ap->fun)
+		if(arraynp && !nv_isattr(np,NV_MINIMAL) && (mp = np->nvmeta) && (ap = nv_arrayptr(mp)) && !ap->fun
+		&& nv_arraycount(mp) > ap->nelem)
 			ap->nelem++;
 	}
 	if((nv_arrayptr(nr) && !arraynr) || nv_isvtree(nr))

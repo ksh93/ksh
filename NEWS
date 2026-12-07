@@ -2,6 +2,13 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-07:
+
+- Fixed a bug where moving a compound value into an existing indexed array
+  element using 'typeset -m' incremented the element count an extra time,
+  so that ${#array[@]} overcounted. Example reproducer:
+  z=(a b c); r=(x=3 y=4); typeset -m z[1]=r; print ${#z[@]}  # printed 4
+
 2026-11-30:
 
 - Fixed a bug where ${#a[@]} overcounted by one inside a virtual subshell

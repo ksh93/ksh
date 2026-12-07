@@ -161,6 +161,31 @@ struct assoc_array
 	Namval_t	*cur;
 };
 
+/*
+ * Return the number of elements actually stored in an indexed array.
+ */
+int nv_arraycount(Namval_t *np)
+{
+	Namarr_t		*ap = nv_arrayptr(np);
+	struct index_array	*aq;
+	Namval_t		*mp;
+	ssize_t			i;
+	int			n = 0;
+	if(!ap || is_associative(ap))
+		return -1;
+	if(ap->table)
+	{
+		for(mp=(Namval_t*)dtfirst(ap->table); mp; mp=(Namval_t*)dtnext(ap->table,mp))
+			n++;
+		return n;
+	}
+	aq = (struct index_array*)ap;
+	for(i=0; i<aq->maxi; i++)
+		if(aq->val[i])
+			n++;
+	return n;
+}
+
 #if SHOPT_FIXEDARRAY
    struct fixed_array
    {

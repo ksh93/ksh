@@ -613,6 +613,7 @@ r=(x=3 y=4)
 typeset -m z[1]=r
 exp='typeset -a z=(a (x=3;y=4) c)'
 [[ $(typeset -p z) == "$exp" ]] || err_exit 'moving compound variable into indexed array fails'
+[[ ${#z[@]} == 3 ]] || err_exit "moving compound variable into indexed array element: expected 3 elements, got ${#z[@]}"
 
 unset c
 compound c
@@ -621,6 +622,7 @@ compound -a c.b=( [2]=( bb=2 ) )
 typeset -m "c.b[9]=c.a[1]"
 exp='typeset -C c=(typeset -C -a a;typeset -C -a b=( [2]=(bb=2;)[9]=(aa=1));)'
 [[ $(typeset -p c) == "$exp" ]] || err_exit 'moving compound indexed array element to another index fails'
+[[ ${#c.b[@]} == 2 ]] || err_exit "moving compound indexed array element: expected 2 elements, got ${#c.b[@]}"
 
 unset c
 compound c
