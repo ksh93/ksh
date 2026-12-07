@@ -780,7 +780,11 @@ void nv_addtype(Namval_t *np, const char *optstr, Optdisc_t *op, size_t optsz)
 	if((bp=nv_search(name,sh.fun_tree,NV_NOSCOPE)) && !bp->nvalue)
 		nv_delete(bp,sh.fun_tree,0);
 	bp = sh_addbuiltin(name, funptr(SYSTYPESET), cp);
-	nv_onattr(bp,nv_isattr(SYSTYPESET,NV_PUBLIC));
+	if(bp)
+	{
+		nv_onattr(bp,NV_OWNCTX);
+		nv_onattr(bp,nv_isattr(SYSTYPESET,NV_PUBLIC));
+	}
 	nv_onattr(np, NV_RDONLY);
 }
 
