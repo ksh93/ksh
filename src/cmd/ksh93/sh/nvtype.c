@@ -569,7 +569,7 @@ static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 				 * shared with the template, the member owns it; free it, as
 				 * nv_unset() will not free an NV_NOFREE value.
 				 */
-				if(nq->nvalue && !nv_isarray(nq) && !nv_isvtree(nq)
+				if(nq->nvalue && !nv_isref(nq) && !nv_isarray(nq) && !nv_isvtree(nq)
 				&& nq->nvalue!=Empty && nq->nvalue!=AltEmpty
 				&& !type_blockval(dp,nq->nvalue) && !type_intemplate(dp,nq->nvalue))
 				{
@@ -1610,7 +1610,7 @@ void nv_freetype(Namval_t *np)
 				ap->flags |= ARRAY_UNDEF;
 				nv_offattr(nq,NV_NOFREE);
 			}
-			if(!nv_isarray(nq) && nq->nvalue && nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+			if(!nv_isarray(nq) && !nv_isref(nq) && nq->nvalue && nq->nvalue!=Empty && nq->nvalue!=AltEmpty
 			    && !type_blockval(tp,nq->nvalue) && !type_sharedval(tp,nq->nvalue))
 			{
 				free(nq->nvalue);
