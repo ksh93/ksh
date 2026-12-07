@@ -931,4 +931,16 @@ Arrmem[foo]=arrmem_finfo
 unset Arrmem
 
 # ======
+# Unsetting an array of a type with an unset discipline must release the members
+typeset -T Unsetdisc_t=(
+	integer dummy
+	unset()
+	{
+		:
+	}
+)
+Unsetdisc_t -a unsetdisc
+unset unsetdisc
+
+# ======
 exit $((Errors<125?Errors:125))
