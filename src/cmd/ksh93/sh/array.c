@@ -98,14 +98,19 @@ void nv_savedfree(Namval_t *np)
 {
 	Namarr_t	*ap = (nv_isarray(np) ? nv_arrayptr(np) : NULL);
 	Namfun_t	*fp, *next;
-	if(ap && array_assoc(ap) && ap->table)
+	if(ap && ap->table)
 	{
 		Namval_t *mp;
 		while((mp = (Namval_t*)dtfirst(ap->table)))
 		{
-			nv_onattr(mp,NV_NOFREE);
-			nv_unset(mp,NV_RDONLY);
-			free_vdisc(mp);
+			if(array_assoc(ap))
+			{
+				nv_onattr(mp,NV_NOFREE);
+				nv_unset(mp,NV_RDONLY);
+				free_vdisc(mp);
+			}
+			else
+				nv_savedfree(mp);	/* private element clone */
 			nv_delete(mp,ap->table,0);
 		}
 		dtclose(ap->table);
