@@ -1579,6 +1579,79 @@ static int type_sharedval(Namtype_t *tp, const void *val)
 }
 
 /*
+ * Release a shallow type block that a type definition cloned for a member of
+ * another type. Its member values are shared with the template block, but
+ * its own allocation and the disciplines and duplicated values created by
+ * fixnode() are owned.
+ */
+static void free_shallowtype(Namtype_t *tp)
+{
+	size_t		i;
+	for(i=0; i < (size_t)tp->numnodes; i++)
+	{
+		Namval_t	*nq = nv_namptr(tp->nodes,i);
+		Namfun_t	*dp, *next, *td;
+		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+		{
+			/* nested shallow type block */
+			nv_disc(nq,td,NV_POP);
+			free_shallowtype((Namtype_t*)td);
+			nq->nvalue = NULL;
+			continue;
+		}
+		for(dp=nq->nvfun; dp; dp=next)
+		{
+			next = dp->next;
+			if(dp != &tp->childfun.fun && !(dp->namflags & NAMFUN_NOFREE))
+				free(dp);
+		}
+		nq->nvfun = NULL;
+		if(nq->nvalue && !nv_isref(nq) && !nv_isarray(nq) && !nv_isvtree(nq)
+		&& nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+		&& !type_blockval(tp,nq->nvalue) && !type_intemplate(tp,nq->nvalue))
+			free(nq->nvalue);
+		nq->nvalue = NULL;
+	}
+	free(tp);
+}
+
+/*
+ * Release shallow type blocks that a type definition cloned for members of
+ * another type. This must run for all type definitions before any definition
+ * block is freed, as the shallow blocks refer to their template blocks.
+ */
+void nv_freeshallow(Namval_t *np)
+{
+	Namfun_t	*fp;
+	Namtype_t	*tp;
+	size_t		i;
+	if(!(fp=nv_hasdisc(np,&TYPE_disc)))
+		return;
+	tp = (Namtype_t*)fp;
+	for(i=0; i < (size_t)tp->numnodes; i++)
+	{
+		Namval_t	*nq = nv_namptr(tp->nodes,i);
+		Namfun_t	*td;
+		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+		{
+			Namfun_t *dp;
+			nv_disc(nq,td,NV_POP);
+			/*
+			 * The remaining disciplines were cloned for this definition and
+			 * are owned here even though they are marked NAMFUN_NOFREE.
+			 * Keep the containing block's embedded childfun discipline.
+			 */
+			for(dp=nq->nvfun; dp; dp=dp->next)
+				if(dp != &tp->childfun.fun)
+					dp->namflags &= ~NAMFUN_NOFREE;
+			nv_savedfree(nq);
+			free_shallowtype((Namtype_t*)td);
+			nq->nvalue = NULL;
+		}
+	}
+}
+
+/*
  * Release a type definition node when reinitialising the shell. The type
  * definition block owns the default values and the value disciplines of its
  * member nodes, but these are marked NAMFUN_NOFREE/NV_NOFREE because they
@@ -1607,7 +1680,8 @@ void nv_freetype(Namval_t *np)
 			Namarr_t	*ap;
 			if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
 			{
-				nv_savedfree(nq);	/* shallow clone shared with another block */
+				/* shallow clone; released by nv_freeshallow() beforehand */
+				nv_savedfree(nq);
 				continue;
 			}
 			if(ap=nv_arrayptr(nq))
