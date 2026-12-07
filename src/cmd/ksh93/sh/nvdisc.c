@@ -1479,8 +1479,7 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 		if(sh.last_root==root)
 			sh.last_root = NULL;
 		nv_deferfree(root);
-		if(!(fp->namflags & NAMFUN_NOFREE))
-			free(fp);
+		free(fp);
 		np->nvfun = NULL;
 		return;
 	}
@@ -1499,8 +1498,12 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 	if(sh.last_root==root)
 		sh.last_root = NULL;
 	dtclose(root);
-	if(!(fp->namflags & NAMFUN_NOFREE))
-		free(fp);
+	/*
+	 * A table discipline is heap-allocated by nv_mount() or clone_table(),
+	 * never embedded. nv_create() may set NAMFUN_NOFREE to mark a name
+	 * string as a stack copy, but the discipline must be freed regardless.
+	 */
+	free(fp);
 	np->nvfun = NULL;
 }
 
