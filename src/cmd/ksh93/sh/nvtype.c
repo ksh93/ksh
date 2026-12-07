@@ -1486,6 +1486,32 @@ int	sh_outtype(Sfio_t *out)
 	return 0;
 }
 
+/*
+ * Return true if <val> is stored inside the type instance block of <np>,
+ * or inside that block's template. Such values are owned by the type block
+ * and must not be freed separately.
+ */
+int nv_istypeval(Namval_t *np, const void *val)
+{
+	Namfun_t	*fp;
+	Namchld_t	*cp;
+	Namtype_t	*tp;
+	if((fp=nv_hasdisc(np,&type_disc)))
+	{
+		tp = (Namtype_t*)fp;
+		if((const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+	}
+	if((cp=(Namchld_t*)nv_hasdisc(np,&chtype_disc)))
+	{
+		if((tp=cp->ptype) && (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+		if((tp=cp->ttype) && (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+	}
+	return 0;
+}
+
 Namval_t *nv_typeparent(Namval_t *np)
 {
 	Namchld_t *fp;
