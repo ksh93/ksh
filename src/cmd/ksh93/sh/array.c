@@ -942,7 +942,20 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			if(array_elem(ap)==0 && (ap->flags&ARRAY_SCAN))
 			{
 				if(is_associative(ap))
+				{
+					/*
+					 * A scan can end while NV_ANEXT() has left the scope
+					 * pointing at the parent and the private scope table in
+					 * ap->table. Restore the normal state before freeing.
+					 */
+					if((ap->flags&ARRAY_NOSCOPE) && ap->scope && (Dt_t*)ap->scope!=ap->table
+					&& !dtvnext(ap->table))
+					{
+						ap->table->view = (Dt_t*)ap->scope;
+						ap->scope = ap->table;
+					}
 					(*ap->fun)(np, NULL, NV_AFREE);
+				}
 				else if(ap->table)
 				{
 					if(sh.nv_restore>1)
@@ -2055,8 +2068,24 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		ap->pos = NULL;
 		if(ap->header.scope)
 		{
-			Dt_t *scopetable = (Dt_t*)ap->header.scope;
-			ap->header.table = dtview(ap->header.table,NULL);
+			Dt_t *scopetable;
+			if((Dt_t*)ap->header.scope==ap->header.table)
+			{
+				scopetable = ap->header.table;
+				ap->header.table = dtview(scopetable,NULL);
+			}
+			else
+			{
+				/*
+				 * A scan can end while NV_ANEXT() has temporarily pointed
+				 * the scope at the parent table and left the private scope
+				 * in ap->header.table. Free the private scope, not the
+				 * parent.
+				 */
+				scopetable = ap->header.table;
+				ap->header.table = (Dt_t*)ap->header.scope;
+				dtview(scopetable,NULL);
+			}
 			ap->header.scope = NULL;
 			if(sh.subshell && !sh.subshare)
 				nv_deferfree(scopetable);	/* subshell-owned; free at a safe point */
