@@ -192,11 +192,15 @@ Namval_t *nv_addnode(Namval_t* np, int remove)
 		else
 		{
 			Dt_t *root = nv_dict(sh.last_table);
-			nv_delete(sp->nodes[0],root,NV_NOFREE);
+			char *errname;
+			errname = stkcopy(sh.stk, sp->nodes[0]->nvname);
+			nv_delete(sp->nodes[0],root,0);
 			dtinsert(root,sp->rp);
 			/* restore $_ state saved in previous sh_addnode call */
 			memcpy(&L_ARGNOD->nvname, sp->save_L_ARGNOD, sizeof(Namval_t)-offsetof(Namval_t,nvname));
-			errormsg(SH_DICT,ERROR_exit(1),e_redef,sp->nodes[0]->nvname);
+			free(sp->nodes);
+			sp->nodes = NULL;
+			errormsg(SH_DICT,ERROR_exit(1),e_redef,errname);
 			UNREACHABLE();
 		}
 	}
