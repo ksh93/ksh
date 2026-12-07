@@ -487,7 +487,10 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 					sh.last_root = last_root;
 					if(sh.mktype && sh.dot_depth==0 && np==((struct sh_type*)sh.mktype)->nodes[0])
 					{
+						struct sh_type *sp = sh.mktype;
 						sh.mktype = NULL;
+						free(sp->nodes);
+						sp->nodes = NULL;
 						errormsg(SH_DICT,ERROR_exit(1),"%s: not a known type name",argv[0]);
 						UNREACHABLE();
 					}
