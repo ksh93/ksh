@@ -1018,6 +1018,13 @@ done:
 	if(ap)
 		ap->flags &= ~ARRAY_NOSCOPE;
 	/*
+	 * A fully scanned type member array may have lost ARRAY_SCAN before
+	 * its last element was counted as removed. Clear NV_ARRAY here so the
+	 * array storage is released below.
+	 */
+	if(!string && (flags&NV_TYPE) && ap && !is_associative(ap) && array_elem(ap)==0)
+		nv_offattr(np,NV_ARRAY);
+	/*
 	 * Do not restore NV_NOFREE if a string assignment allocated a new value:
 	 * that value is owned by the array and must be freed on unset. nv_putval()
 	 * clears the attribute when it allocates. Keep it if the value was stored
