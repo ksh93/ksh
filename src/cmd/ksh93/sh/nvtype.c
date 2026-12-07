@@ -1147,6 +1147,8 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 	skip:
 		if(!nv_isnull(np))
 			nv_unset(np,0);
+		if(np->nvfun)
+			nv_savedfree(np);	/* disciplines left on a temporary definition node */
 		nv_delete(np,root,0);
 	}
 	pp->ndisc = nd;
