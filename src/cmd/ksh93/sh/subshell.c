@@ -509,7 +509,7 @@ static void free_saved(struct subshell *sp, struct Link *lp)
 	Namval_t	*mp = lp->node;			/* live node */
 	if(np->nvalue && np->nvalue != Empty && np->nvalue != AltEmpty)
 	{
-		if(np->nvalue == mp->nvalue)
+		if(np->nvalue == mp->nvalue && !nv_isattr(np, NV_NOFREE))
 			nv_offattr(mp, NV_NOFREE);	/* the live node owns it now */
 		else if(!nv_isarray(np) && !nv_isvtree(np) && !nv_isref(np)
 		&& !nv_isattr(np, NV_NOFREE) && !saved_used(sp, lp, np->nvalue))
