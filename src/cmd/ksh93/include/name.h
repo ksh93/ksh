@@ -190,6 +190,7 @@ extern void		nv_outnode(Namval_t*,Sfio_t*, int, int);
 extern int		nv_subsaved(Namval_t*, nvflag_t);
 extern void		nv_typename(Namval_t*, Sfio_t*);
 extern Namval_t		*nv_typeparent(Namval_t*);
+extern void		nv_savedfree_type(Namfun_t*);
 extern int		nv_istypeval(Namval_t*,const void*);
 extern int		nv_istable(Namval_t*);
 extern size_t		nv_datasize(Namval_t*, size_t*);
@@ -200,6 +201,7 @@ extern Namfun_t		*nv_mapchar(Namval_t*, const char*);
 extern int		nv_ispredef(Namval_t*);
 
 extern const Namdisc_t	RESTRICTED_disc;
+extern const Namdisc_t	TYPE_disc;
 extern const Namdisc_t	ENUM_disc;
 #if SHOPT_OPTIMIZE
 extern const Namdisc_t	OPTIMIZE_disc;

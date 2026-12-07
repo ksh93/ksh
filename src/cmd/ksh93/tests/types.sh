@@ -906,4 +906,17 @@ got=$( set +x; { "$SHELL" -c '
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l $e ) and $(printf %q "$got"))"
 
 # ======
+# Retyping a type instance must release the old type's member disciplines
+typeset -T Retype1_t=(
+	typeset c=(a=1 b=2)
+)
+typeset -T Retype2_t=(
+	typeset d=bar
+)
+Retype1_t rt=(c=(a=3))
+Retype2_t rt
+[[ ${rt.d} == bar ]] || err_exit "retyping a type instance failed (got $(printf %q "${rt.d}"))"
+unset rt
+
+# ======
 exit $((Errors<125?Errors:125))
