@@ -534,7 +534,9 @@ static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 			nq = nv_namptr(dp->nodes,i);
 			if(ap=nv_arrayptr(nq))
 				ap->flags |= ARRAY_UNDEF;
-			if(!nv_hasdisc(nq,&type_disc))
+			if(nv_hasdisc(nq,&type_disc))
+				nv_savedfree(nq);	/* shallow-cloned type instance */
+			else
 				nv_unset(nq,flag|NV_TYPE|nv_isattr(nq,NV_RDONLY));
 		}
 		nv_disc(np,fp,NV_POP);
