@@ -1254,6 +1254,16 @@ void nv_clearmethodfree(Namval_t *np)
 					nv_offattr(mp,NV_NOFREE);
 			}
 		}
+		else if(fp->disc && fp->disc->putval==assign)
+		{
+			struct vardisc *vp = (struct vardisc*)fp;
+			for(i=0; i < 5; i++)
+			{
+				Namval_t *mp = vp->disc[i];
+				if(mp && is_afunction(mp))
+					nv_offattr(mp,NV_NOFREE);
+			}
+		}
 	}
 }
 

@@ -1577,7 +1577,12 @@ void nv_freetype(Namval_t *np)
 	Namfun_t	*fp, *next, *dp;
 	Namtype_t	*tp;
 	size_t		i;
-	if((fp=nv_hasdisc(np,&TYPE_disc)))
+	if(!(fp=nv_hasdisc(np,&TYPE_disc)))
+	{
+		/* not a regular type definition, e.g. an enum type */
+		nv_unset(np,NV_RDONLY);
+	}
+	else
 	{
 		tp = (Namtype_t*)fp;
 		nv_disc(np,fp,NV_POP);
