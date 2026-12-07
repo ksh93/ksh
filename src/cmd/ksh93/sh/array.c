@@ -2059,7 +2059,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
 				array_scanprep(ap->cur);
 			nv_unset(ap->cur,NV_RDONLY);
-			nv_savedfree(ap->cur);
+			free_vdisc(ap->cur);
 			nv_delete(ap->cur,ap->header.table,0);
 			ap->cur = NULL;
 		}
@@ -2105,7 +2105,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
 						nv_unset(mp,NV_RDONLY);
-						nv_savedfree(mp);
+						free_vdisc(mp);
 						nv_delete(mp,ap->header.table,0);
 					}
 					ap->header.nelem = 0;
