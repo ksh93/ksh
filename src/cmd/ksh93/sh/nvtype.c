@@ -506,6 +506,30 @@ found:
 	return nq;
 }
 
+/*
+ * Return true if <val> is stored inside the type instance block <tp>.
+ */
+static int type_blockval(Namtype_t *tp, const void *val)
+{
+	return (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize;
+}
+
+/*
+ * Return true if <val> is the value of a member node of the template that
+ * <tp> was cloned from. Such values are shared and must not be freed.
+ */
+static int type_intemplate(Namtype_t *tp, const void *val)
+{
+	Namtype_t	*tmpl = tp->childfun.ttype;
+	size_t		i;
+	if(!tmpl || tmpl==tp)
+		return 0;
+	for(i=0; i < (size_t)tmpl->numnodes; i++)
+		if(nv_namptr(tmpl->nodes,i)->nvalue==val)
+			return 1;
+	return 0;
+}
+
 static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 {
 	Namval_t	*nq;
@@ -537,7 +561,23 @@ static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 			if(nv_hasdisc(nq,&TYPE_disc))
 				nv_savedfree(nq);	/* shallow-cloned type instance */
 			else
+			{
+				/*
+				 * A string assigned while a type definition was being
+				 * built may be marked NV_NOFREE by put_chtype() to protect
+				 * shared values. If it is neither inside the block nor
+				 * shared with the template, the member owns it; free it, as
+				 * nv_unset() will not free an NV_NOFREE value.
+				 */
+				if(nq->nvalue && !nv_isarray(nq) && !nv_isvtree(nq)
+				&& nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+				&& !type_blockval(dp,nq->nvalue) && !type_intemplate(dp,nq->nvalue))
+				{
+					free(nq->nvalue);
+					nq->nvalue = NULL;
+				}
 				nv_unset(nq,flag|NV_TYPE|nv_isattr(nq,NV_RDONLY));
+			}
 		}
 		nv_disc(np,fp,NV_POP);
 		if(!(fp->namflags & NAMFUN_NOFREE))
