@@ -1634,6 +1634,8 @@ void sh_reinit(void)
 		if((dp = sh.var_tree)->walk)
 			dp = dp->walk;	/* the dictionary in which the item was found */
 		npnext = (Namval_t*)dtnext(sh.var_tree,np);
+		if(np->nvfun)
+			nv_savedfree(np);	/* release disciplines left after unset */
 		nv_delete(np,dp,0);
 	}
 	/* Reset state for subshells, environment, job control, function calls and file descriptors */

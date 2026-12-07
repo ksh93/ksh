@@ -916,7 +916,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 									nv_unset(mp,NV_RDONLY);
 								}
 							}
-							free_vdisc(mp);
+							nv_savedfree(mp);
 							nv_delete(mp,ap->table,0);
 						}
 					}
@@ -2046,7 +2046,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
 				array_scanprep(ap->cur);
 			nv_unset(ap->cur,NV_RDONLY);
-			free_vdisc(ap->cur);
+			nv_savedfree(ap->cur);
 			nv_delete(ap->cur,ap->header.table,0);
 			ap->cur = NULL;
 		}
@@ -2076,7 +2076,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
 						nv_unset(mp,NV_RDONLY);
-						free_vdisc(mp);
+						nv_savedfree(mp);
 						nv_delete(mp,ap->header.table,0);
 					}
 					ap->header.nelem = 0;
