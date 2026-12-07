@@ -903,9 +903,17 @@ static inline void restore_specialvar(Namval_t *mp, Namval_t *np)
 		free(np->nvalue);
 }
 
+/*
+ * Free a scalar value that is about to be overwritten or released.
+ * A minimal node normally stores its value in a parent compound's data
+ * block, which must not be freed separately; but a member of a type
+ * instance may hold a separately allocated value, which must be freed.
+ */
 static inline void free_scalarvalue(Namval_t *n)
 {
-	if (n->nvalue && !nv_isvtree(n) && !nv_isref(n) && !nv_arrayptr(n) && !nv_isattr(n,NV_MINIMAL|NV_NOFREE))
+	Namval_t *tp = nv_typeparent(n);
+	if (n->nvalue && !nv_isvtree(n) && !nv_isref(n) && !nv_arrayptr(n) && !nv_isattr(n,NV_NOFREE)
+	&& (!nv_isattr(n,NV_MINIMAL) || (tp && tp!=n && !nv_istypeval(n,n->nvalue))))
 	{
 		if (n->nvalue!=Empty && n->nvalue!=AltEmpty)
 			free(n->nvalue);
