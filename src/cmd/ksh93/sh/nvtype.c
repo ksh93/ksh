@@ -1539,6 +1539,87 @@ int nv_istypeval(Namval_t *np, const void *val)
 }
 
 /*
+ * Return true if <val> is the value of a member node of another type
+ * definition block. A derived type definition may share string values with
+ * the type definition it was copied from, in which case only the owner may
+ * free them.
+ */
+static int type_sharedval(Namtype_t *tp, const void *val)
+{
+	Namval_t	*mp;
+	Namtype_t	*dp;
+	size_t		i;
+	for(mp=(Namval_t*)dtfirst(sh.typedict); mp; mp=(Namval_t*)dtnext(sh.typedict,mp))
+	{
+		Namfun_t *fp;
+		if(!(fp=nv_hasdisc(mp,&TYPE_disc)))
+			continue;
+		dp = (Namtype_t*)fp;
+		if(dp==tp)
+			continue;
+		for(i=0; i < (size_t)dp->numnodes; i++)
+			if(nv_namptr(dp->nodes,i)->nvalue==val)
+				return 1;
+	}
+	return 0;
+}
+
+/*
+ * Release a type definition node when reinitialising the shell. The type
+ * definition block owns the default values and the value disciplines of its
+ * member nodes, but these are marked NAMFUN_NOFREE/NV_NOFREE because they
+ * are shared with type instances. Free them explicitly, taking care not to
+ * free values that are part of the block allocation or that are shared with
+ * another type definition block.
+ */
+void nv_freetype(Namval_t *np)
+{
+	Namfun_t	*fp, *next, *dp;
+	Namtype_t	*tp;
+	size_t		i;
+	if((fp=nv_hasdisc(np,&TYPE_disc)))
+	{
+		tp = (Namtype_t*)fp;
+		nv_disc(np,fp,NV_POP);
+		for(i=0; i < (size_t)tp->numnodes; i++)
+		{
+			Namval_t	*nq = nv_namptr(tp->nodes,i);
+			Namfun_t	*td;
+			Namarr_t	*ap;
+			if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+			{
+				nv_savedfree(nq);	/* shallow clone shared with another block */
+				continue;
+			}
+			if(ap=nv_arrayptr(nq))
+			{
+				ap->flags |= ARRAY_UNDEF;
+				nv_offattr(nq,NV_NOFREE);
+			}
+			if(!nv_isarray(nq) && nq->nvalue && nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+			    && !type_blockval(tp,nq->nvalue) && !type_sharedval(tp,nq->nvalue))
+			{
+				free(nq->nvalue);
+				nq->nvalue = NULL;
+			}
+			for(dp=nq->nvfun; dp; dp=dp->next)
+				if(dp != &tp->childfun.fun)
+					dp->namflags &= ~NAMFUN_NOFREE;
+			if(nq->nvfun || nq->nvalue)
+				nv_unset(nq,NV_TYPE|NV_RDONLY);
+		}
+		free(fp);
+	}
+	for(fp=np->nvfun; fp; fp=next)
+	{
+		next = fp->next;
+		if(!(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+	}
+	np->nvfun = NULL;
+}
+
+/*
  * Free the member value disciplines of an owned type instance block that is
  * being released. These nodes are not reachable from the instance node, so
  * freeing the block itself would leave their disciplines and values behind.

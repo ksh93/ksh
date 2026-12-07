@@ -190,6 +190,8 @@ extern void		nv_outnode(Namval_t*,Sfio_t*, int, int);
 extern int		nv_subsaved(Namval_t*, nvflag_t);
 extern void		nv_typename(Namval_t*, Sfio_t*);
 extern Namval_t		*nv_typeparent(Namval_t*);
+extern void		nv_freetype(Namval_t*);
+extern void		nv_clearmethodfree(Namval_t*);
 extern void		nv_savedfree_type(Namfun_t*);
 extern int		nv_istypeval(Namval_t*,const void*);
 extern int		nv_istable(Namval_t*);
