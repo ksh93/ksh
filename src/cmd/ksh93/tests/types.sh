@@ -943,4 +943,20 @@ Unsetdisc_t -a unsetdisc
 unset unsetdisc
 
 # ======
+# A value set by a create discipline must not leak when that type is a member
+# of another type definition, as the temporary definition instance is discarded
+typeset -T Createmem_t=(
+	typeset x=foo y=bar
+	create()
+	{
+		_.y=bam
+	}
+)
+typeset -T Createmem2_t=( Createmem_t r )
+Createmem2_t createmem
+[[ ${createmem.r.y} == bam ]] || err_exit "create discipline of a member type failed" \
+	"(got $(printf %q "${createmem.r.y}"))"
+unset createmem
+
+# ======
 exit $((Errors<125?Errors:125))
