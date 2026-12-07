@@ -1010,8 +1010,10 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 			}
 			if(tp->help && !nv_isattr(np,NV_MINIMAL|NV_EXPORT))
 			{
+				if(nv_isattr(np,NV_OWNHELP))
+					free(np->nvmeta);
 				np->nvmeta = tp->help;
-				nv_onattr(np,NV_EXPORT);
+				nv_onattr(np,NV_EXPORT|NV_OWNHELP);
 			}
 			if(last)
 				*last = '=';

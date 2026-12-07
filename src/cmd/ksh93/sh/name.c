@@ -2523,8 +2523,7 @@ static void table_unset(Dt_t *root, nvflag_t flags, Dt_t *oroot)
 }
 
 /*
- *
- *   Set the value of <np> to 0, and nullify any attributes
+ *   Set the value of <np> to NULL, and nullify any attributes
  *   that <np> may have had.  Free any freeable space occupied
  *   by the value of <np>.  If <np> denotes an array member, it
  *   will retain its attributes.
@@ -2658,7 +2657,11 @@ done:
 			if(nv_isattr(np,NV_EXPORT) && !strchr(np->nvname,'['))
 				env_change();
 			if(!(flags&NV_EXPORT) ||  nv_isattr(np,NV_EXPORT))
+			{
+				if(nv_isattr(np,NV_OWNHELP))
+					free(np->nvmeta);
 				np->nvmeta = NULL;
+			}
 			nv_setattr(np,0);
 		}
 		else
