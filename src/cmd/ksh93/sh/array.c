@@ -997,7 +997,13 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 done:
 	if(ap)
 		ap->flags &= ~ARRAY_NOSCOPE;
-	if(nofree)
+	/*
+	 * Do not restore NV_NOFREE if a string assignment allocated a new value:
+	 * that value is owned by the array and must be freed on unset. nv_putval()
+	 * clears the attribute when it allocates. Keep it if the value was stored
+	 * as a pointer (NV_NOFREE flag) or is not a string (stored inline).
+	 */
+	if(nofree && (!string || nv_isattr(np,NV_NOFREE)))
 		nv_onattr(np,NV_NOFREE);
 	else
 		nv_offattr(np,NV_NOFREE);
