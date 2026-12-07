@@ -610,8 +610,21 @@ int nv_arraysettype(Namval_t *np, Namval_t *tp, const char *sub, nvflag_t flags)
 	if(nq = nv_search(sub, ap->table, NV_ADD))
 	{
 		char	*saved_value = NULL;
+		char	*oldvalue = NULL;
+		struct index_array *aq = (struct index_array*)ap;
 		if(!nq->nvfun && nq->nvalue && *((char*)nq->nvalue)==0)
 			nv_unset(nq,NV_RDONLY);
+		/*
+		 * Storing the child node in the array replaces a plain scalar value
+		 * that is owned by the array, if there is one; remember it so it can
+		 * be freed after it has been copied into the new type instance.
+		 */
+		if(!is_associative(ap) && aq->cur < aq->maxi
+		&& !array_isbit(aq->bits,aq->cur,ARRAY_CHILD|ARRAY_NOFREE))
+			oldvalue = aq->val[aq->cur];
+		else if(is_associative(ap) && !nq->nvfun && nq->nvalue
+		&& !nv_isattr(nq,NV_NOFREE) && nq->nvalue!=Empty && nq->nvalue!=AltEmpty)
+			oldvalue = nq->nvalue;
 		nv_arraychild(np,nq,0);
 		if(!nv_isattr(tp,NV_BINARY))
 			saved_value = nv_getval(np);
@@ -621,6 +634,8 @@ int nv_arraysettype(Namval_t *np, Namval_t *tp, const char *sub, nvflag_t flags)
 			nv_offattr(nq,NV_RDONLY);
 		if(saved_value)
 			nv_putval(nq,saved_value,0);
+		if(oldvalue && oldvalue!=Empty && oldvalue!=AltEmpty)
+			free(oldvalue);
 		ap->flags |= ARRAY_SCAN;
 		return 1;
 	}
