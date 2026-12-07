@@ -1291,10 +1291,16 @@ Namval_t *sh_addbuiltin(const char *path, Shbltin_f bltin, void *extra)
 	if(nv_isattr(np,BLT_SPC))
 	{
 		if(extra)
+		{
+			if(np->nvfun && nv_isattr(np,NV_OWNCTX) && np->nvfun != (Namfun_t*)extra)
+				free(np->nvfun);
 			np->nvfun = (Namfun_t*)extra;
+		}
 		return np;
 	}
 	np->nvmeta = NULL;
+	if(np->nvfun && nv_isattr(np,NV_OWNCTX) && np->nvfun != (Namfun_t*)extra)
+		free(np->nvfun);
 	np->nvfun = NULL;
 	if(bltin)
 	{
