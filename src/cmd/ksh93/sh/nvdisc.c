@@ -713,7 +713,12 @@ static void putdisc(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 	{
 		Nambfun_t *vp = (Nambfun_t*)fp;
 		int i;
-		for(i=0; vp->bnames[i]; i++)
+		/*
+		 * Do not use vp->bnames as the loop bound: the names it points to
+		 * may be stored in a type block that the recursion above has just
+		 * freed (re: sh_reinit()).
+		 */
+		for(i=0; i < vp->num; i++)
 		{
 			Namval_t *mp;
 			if((mp=vp->bltins[i]) && !nv_isattr(mp,NV_NOFREE))
@@ -1226,6 +1231,30 @@ Namval_t *nv_bfsearch(const char *name, Dt_t *root, Namval_t **var, char **last)
 done:
 	stkseek(sh.stk,offset);
 	return np;
+}
+
+/*
+ * Clear the NV_NOFREE attribute of the method function nodes of the
+ * builtin-function discipline of a type definition that is being destroyed,
+ * so that the function value is freed when the function node is deleted.
+ */
+void nv_clearmethodfree(Namval_t *np)
+{
+	Namfun_t	*fp;
+	ssize_t		i;
+	for(fp=np->nvfun; fp; fp=fp->next)
+	{
+		if(fp->disc == &Nv_bdisc)
+		{
+			Nambfun_t *vp = (Nambfun_t*)fp;
+			for(i=0; i < vp->num; i++)
+			{
+				Namval_t *mp = vp->bltins[i];
+				if(mp && is_afunction(mp))
+					nv_offattr(mp,NV_NOFREE);
+			}
+		}
+	}
 }
 
 /*
