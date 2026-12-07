@@ -138,10 +138,22 @@ void nv_putv(Namval_t *np, const char *value, nvflag_t flags, Namfun_t *nfp)
 			continue;
 		}
 		if(!nv_isattr(np,NV_NODISC) || fp==(Namfun_t*)nv_arrayptr(np))
+		{
+			if(!value && (flags&NV_TYPE) && fp->disc->putval==assign)
+			{
+				/*
+				 * Do not call a user-defined unset discipline when unsetting
+				 * a type or type member. Release the discipline and continue
+				 * with the remaining ones so that the type teardown still
+				 * happens (re: typeset -T arrays).
+				 */
+				if(nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
+					free(fp);
+				continue;
+			}
 			break;
+		}
 	}
-	if(!value && (flags&NV_TYPE) && fp && fp->disc->putval==assign)
-		fp = NULL;
 	if(fp && fp->disc->putval)
 		(*fp->disc->putval)(np,value, flags, fp);
 	else
