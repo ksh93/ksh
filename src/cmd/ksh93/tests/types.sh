@@ -892,4 +892,16 @@ Retype2_t rt
 unset rt
 
 # ======
+# Unsetting an array of a type with an indexed array member must release it
+typeset -T Arrmem_t=(
+	typeset -a text=()
+)
+Arrmem_t -A Arrmem
+Arrmem_t arrmem_finfo
+arrmem_finfo.text=(a b c)
+Arrmem[foo]=arrmem_finfo
+[[ ${Arrmem[foo].text[1]} == b ]] || err_exit "array member of an associative array element failed"
+unset Arrmem
+
+# ======
 exit $((Errors<125?Errors:125))
