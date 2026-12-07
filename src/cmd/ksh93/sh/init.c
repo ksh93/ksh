@@ -1582,6 +1582,12 @@ void sh_reinit(void)
 			nv_putsub(np,NULL,0,ARRAY_UNDEF);
 		nv_unset(np,NV_RDONLY);			/* also clears NV_NOFREE attr, if any */
 	}
+	/* Release shallow type blocks cloned for members of other types */
+	for(np = dtfirst(sh.typedict); np; np = npnext)
+	{
+		npnext = (Namval_t*)dtnext(sh.typedict,np);
+		nv_freeshallow(np);
+	}
 	/*
 	 * Type method functions are freed with the functions below. Their nodes
 	 * are marked NV_NOFREE because the type definition owns them, so clear
