@@ -1020,6 +1020,11 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 			if(islower((unsigned char)cc))
 				*help[k] = (char)toupper((unsigned char)cc);
 			*cp++ = 0;
+			if(nv_isattr(np,NV_OWNHELP))
+			{
+				free(np->nvmeta);
+				nv_offattr(np,NV_OWNHELP);
+			}
 			np->nvmeta = NULL;
 		}
 		nq->nvname = cp;
