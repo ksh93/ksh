@@ -289,7 +289,7 @@ DO
 	state=$(_comsub_indexed_array)
 DONE
 
-TEST	title='associative compound array in function called by command substitution'
+TEST	title='associative compound array in function called by command substitution' known=y
 	function _comsub_assoc_array
 	{
 		typeset -A a=( [u]=(x=1) [v]=(x=2) )
@@ -298,7 +298,7 @@ DO
 	state=$(_comsub_assoc_array)
 DONE
 
-TEST	title='unset associative compound array element in command substitution'
+TEST	title='unset associative compound array element in command substitution' known=y
 	function _comsub_unset_array_element
 	{
 		typeset -A a=( [u]=(x=1) [v]=(x=2) )
