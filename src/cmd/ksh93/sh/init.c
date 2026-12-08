@@ -51,27 +51,6 @@
 #include	"lexstates.h"
 #include	"version.h"
 
-#ifdef BUILD_DTKSH
-#include <Dt/DtNlUtils.h>
-#include <Dt/EnvControlP.h>
-#include <X11/X.h>
-#include <X11/Intrinsic.h>
-#include <X11/IntrinsicP.h>
-#include <X11/CoreP.h>
-#include <X11/StringDefs.h>
-#include <Xm/XmStrDefs.h>
-#include <Xm/Xm.h>
-#include <Xm/Protocols.h>
-#include "dtksh.h"
-#include "xmksh.h"
-#include "dtkcmds.h"
-#include "xmcvt.h"
-#include "widget.h"
-#include "extra.h"
-#include "xmwidgets.h"
-#include "msgs.h"
-#endif /* BUILD_DTKSH */
-
 #if _hdr_wctype
 #include	<ast_wchar.h>
 #include	<wctype.h>

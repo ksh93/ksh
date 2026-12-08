@@ -175,13 +175,8 @@ const char e_traceprompt[]	= "+ ";
 const char e_supprompt[]	= "# ";
 const char e_stdprompt[]	= "$ ";
 const char e_profile[]		= "$HOME/.profile";
-#ifdef BUILD_DTKSH
-const char e_sysprofile[] = PROFILEPATH;
-const char e_suidprofile[] = SUIDPROFILEPATH;
-#else
 const char e_sysprofile[]	= "/etc/profile";
 const char e_suidprofile[]	= "/etc/suid_profile";
-#endif
 #if SHOPT_SYSRC
 const char e_sysrc[]		= "/etc/ksh.kshrc";
 #endif
