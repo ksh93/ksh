@@ -1188,7 +1188,21 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		if(!nv_isnull(np))
 			nv_unset(np,0);
 		if(np->nvfun)
+		{
+			Namfun_t	**fpp = &np->nvfun;
+			/* release owned type instance blocks including their member disciplines and values */
+			while((fp = *fpp))
+			{
+				if(fp->disc == &TYPE_disc && !(fp->namflags & NAMFUN_NOFREE))
+				{
+					*fpp = fp->next;
+					nv_savedfree_type(fp);
+				}
+				else
+					fpp = &fp->next;
+			}
 			nv_savedfree(np);	/* disciplines left on a temporary definition node */
+		}
 		nv_delete(np,root,0);
 	}
 	pp->ndisc = nd;
