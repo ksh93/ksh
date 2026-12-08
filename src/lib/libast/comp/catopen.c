@@ -168,11 +168,14 @@ _ast_catclose(_ast_nl_catd cat)
 #if _lib_catopen
 	if (!((Cc_t*)cat)->set)
 	{
+		int	r;
 		if (((Cc_t*)cat)->cvt != (iconv_t)(-1))
 			iconv_close(((Cc_t*)cat)->cvt);
 		if (((Cc_t*)cat)->tmp)
 			sfclose(((Cc_t*)cat)->tmp);
-		return catclose(((Cc_t*)cat)->cat);
+		r = catclose(((Cc_t*)cat)->cat);
+		free(cat);
+		return r;
 	}
 #endif
 	return mcclose((Mc_t*)cat);
