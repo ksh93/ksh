@@ -280,6 +280,34 @@ DO
 	_array
 DONE
 
+TEST	title='indexed compound array in function called by command substitution'
+	function _comsub_indexed_array
+	{
+		typeset -a a=( [0]=(x=1) [1]=(x=2) )
+	}
+DO
+	state=$(_comsub_indexed_array)
+DONE
+
+TEST	title='associative compound array in function called by command substitution'
+	function _comsub_assoc_array
+	{
+		typeset -A a=( [u]=(x=1) [v]=(x=2) )
+	}
+DO
+	state=$(_comsub_assoc_array)
+DONE
+
+TEST	title='unset associative compound array element in command substitution'
+	function _comsub_unset_array_element
+	{
+		typeset -A a=( [u]=(x=1) [v]=(x=2) )
+		unset 'a[u]'
+	}
+DO
+	state=$(_comsub_unset_array_element)
+DONE
+
 # ======
 # Memory leak in typeset (Red Hat #1036470)
 # Fix based on: https://src.fedoraproject.org/rpms/ksh/blob/642af4d6/f/ksh-20120801-memlik3.patch
