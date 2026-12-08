@@ -463,6 +463,43 @@ static void array_scanprep(Namval_t *np)
 	}
 }
 
+/*
+ * Free the subscript table of an indexed array that has no elements left.
+ * A scoped table in a virtual subshell may belong to the parent environment,
+ * in which case it must be left alone.
+ */
+static void array_free_table(Namarr_t *ap)
+{
+	if(!ap->table)
+		return;
+	if(sh.nv_restore>1)
+	{
+		/* subshell-created array is being discarded; free the table later */
+		nv_deferfree(ap->table);
+	}
+	else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
+	{
+		/*
+		 * A non-scoped array in a virtual subshell is a private copy, so its
+		 * table can be freed. A scoped array's table belongs to the parent
+		 * environment and must be left.
+		 */
+		free_deferred_table(ap->table);
+	}
+	else if(sh.nv_restore && !ap->scope)
+	{
+		/*
+		 * The parent array is being restored from its saved copy, which
+		 * replaces this table. Its compound members may be shared, so free
+		 * only the table structure.
+		 */
+		dtclose(ap->table);
+	}
+	else
+		return;
+	ap->table = NULL;
+}
+
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 {
 	struct index_array	*ap = (struct index_array*)arp;
@@ -956,36 +993,8 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 					}
 					(*ap->fun)(np, NULL, NV_AFREE);
 				}
-				else if(ap->table)
-				{
-					if(sh.nv_restore>1)
-					{
-						/* subshell-created array is being discarded; free the table later */
-						nv_deferfree(ap->table);
-						ap->table = NULL;
-					}
-					else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
-					{
-						/*
-						 * A non-scoped array in a virtual subshell is a private
-						 * copy, so its table can be freed. A scoped array's table
-						 * belongs to the parent environment and must be left.
-						 */
-						free_deferred_table(ap->table);
-						ap->table = NULL;
-					}
-					else if(sh.nv_restore && !ap->scope)
-					{
-						/*
-						 * The parent array is being restored from its saved
-						 * copy, which replaces this table. Its compound members
-						 * may be shared, so free only the table structure.
-						 */
-						dtclose(ap->table);
-						ap->table = NULL;
-					}
-					/* else: leave the table for the parent environment */
-				}
+				else
+					array_free_table(ap);
 				nv_offattr(np,NV_ARRAY);
 			}
 			if(!mp || mp!=np || is_associative(ap))
@@ -1035,8 +1044,12 @@ done:
 	 * its last element was counted as removed. Clear NV_ARRAY here so the
 	 * array storage is released below.
 	 */
-	if(!string && (flags&NV_TYPE) && ap && !is_associative(ap) && array_elem(ap)==0)
+	if(!string && (flags&(NV_TYPE|NV_NOSCOPE)) && ap && !is_associative(ap) && array_elem(ap)==0)
+	{
+		/* the scan may have ended before ARRAY_SCAN could free the table */
+		array_free_table(ap);
 		nv_offattr(np,NV_ARRAY);
+	}
 	/*
 	 * Do not restore NV_NOFREE if a string assignment allocated a new value:
 	 * that value is owned by the array and must be freed on unset. nv_putval()
