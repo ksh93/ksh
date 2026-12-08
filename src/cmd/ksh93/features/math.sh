@@ -30,7 +30,9 @@ set -o noglob
 
 command=$0
 iffeflags="$IFFEFLAGS -n -v"
-iffehdrs="ast_float.h"
+# math.h must come first: ast_float.h cannot always be included on
+# its own (e.g. on AIX), but the generated header includes it after math.h
+iffehdrs="math.h ast_float.h"
 iffelibs="-lm"
 table=/dev/null
 
