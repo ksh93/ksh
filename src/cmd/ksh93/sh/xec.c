@@ -2055,7 +2055,10 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					}
 				}
 				if(nameref)
+				{
+					nv_unref(np);
 					nv_offattr(np,NV_REF|NV_NOOPTIMIZE);
+				}
 				else if(nv_isattr(np, NV_ARRAY))
 					nv_putsub(np,NULL,0,0);
 				nv_putval(np,cq,0);
