@@ -1398,16 +1398,6 @@ Shell_t *sh_init(int argc,char *argv[], Shinit_f userinit)
 	if(sh.userinit=userinit)
 		(*userinit)(&sh, 0);
 	error_info.exit = sh_exit;
-#ifdef BUILD_DTKSH
-	{
-		int *lockedFds = LockKshFileDescriptors();
-		(void) XtSetLanguageProc((XtAppContext)NULL, (XtLanguageProc)NULL, (XtPointer)NULL);
-		DtNlInitialize();
-		_DtEnvControl(DT_ENV_SET);
-		UnlockKshFileDescriptors(lockedFds);
-		dtksh_init();
-	}
-#endif /* BUILD_DTKSH */
 	sh_offstate(SH_INIT);
 	return &sh;
 }
