@@ -379,6 +379,9 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 				 * previously created type commands from this search as that is handled elsewhere. */
 				if(maketype && (np=nv_search(cp,sh.bltin_tree,0)) && nv_isattr(np,BLT_SPC) && !nv_search(cp,sh.typedict,0))
 				{
+					/* release the pending type definition state before erroring out */
+					free(shtp.nodes);
+					sh.mktype = shtp.previous;
 					errormsg(SH_DICT,ERROR_exit(1),"%s:%s",cp,is_spcbuiltin);
 					UNREACHABLE();
 				}

@@ -735,7 +735,7 @@ static int typeinfo(Opt_t* op, Sfio_t *out, const char *str, Optdisc_t *ofp)
 	return 0;
 }
 
-static int std_disc(Namval_t *mp, Namtype_t *pp)
+static int std_disc(Namval_t *mp, Namtype_t *pp, const char **badname)
 {
 	const char		*sp, *cp = strrchr(mp->nvname,'.');
 	const char		**argv;
@@ -779,8 +779,9 @@ found:
 	nv_onattr(mp,NV_NOFREE);
 	if(!np)
 	{
-		errormsg(SH_DICT,ERROR_exit(1),"%s: cannot set discipline for undeclared type member",sp);
-		UNREACHABLE();
+		if(badname)
+			*badname = sp;
+		return -1;
 	}
 	if(!nv_setdisc(np, cp, mp, (Namfun_t*)np))
 		abort();
@@ -861,6 +862,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 	{
 		cp = nodes[0]->nvname;
 		nv_unset(nodes[0],NV_RDONLY);
+		free(nodes);
 		errormsg(SH_DICT,ERROR_exit(1),e_badtypedef,cp);
 		UNREACHABLE();
 	}
@@ -870,7 +872,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		np=nodes[i];
 		if(is_afunction(np))
 		{
-			if(!std_disc(np, NULL))
+			if(!std_disc(np, NULL, NULL))
 			{
 				size += strlen(np->nvname+m)+1;
 				if(strncmp(np->nvname,NV_CLASS,sizeof(NV_CLASS)-1)==0)
@@ -963,10 +965,21 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		np=nodes[i];
 		if(is_afunction(np))
 		{
+			int	r;
 			sp = np->nvname+m;
 			if(strncmp(np->nvname,NV_CLASS,sizeof(NV_CLASS)-1)==0)
 				sp += sizeof(NV_CLASS);
-			if(!std_disc(np, pp))
+			if((r = std_disc(np, pp, (const char**)&sp)) < 0)
+			{
+				/* release the partial type block and definition state before erroring out */
+				free(pp);
+				if(mnodes != nodes)
+					free(mnodes);
+				free(nodes);
+				errormsg(SH_DICT,ERROR_exit(1),"%s: cannot set discipline for undeclared type member",sp);
+				UNREACHABLE();
+			}
+			if(!r)
 			{
 				/* see if discipline already defined */
 				for(j=0; j<nd; j++)
