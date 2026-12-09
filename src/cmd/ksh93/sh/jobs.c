@@ -584,6 +584,9 @@ void job_init_tty(void)
 		tcsetpgrp(JOBTTY,sh.pid);
 		job.mypgid = sh.pid;
 	}
+	/* job_init_tty() may be called from applyopts() before job_init() */
+	if(job.mypgid <= 0)
+		job.mypgid = getpgrp();
 	possible = (setpgid(0,job.mypgid) >= 0) || errno==EPERM;
 	if(possible)
 	{
@@ -593,8 +596,8 @@ void job_init_tty(void)
 		{
 			if(job.mytgid <= 0)
 				return;
-			/* Avoid hang without -i, or with -i -c */
-			if(!sh_isoption(SH_INTERACTIVE) || sh_isoption(SH_CFLAG))
+			/* Only interactive shells and background process group leaders wait */
+			if(!sh_isoption(SH_INTERACTIVE) && job.mypgid != sh.pid)
 				break;
 			/* Stop this shell until continued */
 			signal(SIGTTIN,SIG_DFL);

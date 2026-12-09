@@ -12,6 +12,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   per-user process limit allows. The job table now grows as needed instead of
   dropping pending completion notifications.
 
+- Fixed a job control bug where an interactive shell started in the background
+  with -c could take control of the terminal instead of suspending itself,
+  while an -m (monitor) shell with -c could suspend itself repeatedly on
+  startup. Bug introduced on 2026-07-13.
+
 2026-12-08:
 
 - Fixed a potential hang upon reading an invalid multibyte character as the
