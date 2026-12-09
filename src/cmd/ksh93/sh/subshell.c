@@ -69,6 +69,7 @@ static struct subshell
 {
 	struct subshell	*prev;		/* previous subshell data */
 	struct subshell	*pipe;		/* subshell where output goes to pipe on fork */
+	struct Ufunction *save_real_fun; /* current function at subshell entry */
 	struct Link	*svar;		/* save shell variable table */
 	Dt_t		*sfun;		/* function scope for subshell */
 	Dt_t		*strack;	/* tracked alias scope for subshell */
@@ -556,6 +557,10 @@ static void subshell_discard(void)
 void sh_subfork(void)
 {
 	struct subshell *sp = subshell_data;
+	struct Ufunction *rp;
+	struct sh_scoped *sc;
+	Namval_t	*fnp;
+	struct slnod	*slp;
 	unsigned int curenv = sh.curenv;
 	char comsub = sh.comsub;
 	pid_t pid;
@@ -579,6 +584,31 @@ void sh_subfork(void)
 			sh_comsubpipeparent(pid,cspv);
 		if(sp->subpid==0)
 			sp->subpid = pid;
+		/*
+		 * The parent abandons any function executions started inside this
+		 * subshell. Release the execution-time parse stack references and
+		 * running counts that sh_exec() and sh_funct() would normally
+		 * release on return. Enclosing functions keep running in the parent.
+		 */
+		for(sc = &sh.st; sc; sc = sc->prevst)
+		{
+			if(sc->real_fun == sp->save_real_fun)
+				break;
+			if((rp = sc->real_fun) && rp->running >= 2)
+			{
+				fnp = rp->np;
+				slp = fnp ? fnp->nvmeta : NULL;
+				if(slp)
+				{
+					sh_funstaks(slp->slchild,-2);
+					if(slp->slptr)
+						stkclose(slp->slptr);
+				}
+				rp->running -= 2;
+				if(rp->running == 1)
+					rp->running = 0;	/* deferred unset; subshell cleanup will free it */
+			}
+		}
 		if(trap)
 			free(trap);
 		siglongjmp(*sh.jmplist,SH_JMPSUB);
@@ -1401,6 +1431,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	sh.curenv = ++subenv;
 	savst = sh.st;
+	sp->save_real_fun = savst.real_fun;
 	sh.subshell++;		/* increase level of virtual subshells */
 	sh.realsubshell++;	/* increase ${.sh.subshell} */
 	sp->prev = subshell_data;
