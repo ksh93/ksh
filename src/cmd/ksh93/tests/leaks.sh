@@ -1015,5 +1015,13 @@ DO
 	typeset -p .sh.type >/dev/null
 DONE
 
+TEST	title='indexed array element scalar replaced by a compound value'
+DO
+	z=()
+	z.bar[1]=$longval
+	z.bar[1]=(x=12 y=5)
+	unset z
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))
