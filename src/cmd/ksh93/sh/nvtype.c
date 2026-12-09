@@ -1371,6 +1371,12 @@ int nv_settype(Namval_t* np, Namval_t *tp, nvflag_t flags)
 			if(!(flags&NV_APPEND))
 				nv_unset(np, NV_RDONLY);
 		}
+		else if(np->nvalue && np->nvalue!=Empty && np->nvalue!=AltEmpty && !nv_isattr(np,NV_NOFREE))
+		{
+			/* nv_clone() overwrites the old instance value; free it first */
+			free(np->nvalue);
+			np->nvalue = NULL;
+		}
 		if(!nv_clone(tp,np,flags|NV_NOFREE))
 			return 0;
 	}
