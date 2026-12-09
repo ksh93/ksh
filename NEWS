@@ -17,6 +17,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   while an -m (monitor) shell with -c could suspend itself repeatedly on
   startup. Bug introduced on 2026-07-13.
 
+- Fixed a job control bug, introduced on 2026-07-13, where a background shell
+  stopped by SIGTTIN was incorrectly reported as running, causing 'fg' to
+  hang. External commands under job control are now once again executed
+  without an unnecessary intermediate fork.
+
 2026-12-08:
 
 - Fixed a potential hang upon reading an invalid multibyte character as the
