@@ -997,13 +997,22 @@ DO
 DONE
 
 TEST	title='retyping an instance of a type with an array member to an enum'
-typeset -T LeakRT_t=( typeset -a l )
-enum LeakRE_t=( VERY BAD TYPE )
+	typeset -T LeakRT_t=( typeset -a l )
+	enum LeakRE_t=( VERY BAD TYPE )
 DO
 	LeakRT_t leakrt
 	leakrt.l[1]=x
 	LeakRE_t leakrt=BAD
 	unset leakrt
+DONE
+
+TEST	title='printing a type namespace with a get discipline'
+	typeset -T LeakPT_t=(
+		function get { .sh.value=x; }
+	)
+	LeakPT_t leakpt
+DO
+	typeset -p .sh.type >/dev/null
 DONE
 
 # ======
