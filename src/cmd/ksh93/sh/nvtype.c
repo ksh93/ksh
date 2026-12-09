@@ -1734,7 +1734,11 @@ void nv_savedfree_type(Namfun_t *fp)
 		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
 			nv_savedfree(nq);	/* shared shallow clone */
 		else if(nq->nvfun || nq->nvalue)
+		{
+			if(nv_isarray(nq))
+				nv_putsub(nq,NULL,0,ARRAY_UNDEF);
 			nv_unset(nq, NV_TYPE|NV_RDONLY);
+		}
 	}
 	free(fp);
 }
