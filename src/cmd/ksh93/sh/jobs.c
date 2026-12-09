@@ -81,6 +81,7 @@ struct jobsave
 	struct jobsave	*next;
 	pid_t		pid;
 	unsigned short	exitval;
+	unsigned char	waitable;	/* saved for a future wait, not a transient status */
 };
 
 static struct jobsave *job_savelist;
@@ -162,7 +163,7 @@ struct back_save
 #define P_MOVED2FG	0400	/* set if the process was moved to the foreground by job_switch() */
 #define P_BG		01000	/* set if the process is running in the background */
 
-static int		job_chksave(pid_t);
+static int		job_chksave(pid_t, int);
 static struct process	*job_bypid(pid_t);
 static struct process	*job_byjid(int);
 static char		*job_sigmsg(int);
@@ -230,14 +231,14 @@ void job_chldtrap(int unpost)
 #endif /* SHOPT_BGX */
 
 /*
- * return next on link list of jobsave free list
+ * save a child process exit status
+ * waitable is nonzero if the status must be kept for a future wait
  */
-static struct jobsave *jobsave_create(pid_t pid)
+static struct jobsave *jobsave_create(pid_t pid, int waitable)
 {
 	struct jobsave *jp = job_savelist;
-	job_chksave(pid);
 	if(++bck.count > sh.lim.child_max)
-		job_chksave(0);
+		job_chksave(0, 0);
 	if(jp)
 	{
 		njob_savelist--;
@@ -251,6 +252,7 @@ static struct jobsave *jobsave_create(pid_t pid)
 		jp->next = bck.list;
 		bck.list = jp;
 		jp->exitval = 0;
+		jp->waitable = waitable;
 	}
 	return jp;
 }
@@ -325,12 +327,12 @@ int job_reap(int sig)
 		if(pid<=0)
 			break;
 		if(wstat==0)
-			job_chksave(pid);
+			job_chksave(pid, 0);
 		flags |= WNOHANG;
 		job.waitsafe++;
 		jp = NULL;
 		lastpid = pid;
-		if(!(pw=job_bypid(pid)))
+		if(!(pw=job_bypid(pid)) || (pw->p_flag&P_DONE))
 		{
 #ifdef DEBUG
 			sfprintf(sfstderr,"ksh: job line %4d: reap PID=%jd critical=%d unknown job PID=%jd pw=%x\n",__LINE__,(Sflong_t)sh.current_pid,job.in_critical,(Sflong_t)pid,pw);
@@ -343,7 +345,7 @@ int job_reap(int sig)
 			pw->p_exitmin = 0;
 			if(job.toclear)
 				job_clear();
-			jp = jobsave_create(pid);
+			jp = jobsave_create(pid, 0);
 			pw->p_flag = 0;
 			lastpid = pw->p_pid = pid;
 			px = NULL;
@@ -1241,7 +1243,7 @@ int job_post(pid_t pid, pid_t join)
 		pw->p_name=hist_tell(sh.hist_ptr,(int)hp->histind-1);
 	else
 		pw->p_name = -1;
-	if ((val = job_chksave(pid))>=0 && !jobfork)
+	if ((val = job_chksave(pid, 0))>=0 && !jobfork)
 	{
 		pw->p_exit = (unsigned short)val;
 		if(pw->p_exit==SH_STOPSIG)
@@ -1377,7 +1379,8 @@ int	job_wait(pid_t pid)
 		if(!(pw=job_bypid(pid)))
 		{
 			/* check to see whether job status has been saved */
-			if((sh.exitval = job_chksave(pid)) < 0)
+			if((sh.exitval = job_chksave(pid, 1)) < 0 &&
+			   (sh.exitval = job_chksave(pid, 0)) < 0)
 				sh.exitval = ERROR_NOENT;
 			exitset();
 			job_unlock();
@@ -1676,7 +1679,7 @@ static struct process *job_unpost(struct process *pwtop,int notify)
 		{
 			struct jobsave *jp;
 			/* save status for future wait */
-			if(jp = jobsave_create(pw->p_pid))
+			if(jp = jobsave_create(pw->p_pid, 1))
 			{
 				jp->exitval = pw->p_exit;
 				if(pw->p_flag&P_SIGNALLED)
@@ -1784,9 +1787,10 @@ static char *job_sigmsg(int sig)
 /*
  * see whether exit status has been saved and delete it
  * if pid==0, then oldest saved process is deleted
+ * if waitable is nonzero, only match statuses saved for a future wait
  * If pid is not found a -1 is returned.
  */
-static int job_chksave(pid_t pid)
+static int job_chksave(pid_t pid, int waitable)
 {
 	struct jobsave *jp = bck.list, *jpold = NULL;
 	int r= -1;
@@ -1795,7 +1799,7 @@ static int job_chksave(pid_t pid)
 again:
 	while(jp && count-->0)
 	{
-		if(jp->pid==pid)
+		if(jp->pid==pid && (pid==0 || jp->waitable==waitable))
 			break;
 		if(pid==0 && !jp->next)
 			break;
@@ -1863,7 +1867,7 @@ void job_subrestore(void* ptr)
 	bck.count += bp->count;
 	bck.prev = bp->prev;
 	while(bck.count > sh.lim.child_max)
-		job_chksave(0);
+		job_chksave(0, 0);
 	for(pw=job.pwlist; pw; pw=pwnext)
 	{
 		pwnext = pw->p_nxtjob;
@@ -1900,7 +1904,7 @@ void job_fork(pid_t parent)
 		job.in_critical = 0;
 		break;
 	default:
-		job_chksave(parent);
+		job_chksave(parent, 0);
 		jobfork=0;
 		job_unlock();
 		break;
