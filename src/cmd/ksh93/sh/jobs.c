@@ -87,6 +87,7 @@ struct jobsave
 static struct jobsave *job_savelist;
 static int njob_savelist;
 static int jobfork;
+static int job_max;		/* job number capacity; grows to preserve notifications */
 #if !SHOPT_BGX
 static struct process *pwfg;
 #endif /* !SHOPT_BGX */
@@ -583,6 +584,9 @@ void job_init_tty(void)
 		tcsetpgrp(JOBTTY,sh.pid);
 		job.mypgid = sh.pid;
 	}
+	/* job_init_tty() may be called from applyopts() before job_init() */
+	if(job.mypgid <= 0)
+		job.mypgid = getpgrp();
 	possible = (setpgid(0,job.mypgid) >= 0) || errno==EPERM;
 	if(possible)
 	{
@@ -592,8 +596,8 @@ void job_init_tty(void)
 		{
 			if(job.mytgid <= 0)
 				return;
-			/* Avoid hang without -i, or with -i -c */
-			if(!sh_isoption(SH_INTERACTIVE) || sh_isoption(SH_CFLAG))
+			/* Only interactive shells and background process group leaders wait */
+			if(!sh_isoption(SH_INTERACTIVE) && job.mypgid != sh.pid)
 				break;
 			/* Stop this shell until continued */
 			signal(SIGTTIN,SIG_DFL);
@@ -1124,7 +1128,7 @@ void	job_clear(void)
 {
 	struct process *pw, *px;
 	struct process *pwnext;
-	int j = BYTE(sh.lim.child_max);
+	int j = BYTE(job_max ? job_max : sh.lim.child_max);
 	struct jobsave *jp,*jpnext;
 	job_lock();
 	for(pw=job.pwlist; pw; pw=pwnext)
@@ -1154,6 +1158,7 @@ void	job_clear(void)
 	job.toclear = 0;
 	if(!job.freejobs)
 		job.freejobs = (unsigned char*)sh_malloc((unsigned)(j+1));
+	job_max = j * CHAR_BIT;
 	while(j >=0)
 		job.freejobs[j--]  = 0;
 	job_unlock();
@@ -1735,18 +1740,47 @@ static void job_unlink(struct process *pw)
 static int job_alloc(void)
 {
 	int j=0;
+	int done=0;
 	unsigned mask = 1;
 	unsigned char *freeword;
-	int jmax = BYTE(sh.lim.child_max);
+	int jmax = BYTE(job_max);
 	/* skip to first word with a free slot */
 	for(j=0;job.freejobs[j] == UCHAR_MAX; j++);
 	if(j >= jmax)
 	{
 		struct process *pw;
-		for(j=1; j < sh.lim.child_max; j++)
+		for(j=1; j < job_max; j++)
 		{
-			if((pw=job_byjid(j))&& !job_unpost(pw,0))
-				break;
+			if(pw=job_byjid(j))
+			{
+				if(pw->p_flag&P_DONE)
+					done = 1;
+				if(!job_unpost(pw,0))
+					break;
+			}
+		}
+		if(j >= job_max)
+		{
+			int oldmax = job_max;
+			int oldbytes = jmax;
+			int newmax;
+			int newbytes;
+			if(!done)
+				return -1;
+			/*
+			 * All completed jobs have pending notifications. Grow the
+			 * job table so that none of those notifications are lost.
+			 */
+			if(oldmax > INT_MAX/2)
+				return -1;
+			newmax = oldmax * 2;
+			newbytes = BYTE(newmax);
+			job.freejobs = sh_realloc(job.freejobs, (size_t)newbytes + 1);
+			memset(job.freejobs + oldbytes + 1, 0, (size_t)(newbytes - oldbytes));
+			job_max = newmax;
+			/* oldmax is a multiple of CHAR_BIT */
+			job.freejobs[oldbytes] = 1;
+			return oldmax + 1;
 		}
 		j /= CHAR_BIT;
 		if(j >= jmax)

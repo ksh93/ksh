@@ -8,6 +8,20 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   be lost if its PID was reused by a later child process before 'wait' was
   invoked, causing the 'wait' command to return 127 (process not found).
 
+- Fixed an interactive shell hang when starting more background jobs than the
+  per-user process limit allows. The job table now grows as needed instead of
+  dropping pending completion notifications.
+
+- Fixed a job control bug where an interactive shell started in the background
+  with -c could take control of the terminal instead of suspending itself,
+  while an -m (monitor) shell with -c could suspend itself repeatedly on
+  startup. Bug introduced on 2026-07-13.
+
+- Fixed a job control bug, introduced on 2026-07-13, where a background shell
+  stopped by SIGTTIN was incorrectly reported as running, causing 'fg' to
+  hang. External commands under job control are now once again executed
+  without an unnecessary intermediate fork.
+
 2026-12-08:
 
 - Fixed a potential hang upon reading an invalid multibyte character as the
