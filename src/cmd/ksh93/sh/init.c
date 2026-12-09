@@ -409,8 +409,12 @@ static void put_restricted(Namval_t* np,const char *val,nvflag_t flags,Namfun_t 
 		}
 	}
 	nv_putv(np, val, flags, fp);
-	/* A scoped copy of $PATH inherits the value of $PATH when it is unset */
-	if(path_scoped && !val)
+	/*
+	 * A scoped copy of $PATH inherits the value of $PATH when it is unset,
+	 * unless the scope itself is being cleaned up; then the copy is deleted
+	 * and the parent value is visible again anyway.
+	 */
+	if(path_scoped && !val && !(flags&NV_NOSCOPE))
 		nv_clone(PATHNOD, np, 0);
 	sh.universe = 0;
 	if(sh.pathlist)
