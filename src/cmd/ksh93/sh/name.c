@@ -1328,7 +1328,11 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 							if(aq && aq->table && (nq=nv_search(sub,aq->table,nvflags)))
 								nq->nvmeta = np;
 							if(nq && nv_isnull(nq))
-								nq = nv_arraychild(np,nq,c);
+							{
+								/* 0x100 tells nv_arraychild() the replaced scalar value is discarded */
+								int discard = (c == 0 && (flags&(NV_ARRAY|NV_ASSIGN)) == (NV_ARRAY|NV_ASSIGN));
+								nq = nv_arraychild(np, nq, c ? c : (discard ? 0x100 : 0));
+							}
 						}
 						if(nq)
 						{

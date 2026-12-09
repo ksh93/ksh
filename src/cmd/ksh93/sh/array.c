@@ -1378,9 +1378,14 @@ Namval_t *nv_arraychild(Namval_t *np, Namval_t *nq, int c)
 	Namfun_t		*fp;
 	Namarr_t		*ap = nv_arrayptr(np);
 	void			**vpp;	/* pointer to value pointer */
+	void			*oldvalue;
+	void			*scalar;
 	Namval_t		*tp;
+	int			drop = (c > 0xFF);	/* replace the element and discard its scalar value */
 	if(!nq)
 		return ap ? array_find(np,ap, ARRAY_LOOKUP) : NULL;
+	if(drop)
+		c = 0;
 	if(!ap)
 	{
 		nv_putsub(np, NULL, 0, ARRAY_FILL);
@@ -1388,7 +1393,9 @@ Namval_t *nv_arraychild(Namval_t *np, Namval_t *nq, int c)
 	}
 	if(!(vpp = array_getup(np,ap,0)))
 		return NULL;
-	np->nvalue = *vpp;
+	oldvalue = np->nvalue;
+	scalar = *vpp;
+	np->nvalue = scalar;
 	if((tp=nv_type(np)) || c)
 	{
 		ap->flags |= ARRAY_NOCLONE;
@@ -1400,16 +1407,21 @@ Namval_t *nv_arraychild(Namval_t *np, Namval_t *nq, int c)
 		nv_offattr(nq,NV_ARRAY);
 		ap->flags &= ~ARRAY_NOCLONE;
 	}
+	np->nvalue = oldvalue;
 	nq->nvmeta = np;
 	if((fp=nq->nvfun) && fp->disc && fp->disc->setdisc && (fp = nv_disc(nq,fp,NV_POP)) && !(fp->namflags & NAMFUN_NOFREE))
 		free(fp);
 	if(!ap->fun)
 	{
 		struct index_array *aq = (struct index_array*)ap;
+		int waschild = array_isbit(aq->bits,aq->cur,ARRAY_CHILD);
 		array_setbit(aq->bits,aq->cur,ARRAY_CHILD);
 		if(c=='.' && !nq->nvalue)
 			ap->nelem++;
 		*vpp = nq;
+		/* a scalar value replaced by an array or compound child is no longer needed */
+		if((drop || c=='.') && !waschild && scalar && scalar!=Empty && scalar!=AltEmpty && scalar!=nq->nvalue)
+			free(scalar);
 	}
 	if(c=='.')
 		nv_setvtree(nq);
