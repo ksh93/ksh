@@ -1897,8 +1897,19 @@ static ptrdiff_t here_copy(Lex_t *lp,struct ionod *iop)
 				SETLEN(1);
 			if(LEN < 0)
 			{
+				Sfio_t	*fp = fcfile();
 				n = LEN;
 				c = fcmbget(&LEN);
+				if(fp && !fcfile())
+				{
+					/*
+					 * A multibyte character was split at the end of the input and could not
+					 * be completed. The remaining bytes were copied to the here-document
+					 * above, but there is no input buffer left to rescan, so stop here.
+					 */
+					c = 0;
+					break;
+				}
 				SETLEN(LEN + (short)n);
 			}
 			else

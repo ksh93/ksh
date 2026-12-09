@@ -906,4 +906,57 @@ got=$( set +x; { "$SHELL" -c '
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l $e ) and $(printf %q "$got"))"
 
 # ======
+# Retyping a type instance must release the old type's member disciplines
+typeset -T Retype1_t=(
+	typeset c=(a=1 b=2)
+)
+typeset -T Retype2_t=(
+	typeset d=bar
+)
+Retype1_t rt=(c=(a=3))
+Retype2_t rt
+[[ ${rt.d} == bar ]] || err_exit "retyping a type instance failed (got $(printf %q "${rt.d}"))"
+unset rt
+
+# ======
+# Unsetting an array of a type with an indexed array member must release it
+typeset -T Arrmem_t=(
+	typeset -a text=()
+)
+Arrmem_t -A Arrmem
+Arrmem_t arrmem_finfo
+arrmem_finfo.text=(a b c)
+Arrmem[foo]=arrmem_finfo
+[[ ${Arrmem[foo].text[1]} == b ]] || err_exit "array member of an associative array element failed"
+unset Arrmem
+
+# ======
+# Unsetting an array of a type with an unset discipline must release the members
+typeset -T Unsetdisc_t=(
+	integer dummy
+	unset()
+	{
+		:
+	}
+)
+Unsetdisc_t -a unsetdisc
+unset unsetdisc
+
+# ======
+# A value set by a create discipline must not leak when that type is a member
+# of another type definition, as the temporary definition instance is discarded
+typeset -T Createmem_t=(
+	typeset x=foo y=bar
+	create()
+	{
+		_.y=bam
+	}
+)
+typeset -T Createmem2_t=( Createmem_t r )
+Createmem2_t createmem
+[[ ${createmem.r.y} == bam ]] || err_exit "create discipline of a member type failed" \
+	"(got $(printf %q "${createmem.r.y}"))"
+unset createmem
+
+# ======
 exit $((Errors<125?Errors:125))

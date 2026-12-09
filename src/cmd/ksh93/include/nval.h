@@ -177,6 +177,7 @@ struct Namval
 #define NV_MINIMAL	((nvflag_t)1 << 12)	/* node does not contain all fields */
 #define NV_NOCOUNT	((nvflag_t)1 << 16)	/* array element not counted in nelem */
 #define NV_OWNCTX	((nvflag_t)1 << 17)	/* builtin node owns its context */
+#define NV_OWNHELP	((nvflag_t)1 << 18)	/* node owns its type help string */
 #if _BLD_ksh
 #if SHOPT_OPTIMIZE
 #define NV_NOOPTIMIZE	NV_TABLE		/* disable loop invariants optimizer */

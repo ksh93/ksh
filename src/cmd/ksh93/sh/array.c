@@ -98,14 +98,19 @@ void nv_savedfree(Namval_t *np)
 {
 	Namarr_t	*ap = (nv_isarray(np) ? nv_arrayptr(np) : NULL);
 	Namfun_t	*fp, *next;
-	if(ap && array_assoc(ap) && ap->table)
+	if(ap && ap->table)
 	{
 		Namval_t *mp;
 		while((mp = (Namval_t*)dtfirst(ap->table)))
 		{
-			nv_onattr(mp,NV_NOFREE);
-			nv_unset(mp,NV_RDONLY);
-			free_vdisc(mp);
+			if(array_assoc(ap))
+			{
+				nv_onattr(mp,NV_NOFREE);
+				nv_unset(mp,NV_RDONLY);
+				free_vdisc(mp);
+			}
+			else
+				nv_savedfree(mp);	/* private element clone */
 			nv_delete(mp,ap->table,0);
 		}
 		dtclose(ap->table);
@@ -458,6 +463,43 @@ static void array_scanprep(Namval_t *np)
 	}
 }
 
+/*
+ * Free the subscript table of an indexed array that has no elements left.
+ * A scoped table in a virtual subshell may belong to the parent environment,
+ * in which case it must be left alone.
+ */
+static void array_free_table(Namarr_t *ap)
+{
+	if(!ap->table)
+		return;
+	if(sh.nv_restore>1)
+	{
+		/* subshell-created array is being discarded; free the table later */
+		nv_deferfree(ap->table);
+	}
+	else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
+	{
+		/*
+		 * A non-scoped array in a virtual subshell is a private copy, so its
+		 * table can be freed. A scoped array's table belongs to the parent
+		 * environment and must be left.
+		 */
+		free_deferred_table(ap->table);
+	}
+	else if(sh.nv_restore && !ap->scope)
+	{
+		/*
+		 * The parent array is being restored from its saved copy, which
+		 * replaces this table. Its compound members may be shared, so free
+		 * only the table structure.
+		 */
+		dtclose(ap->table);
+	}
+	else
+		return;
+	ap->table = NULL;
+}
+
 static Namval_t *array_find(Namval_t *np,Namarr_t *arp, nvflag_t flag)
 {
 	struct index_array	*ap = (struct index_array*)arp;
@@ -610,8 +652,21 @@ int nv_arraysettype(Namval_t *np, Namval_t *tp, const char *sub, nvflag_t flags)
 	if(nq = nv_search(sub, ap->table, NV_ADD))
 	{
 		char	*saved_value = NULL;
+		char	*oldvalue = NULL;
+		struct index_array *aq = (struct index_array*)ap;
 		if(!nq->nvfun && nq->nvalue && *((char*)nq->nvalue)==0)
 			nv_unset(nq,NV_RDONLY);
+		/*
+		 * Storing the child node in the array replaces a plain scalar value
+		 * that is owned by the array, if there is one; remember it so it can
+		 * be freed after it has been copied into the new type instance.
+		 */
+		if(!is_associative(ap) && aq->cur < aq->maxi
+		&& !array_isbit(aq->bits,aq->cur,ARRAY_CHILD|ARRAY_NOFREE))
+			oldvalue = aq->val[aq->cur];
+		else if(is_associative(ap) && !nq->nvfun && nq->nvalue
+		&& !nv_isattr(nq,NV_NOFREE) && nq->nvalue!=Empty && nq->nvalue!=AltEmpty)
+			oldvalue = nq->nvalue;
 		nv_arraychild(np,nq,0);
 		if(!nv_isattr(tp,NV_BINARY))
 			saved_value = nv_getval(np);
@@ -621,6 +676,8 @@ int nv_arraysettype(Namval_t *np, Namval_t *tp, const char *sub, nvflag_t flags)
 			nv_offattr(nq,NV_RDONLY);
 		if(saved_value)
 			nv_putval(nq,saved_value,0);
+		if(oldvalue && oldvalue!=Empty && oldvalue!=AltEmpty)
+			free(oldvalue);
 		ap->flags |= ARRAY_SCAN;
 		return 1;
 	}
@@ -896,8 +953,8 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 									nv_unset(mp,NV_RDONLY);
 								}
 							}
-							free_vdisc(mp);
-							nv_delete(mp,ap->table,0);
+							nv_savedfree(mp);
+							nv_delete(mp,ap->table,NV_TABLE);
 						}
 					}
 					if(!array_covered((struct index_array*)ap))
@@ -922,37 +979,22 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			if(array_elem(ap)==0 && (ap->flags&ARRAY_SCAN))
 			{
 				if(is_associative(ap))
-					(*ap->fun)(np, NULL, NV_AFREE);
-				else if(ap->table)
 				{
-					if(sh.nv_restore>1)
+					/*
+					 * A scan can end while NV_ANEXT() has left the scope
+					 * pointing at the parent and the private scope table in
+					 * ap->table. Restore the normal state before freeing.
+					 */
+					if((ap->flags&ARRAY_NOSCOPE) && ap->scope && (Dt_t*)ap->scope!=ap->table
+					&& !dtvnext(ap->table))
 					{
-						/* subshell-created array is being discarded; free the table later */
-						nv_deferfree(ap->table);
-						ap->table = NULL;
+						ap->table->view = (Dt_t*)ap->scope;
+						ap->scope = ap->table;
 					}
-					else if(!sh.subshell || sh.subshare || (!ap->scope && array_simple_table(ap)))
-					{
-						/*
-						 * A non-scoped array in a virtual subshell is a private
-						 * copy, so its table can be freed. A scoped array's table
-						 * belongs to the parent environment and must be left.
-						 */
-						free_deferred_table(ap->table);
-						ap->table = NULL;
-					}
-					else if(sh.nv_restore && !ap->scope)
-					{
-						/*
-						 * The parent array is being restored from its saved
-						 * copy, which replaces this table. Its compound members
-						 * may be shared, so free only the table structure.
-						 */
-						dtclose(ap->table);
-						ap->table = NULL;
-					}
-					/* else: leave the table for the parent environment */
+					(*ap->fun)(np, NULL, NV_AFREE);
 				}
+				else
+					array_free_table(ap);
 				nv_offattr(np,NV_ARRAY);
 			}
 			if(!mp || mp!=np || is_associative(ap))
@@ -997,7 +1039,24 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 done:
 	if(ap)
 		ap->flags &= ~ARRAY_NOSCOPE;
-	if(nofree)
+	/*
+	 * A fully scanned type member array may have lost ARRAY_SCAN before
+	 * its last element was counted as removed. Clear NV_ARRAY here so the
+	 * array storage is released below.
+	 */
+	if(!string && (flags&(NV_TYPE|NV_NOSCOPE)) && ap && !is_associative(ap) && array_elem(ap)==0)
+	{
+		/* the scan may have ended before ARRAY_SCAN could free the table */
+		array_free_table(ap);
+		nv_offattr(np,NV_ARRAY);
+	}
+	/*
+	 * Do not restore NV_NOFREE if a string assignment allocated a new value:
+	 * that value is owned by the array and must be freed on unset. nv_putval()
+	 * clears the attribute when it allocates. Keep it if the value was stored
+	 * as a pointer (NV_NOFREE flag) or is not a string (stored inline).
+	 */
+	if(nofree && (!string || nv_isattr(np,NV_NOFREE)))
 		nv_onattr(np,NV_NOFREE);
 	else
 		nv_offattr(np,NV_NOFREE);
@@ -2022,8 +2081,24 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 		ap->pos = NULL;
 		if(ap->header.scope)
 		{
-			Dt_t *scopetable = (Dt_t*)ap->header.scope;
-			ap->header.table = dtview(ap->header.table,NULL);
+			Dt_t *scopetable;
+			if((Dt_t*)ap->header.scope==ap->header.table)
+			{
+				scopetable = ap->header.table;
+				ap->header.table = dtview(scopetable,NULL);
+			}
+			else
+			{
+				/*
+				 * A scan can end while NV_ANEXT() has temporarily pointed
+				 * the scope at the parent table and left the private scope
+				 * in ap->header.table. Free the private scope, not the
+				 * parent.
+				 */
+				scopetable = ap->header.table;
+				ap->header.table = (Dt_t*)ap->header.scope;
+				dtview(scopetable,NULL);
+			}
 			ap->header.scope = NULL;
 			if(sh.subshell && !sh.subshare)
 				nv_deferfree(scopetable);	/* subshell-owned; free at a safe point */

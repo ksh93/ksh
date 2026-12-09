@@ -716,10 +716,10 @@ static void outval(char *name, const char *vname, struct Walk *wp)
 		Namfun_t *xp;
 		if(!wp->out)
 		{
-			fp = nv_stack(np,fp);
-			if(fp = nv_stack(np,NULL))
+			/* release the tree discipline, then unset the remaining disciplines normally */
+			if((fp = nv_disc(np,fp,NV_POP)) && !(fp->namflags & NAMFUN_NOFREE))
 				free(fp);
-			np->nvfun = NULL;
+			nv_unset(np,NV_RDONLY);
 			return;
 		}
 		for(xp=fp->next; xp; xp = xp->next)

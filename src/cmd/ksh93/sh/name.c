@@ -188,11 +188,15 @@ Namval_t *nv_addnode(Namval_t* np, int remove)
 		else
 		{
 			Dt_t *root = nv_dict(sh.last_table);
-			nv_delete(sp->nodes[0],root,NV_NOFREE);
+			char *errname;
+			errname = stkcopy(sh.stk, sp->nodes[0]->nvname);
+			nv_delete(sp->nodes[0],root,0);
 			dtinsert(root,sp->rp);
 			/* restore $_ state saved in previous sh_addnode call */
 			memcpy(&L_ARGNOD->nvname, sp->save_L_ARGNOD, sizeof(Namval_t)-offsetof(Namval_t,nvname));
-			errormsg(SH_DICT,ERROR_exit(1),e_redef,sp->nodes[0]->nvname);
+			free(sp->nodes);
+			sp->nodes = NULL;
+			errormsg(SH_DICT,ERROR_exit(1),e_redef,errname);
 			UNREACHABLE();
 		}
 	}
@@ -479,7 +483,10 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 					sh.last_root = last_root;
 					if(sh.mktype && sh.dot_depth==0 && np==((struct sh_type*)sh.mktype)->nodes[0])
 					{
+						struct sh_type *sp = sh.mktype;
 						sh.mktype = NULL;
+						free(sp->nodes);
+						sp->nodes = NULL;
 						errormsg(SH_DICT,ERROR_exit(1),"%s: not a known type name",argv[0]);
 						UNREACHABLE();
 					}
@@ -2468,8 +2475,7 @@ static void table_unset(Dt_t *root, nvflag_t flags, Dt_t *oroot)
 }
 
 /*
- *
- *   Set the value of <np> to 0, and nullify any attributes
+ *   Set the value of <np> to NULL, and nullify any attributes
  *   that <np> may have had.  Free any freeable space occupied
  *   by the value of <np>.  If <np> denotes an array member, it
  *   will retain its attributes.
@@ -2603,7 +2609,11 @@ done:
 			if(nv_isattr(np,NV_EXPORT) && !strchr(np->nvname,'['))
 				env_change();
 			if(!(flags&NV_EXPORT) ||  nv_isattr(np,NV_EXPORT))
+			{
+				if(nv_isattr(np,NV_OWNHELP))
+					free(np->nvmeta);
 				np->nvmeta = NULL;
+			}
 			nv_setattr(np,0);
 		}
 		else

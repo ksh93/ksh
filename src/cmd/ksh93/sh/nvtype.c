@@ -102,7 +102,7 @@ static Namval_t* create_type(Namval_t*, const char*, nvflag_t, Namfun_t*);
 static Namfun_t* clone_type(Namval_t*, Namval_t*, nvflag_t, Namfun_t*);
 static Namval_t* next_type(Namval_t*, Dt_t*, Namfun_t*);
 
-static const Namdisc_t type_disc =
+const Namdisc_t TYPE_disc =
 {
 	.dsize = sizeof(Namtype_t),
 	.putval = put_type,
@@ -252,7 +252,7 @@ static Namval_t *findref(void *nodes, size_t n)
 		if(np->nvname[len]==0)
 		{
 			tp = nv_type(np);
-			pp = (Namtype_t*)nv_hasdisc(tp,&type_disc);
+			pp = (Namtype_t*)nv_hasdisc(tp,&TYPE_disc);
 			return nv_namptr(pp->nodes,n-i-1);
 		}
 	}
@@ -506,6 +506,30 @@ found:
 	return nq;
 }
 
+/*
+ * Return true if <val> is stored inside the type instance block <tp>.
+ */
+static int type_blockval(Namtype_t *tp, const void *val)
+{
+	return (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize;
+}
+
+/*
+ * Return true if <val> is the value of a member node of the template that
+ * <tp> was cloned from. Such values are shared and must not be freed.
+ */
+static int type_intemplate(Namtype_t *tp, const void *val)
+{
+	Namtype_t	*tmpl = tp->childfun.ttype;
+	size_t		i;
+	if(!tmpl || tmpl==tp)
+		return 0;
+	for(i=0; i < (size_t)tmpl->numnodes; i++)
+		if(nv_namptr(tmpl->nodes,i)->nvalue==val)
+			return 1;
+	return 0;
+}
+
 static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 {
 	Namval_t	*nq;
@@ -534,8 +558,26 @@ static void put_type(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 			nq = nv_namptr(dp->nodes,i);
 			if(ap=nv_arrayptr(nq))
 				ap->flags |= ARRAY_UNDEF;
-			if(!nv_hasdisc(nq,&type_disc))
+			if(nv_hasdisc(nq,&TYPE_disc))
+				nv_savedfree(nq);	/* shallow-cloned type instance */
+			else
+			{
+				/*
+				 * A string assigned while a type definition was being
+				 * built may be marked NV_NOFREE by put_chtype() to protect
+				 * shared values. If it is neither inside the block nor
+				 * shared with the template, the member owns it; free it, as
+				 * nv_unset() will not free an NV_NOFREE value.
+				 */
+				if(nq->nvalue && !nv_isref(nq) && !nv_isarray(nq) && !nv_isvtree(nq)
+				&& nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+				&& !type_blockval(dp,nq->nvalue) && !type_intemplate(dp,nq->nvalue))
+				{
+					free(nq->nvalue);
+					nq->nvalue = NULL;
+				}
 				nv_unset(nq,flag|NV_TYPE|nv_isattr(nq,NV_RDONLY));
+			}
 		}
 		nv_disc(np,fp,NV_POP);
 		if(!(fp->namflags & NAMFUN_NOFREE))
@@ -591,7 +633,7 @@ static int typeinfo(Opt_t* op, Sfio_t *out, const char *str, Optdisc_t *ofp)
 	stkseek(sh.stk,offset);
 	if(!np)
 		return -1;
-	if(!(dp=(Namtype_t*)nv_hasdisc(np,&type_disc)))
+	if(!(dp=(Namtype_t*)nv_hasdisc(np,&TYPE_disc)))
 	{
 		Namfun_t *fp;
 		for(fp=np->nvfun;fp;fp=fp->next)
@@ -766,7 +808,7 @@ void nv_addtype(Namval_t *np, const char *optstr, Optdisc_t *op, size_t optsz)
 #if SHOPT_NAMESPACE
 	if(bp=(Namval_t*)sh.namespace)
 	{
-		Namtype_t *tp = (Namtype_t*)nv_hasdisc(np, &type_disc);
+		Namtype_t *tp = (Namtype_t*)nv_hasdisc(np, &TYPE_disc);
 		if(tp)
 			tp->nsp = bp;
 		if(!sh.strbuf2)
@@ -778,7 +820,11 @@ void nv_addtype(Namval_t *np, const char *optstr, Optdisc_t *op, size_t optsz)
 	if((bp=nv_search(name,sh.fun_tree,NV_NOSCOPE)) && !bp->nvalue)
 		nv_delete(bp,sh.fun_tree,0);
 	bp = sh_addbuiltin(name, funptr(SYSTYPESET), cp);
-	nv_onattr(bp,nv_isattr(SYSTYPESET,NV_PUBLIC));
+	if(bp)
+	{
+		nv_onattr(bp,NV_OWNCTX);
+		nv_onattr(bp,nv_isattr(SYSTYPESET,NV_PUBLIC));
+	}
 	nv_onattr(np, NV_RDONLY);
 }
 
@@ -854,7 +900,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		if(name && strncmp(&name[m],&np->nvname[m],(size_t)n)==0 && np->nvname[m+(size_t)n]=='.')
 			offset -= sizeof(char*);
 		dsize = nv_datasize(np,&offset);
-		if(!nv_isarray(np) && (dp=(Namtype_t*)nv_hasdisc(np, &type_disc)))
+		if(!nv_isarray(np) && (dp=(Namtype_t*)nv_hasdisc(np, &TYPE_disc)))
 		{
 			nnodes += dp->numnodes;
 			if((n=dp->strsize)<0)
@@ -894,7 +940,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 	pp->childfun.fun.namflags = NAMFUN_NOFREE;
 	pp->childfun.ttype = pp;
 	pp->childfun.ptype = pp;
-	pp->fun.disc = &type_disc;
+	pp->fun.disc = &TYPE_disc;
 	pp->nodes = (char*)(pp+1);
 	pp->numnodes = nnodes;
 	pp->data = pp->nodes + (size_t)nnodes*NV_MINSZ +k;
@@ -970,7 +1016,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		if(qp)
 		{
 			Nambfun_t	*bfp;
-			dp = (Namtype_t*)nv_hasdisc(nv_type(np), &type_disc);
+			dp = (Namtype_t*)nv_hasdisc(nv_type(np), &TYPE_disc);
 			memcpy(pp->nodes,dp->nodes,(size_t)dp->numnodes*NV_MINSZ);
 			offset = nv_size(np);
 			memcpy(pp->data,dp->data,offset);
@@ -983,7 +1029,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 					nrp++;
 					nq = ((struct Namref*)nq->nvalue)->np;
 				}
-				if(!nv_isattr(nr,NV_REF) && !nv_hasdisc(nr,&type_disc))
+				if(!nv_isattr(nr,NV_REF) && !nv_hasdisc(nr,&TYPE_disc))
 				{
 					if(nr->nvsize)
 						memcpy(nq->nvalue, nr->nvalue, size = nv_datasize(nr,NULL));
@@ -1018,6 +1064,11 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 			if(islower((unsigned char)cc))
 				*help[k] = (char)toupper((unsigned char)cc);
 			*cp++ = 0;
+			if(nv_isattr(np,NV_OWNHELP))
+			{
+				free(np->nvmeta);
+				nv_offattr(np,NV_OWNHELP);
+			}
 			np->nvmeta = NULL;
 		}
 		nq->nvname = cp;
@@ -1029,7 +1080,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 		*cp++ = 0;
 		nq->nvsize = np->nvsize;
 		nq->nvflag = (np->nvflag&~NV_EXPORT)|NV_NOFREE|NV_MINIMAL;
-		if(dp = (Namtype_t*)nv_hasdisc(np, &type_disc))
+		if(dp = (Namtype_t*)nv_hasdisc(np, &TYPE_disc))
 		{
 			size_t r,kfirst=k;
 			char *cname = &np->nvname[m];
@@ -1046,7 +1097,7 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 			}
 			if(fp=nv_hasdisc(nq,&chtype_disc))
 				nv_disc(nq, &pp->childfun.fun, NV_LAST);
-			if(tp = (Namtype_t*)nv_hasdisc(nq, &type_disc))
+			if(tp = (Namtype_t*)nv_hasdisc(nq, &TYPE_disc))
 				tp->strsize = -tp->strsize;
 			for(r=0; r < (size_t)dp->numnodes; r++)
 			{
@@ -1136,6 +1187,22 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 	skip:
 		if(!nv_isnull(np))
 			nv_unset(np,0);
+		if(np->nvfun)
+		{
+			Namfun_t	**fpp = &np->nvfun;
+			/* release owned type instance blocks including their member disciplines and values */
+			while((fp = *fpp))
+			{
+				if(fp->disc == &TYPE_disc && !(fp->namflags & NAMFUN_NOFREE))
+				{
+					*fpp = fp->next;
+					nv_savedfree_type(fp);
+				}
+				else
+					fpp = &fp->next;
+			}
+			nv_savedfree(np);	/* disciplines left on a temporary definition node */
+		}
 		nv_delete(np,root,0);
 	}
 	pp->ndisc = nd;
@@ -1203,7 +1270,7 @@ void nv_typename(Namval_t *tp, Sfio_t *out)
 	cp = nv_name(tp);
 	if(v=strrchr(cp,'.'))
 		cp = v+1;
-	if((dp = (Namtype_t*)nv_hasdisc(tp,&type_disc)) && dp->bp)
+	if((dp = (Namtype_t*)nv_hasdisc(tp,&TYPE_disc)) && dp->bp)
 	{
 		nv_typename(dp->bp,out);
 		sfprintf(out,"%s.%s",sh_struse(out),cp);
@@ -1236,14 +1303,14 @@ Namval_t *nv_type(Namval_t *np)
 static void type_init(Namval_t *np)
 {
 	size_t 		i;
-	Namtype_t	*dp, *pp=(Namtype_t*)nv_hasdisc(np,&type_disc);
+	Namtype_t	*dp, *pp=(Namtype_t*)nv_hasdisc(np,&TYPE_disc);
 	Namval_t	*nq;
 	if(!pp)
 		return;
 	for(i=0; i < (size_t)pp->numnodes; i++)
 	{
 		nq = nv_namptr(pp->nodes,i);
-		if((dp=(Namtype_t*)nv_hasdisc(nq,&type_disc)) && dp->cp)
+		if((dp=(Namtype_t*)nv_hasdisc(nq,&TYPE_disc)) && dp->cp)
 			sh_fun(dp->cp,nq, NULL);
 	}
 	if(pp->cp)
@@ -1459,13 +1526,220 @@ int	sh_outtype(Sfio_t *out)
 	return 0;
 }
 
+/*
+ * Return true if <val> is stored inside the type instance block of <np>,
+ * or inside that block's template. Such values are owned by the type block
+ * and must not be freed separately.
+ */
+int nv_istypeval(Namval_t *np, const void *val)
+{
+	Namfun_t	*fp;
+	Namchld_t	*cp;
+	Namtype_t	*tp;
+	if((fp=nv_hasdisc(np,&TYPE_disc)))
+	{
+		tp = (Namtype_t*)fp;
+		if((const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+	}
+	if((cp=(Namchld_t*)nv_hasdisc(np,&chtype_disc)))
+	{
+		if((tp=cp->ptype) && (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+		if((tp=cp->ttype) && (const char*)val >= (char*)tp && (const char*)val < (char*)tp + tp->fun.dsize)
+			return 1;
+	}
+	return 0;
+}
+
+/*
+ * Return true if <val> is the value of a member node of another type
+ * definition block. A derived type definition may share string values with
+ * the type definition it was copied from, in which case only the owner may
+ * free them.
+ */
+static int type_sharedval(Namtype_t *tp, const void *val)
+{
+	Namval_t	*mp;
+	Namtype_t	*dp;
+	size_t		i;
+	for(mp=(Namval_t*)dtfirst(sh.typedict); mp; mp=(Namval_t*)dtnext(sh.typedict,mp))
+	{
+		Namfun_t *fp;
+		if(!(fp=nv_hasdisc(mp,&TYPE_disc)))
+			continue;
+		dp = (Namtype_t*)fp;
+		if(dp==tp)
+			continue;
+		for(i=0; i < (size_t)dp->numnodes; i++)
+			if(nv_namptr(dp->nodes,i)->nvalue==val)
+				return 1;
+	}
+	return 0;
+}
+
+/*
+ * Release a shallow type block that a type definition cloned for a member of
+ * another type. Its member values are shared with the template block, but
+ * its own allocation and the disciplines and duplicated values created by
+ * fixnode() are owned.
+ */
+static void free_shallowtype(Namtype_t *tp)
+{
+	size_t		i;
+	for(i=0; i < (size_t)tp->numnodes; i++)
+	{
+		Namval_t	*nq = nv_namptr(tp->nodes,i);
+		Namfun_t	*dp, *next, *td;
+		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+		{
+			/* nested shallow type block */
+			nv_disc(nq,td,NV_POP);
+			free_shallowtype((Namtype_t*)td);
+			nq->nvalue = NULL;
+			continue;
+		}
+		for(dp=nq->nvfun; dp; dp=next)
+		{
+			next = dp->next;
+			if(dp != &tp->childfun.fun && !(dp->namflags & NAMFUN_NOFREE))
+				free(dp);
+		}
+		nq->nvfun = NULL;
+		if(nq->nvalue && !nv_isref(nq) && !nv_isarray(nq) && !nv_isvtree(nq)
+		&& nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+		&& !type_blockval(tp,nq->nvalue) && !type_intemplate(tp,nq->nvalue))
+			free(nq->nvalue);
+		nq->nvalue = NULL;
+	}
+	free(tp);
+}
+
+/*
+ * Release shallow type blocks that a type definition cloned for members of
+ * another type. This must run for all type definitions before any definition
+ * block is freed, as the shallow blocks refer to their template blocks.
+ */
+void nv_freeshallow(Namval_t *np)
+{
+	Namfun_t	*fp;
+	Namtype_t	*tp;
+	size_t		i;
+	if(!(fp=nv_hasdisc(np,&TYPE_disc)))
+		return;
+	tp = (Namtype_t*)fp;
+	for(i=0; i < (size_t)tp->numnodes; i++)
+	{
+		Namval_t	*nq = nv_namptr(tp->nodes,i);
+		Namfun_t	*td;
+		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+		{
+			Namfun_t *dp;
+			nv_disc(nq,td,NV_POP);
+			/*
+			 * The remaining disciplines were cloned for this definition and
+			 * are owned here even though they are marked NAMFUN_NOFREE.
+			 * Keep the containing block's embedded childfun discipline.
+			 */
+			for(dp=nq->nvfun; dp; dp=dp->next)
+				if(dp != &tp->childfun.fun)
+					dp->namflags &= ~NAMFUN_NOFREE;
+			nv_savedfree(nq);
+			free_shallowtype((Namtype_t*)td);
+			nq->nvalue = NULL;
+		}
+	}
+}
+
+/*
+ * Release a type definition node when reinitialising the shell. The type
+ * definition block owns the default values and the value disciplines of its
+ * member nodes, but these are marked NAMFUN_NOFREE/NV_NOFREE because they
+ * are shared with type instances. Free them explicitly, taking care not to
+ * free values that are part of the block allocation or that are shared with
+ * another type definition block.
+ */
+void nv_freetype(Namval_t *np)
+{
+	Namfun_t	*fp, *next, *dp;
+	Namtype_t	*tp;
+	size_t		i;
+	if(!(fp=nv_hasdisc(np,&TYPE_disc)))
+	{
+		/* not a regular type definition, e.g. an enum type */
+		nv_unset(np,NV_RDONLY);
+	}
+	else
+	{
+		tp = (Namtype_t*)fp;
+		nv_disc(np,fp,NV_POP);
+		for(i=0; i < (size_t)tp->numnodes; i++)
+		{
+			Namval_t	*nq = nv_namptr(tp->nodes,i);
+			Namfun_t	*td;
+			Namarr_t	*ap;
+			if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+			{
+				/* shallow clone; released by nv_freeshallow() beforehand */
+				nv_savedfree(nq);
+				continue;
+			}
+			if(ap=nv_arrayptr(nq))
+			{
+				ap->flags |= ARRAY_UNDEF;
+				nv_offattr(nq,NV_NOFREE);
+			}
+			if(!nv_isarray(nq) && !nv_isref(nq) && nq->nvalue && nq->nvalue!=Empty && nq->nvalue!=AltEmpty
+			    && !type_blockval(tp,nq->nvalue) && !type_sharedval(tp,nq->nvalue))
+			{
+				free(nq->nvalue);
+				nq->nvalue = NULL;
+			}
+			for(dp=nq->nvfun; dp; dp=dp->next)
+				if(dp != &tp->childfun.fun)
+					dp->namflags &= ~NAMFUN_NOFREE;
+			if(nq->nvfun || nq->nvalue)
+				nv_unset(nq,NV_TYPE|NV_RDONLY);
+		}
+		free(fp);
+	}
+	for(fp=np->nvfun; fp; fp=next)
+	{
+		next = fp->next;
+		if(!(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+	}
+	np->nvfun = NULL;
+}
+
+/*
+ * Free the member value disciplines of an owned type instance block that is
+ * being released. These nodes are not reachable from the instance node, so
+ * freeing the block itself would leave their disciplines and values behind.
+ */
+void nv_savedfree_type(Namfun_t *fp)
+{
+	Namtype_t	*tp = (Namtype_t*)fp;
+	size_t		i;
+	for(i=0; i < (size_t)tp->numnodes; i++)
+	{
+		Namval_t	*nq = nv_namptr(tp->nodes,i);
+		Namfun_t	*td;
+		if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
+			nv_savedfree(nq);	/* shared shallow clone */
+		else if(nq->nvfun || nq->nvalue)
+			nv_unset(nq, NV_TYPE|NV_RDONLY);
+	}
+	free(fp);
+}
+
 Namval_t *nv_typeparent(Namval_t *np)
 {
 	Namchld_t *fp;
 	Namtype_t *tp;
 	if(fp = (Namchld_t*)nv_hasdisc(np,&chtype_disc))
 		return fp->ptype->parent;
-	if(tp = (Namtype_t*)nv_hasdisc(np,&type_disc))
+	if(tp = (Namtype_t*)nv_hasdisc(np,&TYPE_disc))
 		return tp->parent;
 	return NULL;
 }

@@ -138,10 +138,22 @@ void nv_putv(Namval_t *np, const char *value, nvflag_t flags, Namfun_t *nfp)
 			continue;
 		}
 		if(!nv_isattr(np,NV_NODISC) || fp==(Namfun_t*)nv_arrayptr(np))
+		{
+			if(!value && (flags&NV_TYPE) && fp->disc->putval==assign)
+			{
+				/*
+				 * Do not call a user-defined unset discipline when unsetting
+				 * a type or type member. Release the discipline and continue
+				 * with the remaining ones so that the type teardown still
+				 * happens (re: typeset -T arrays).
+				 */
+				if(nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
+					free(fp);
+				continue;
+			}
 			break;
+		}
 	}
-	if(!value && (flags&NV_TYPE) && fp && fp->disc->putval==assign)
-		fp = NULL;
 	if(fp && fp->disc->putval)
 		(*fp->disc->putval)(np,value, flags, fp);
 	else
@@ -701,7 +713,12 @@ static void putdisc(Namval_t* np, const char* val, nvflag_t flag, Namfun_t* fp)
 	{
 		Nambfun_t *vp = (Nambfun_t*)fp;
 		int i;
-		for(i=0; vp->bnames[i]; i++)
+		/*
+		 * Do not use vp->bnames as the loop bound: the names it points to
+		 * may be stored in a type block that the recursion above has just
+		 * freed (re: sh_reinit()).
+		 */
+		for(i=0; i < vp->num; i++)
 		{
 			Namval_t *mp;
 			if((mp=vp->bltins[i]) && !nv_isattr(mp,NV_NOFREE))
@@ -975,19 +992,41 @@ void clone_all_disc( Namval_t *np, Namval_t *mp, nvflag_t flags)
  */
 int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 {
-	Namfun_t	*fp, *fpnext;
+	Namfun_t	*fp, *fpnext, *tail = NULL, **pp;
 	const char	*val = mp->nvalue;
 	nvflag_t	flag = mp->nvflag;
 	size_t		size = mp->nvsize;
-	for(fp=mp->nvfun; fp; fp=fpnext)
+	/*
+	 * Find a trailing discipline that must be kept for a compound variable.
+	 */
+	if(flags&NV_COMVAR)
+	{
+		for(fp=mp->nvfun; fp; fp=fp->next)
+			if(!fp->next && fp->disc && fp->disc->namef)
+				tail = fp;
+	}
+	/*
+	 * Release owned type instance blocks before freeing the other
+	 * disciplines: member trees of the block may still refer to them.
+	 */
+	pp = &mp->nvfun;
+	while(fp = *pp)
+	{
+		if(fp->disc == &TYPE_disc && !(fp->namflags & NAMFUN_NOFREE))
+		{
+			*pp = fp->next;
+			nv_savedfree_type(fp);
+		}
+		else
+			pp = &fp->next;
+	}
+	for(fp = mp->nvfun; fp && fp != tail; fp = fpnext)
 	{
 		fpnext = fp->next;
-		if(!fpnext && (flags&NV_COMVAR) && fp->disc && fp->disc->namef)
-			break;
 		if(!(fp->namflags & NAMFUN_NOFREE))
 			free(fp);
 	}
-	mp->nvfun = fp;
+	mp->nvfun = tail;
 	if(fp=np->nvfun)
 	{
 		if(nv_isattr(mp,NV_EXPORT|NV_MINIMAL) == (NV_EXPORT|NV_MINIMAL))
@@ -1195,6 +1234,40 @@ done:
 }
 
 /*
+ * Clear the NV_NOFREE attribute of the method function nodes of the
+ * builtin-function discipline of a type definition that is being destroyed,
+ * so that the function value is freed when the function node is deleted.
+ */
+void nv_clearmethodfree(Namval_t *np)
+{
+	Namfun_t	*fp;
+	ssize_t		i;
+	for(fp=np->nvfun; fp; fp=fp->next)
+	{
+		if(fp->disc == &Nv_bdisc)
+		{
+			Nambfun_t *vp = (Nambfun_t*)fp;
+			for(i=0; i < vp->num; i++)
+			{
+				Namval_t *mp = vp->bltins[i];
+				if(mp && is_afunction(mp))
+					nv_offattr(mp,NV_NOFREE);
+			}
+		}
+		else if(fp->disc && fp->disc->putval==assign)
+		{
+			struct vardisc *vp = (struct vardisc*)fp;
+			for(i=0; i < 5; i++)
+			{
+				Namval_t *mp = vp->disc[i];
+				if(mp && is_afunction(mp))
+					nv_offattr(mp,NV_NOFREE);
+			}
+		}
+	}
+}
+
+/*
  * Deleted builtin nodes are freed when the shell exits: a cached command
  * lookup may still refer to them.
  */
@@ -1291,10 +1364,16 @@ Namval_t *sh_addbuiltin(const char *path, Shbltin_f bltin, void *extra)
 	if(nv_isattr(np,BLT_SPC))
 	{
 		if(extra)
+		{
+			if(np->nvfun && nv_isattr(np,NV_OWNCTX) && np->nvfun != (Namfun_t*)extra)
+				free(np->nvfun);
 			np->nvfun = (Namfun_t*)extra;
+		}
 		return np;
 	}
 	np->nvmeta = NULL;
+	if(np->nvfun && nv_isattr(np,NV_OWNCTX) && np->nvfun != (Namfun_t*)extra)
+		free(np->nvfun);
 	np->nvfun = NULL;
 	if(bltin)
 	{
@@ -1400,8 +1479,7 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 		if(sh.last_root==root)
 			sh.last_root = NULL;
 		nv_deferfree(root);
-		if(!(fp->namflags & NAMFUN_NOFREE))
-			free(fp);
+		free(fp);
 		np->nvfun = NULL;
 		return;
 	}
@@ -1420,8 +1498,12 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 	if(sh.last_root==root)
 		sh.last_root = NULL;
 	dtclose(root);
-	if(!(fp->namflags & NAMFUN_NOFREE))
-		free(fp);
+	/*
+	 * A table discipline is heap-allocated by nv_mount() or clone_table(),
+	 * never embedded. nv_create() may set NAMFUN_NOFREE to mark a name
+	 * string as a stack copy, but the discipline must be freed regardless.
+	 */
+	free(fp);
 	np->nvfun = NULL;
 }
 

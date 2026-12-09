@@ -1526,14 +1526,6 @@ void sh_reinit(void)
 		nv_unset(np,NV_RDONLY);
 		nv_delete(np,dp,0);
 	}
-	/* Delete types */
-	for(np = dtfirst(sh.typedict); np; np = npnext)
-	{
-		if((dp = sh.typedict)->walk)
-			dp = dp->walk;	/* the dictionary in which the item was found */
-		npnext = (Namval_t*)dtnext(sh.typedict,np);
-		nv_delete(np,dp,0);
-	}
 	/* .sh.match has allocated but empty elements; free its storage before .sh is unset */
 	if(nv_isarray(SH_MATCHNOD))
 		nv_putsub(SH_MATCHNOD,NULL,0,ARRAY_UNDEF);
@@ -1543,11 +1535,15 @@ void sh_reinit(void)
 		if(statfp->disc == &stat_disc)
 			break;
 #endif
-	/* Unset all variables (don't delete yet) */
+	/*
+	 * Unset all variables except .sh first: type instances must be released
+	 * while their type definitions still exist, as they refer to member
+	 * nodes stored in the type definition block.
+	 */
 	for(np = dtfirst(sh.var_tree); np; np = npnext)
 	{
 		npnext = (Namval_t*)dtnext(sh.var_tree,np);
-		if(np==L_ARGNOD)	/* TODO: unset without crashing */
+		if(np==L_ARGNOD || np==DOTSHNOD)	/* TODO: unset L_ARGNOD without crashing */
 			continue;
 		if(nv_isref(np))
 			nv_unref(np);
@@ -1555,7 +1551,22 @@ void sh_reinit(void)
 			nv_putsub(np,NULL,0,ARRAY_UNDEF);
 		nv_unset(np,NV_RDONLY);			/* also clears NV_NOFREE attr, if any */
 	}
-	sh.typedict = NULL;	/* was closed by unsetting the .sh table */
+	/* Release shallow type blocks cloned for members of other types */
+	for(np = dtfirst(sh.typedict); np; np = npnext)
+	{
+		npnext = (Namval_t*)dtnext(sh.typedict,np);
+		nv_freeshallow(np);
+	}
+	/*
+	 * Type method functions are freed with the functions below. Their nodes
+	 * are marked NV_NOFREE because the type definition owns them, so clear
+	 * that attribute first.
+	 */
+	for(np = dtfirst(sh.typedict); np; np = npnext)
+	{
+		npnext = (Namval_t*)dtnext(sh.typedict,np);
+		nv_clearmethodfree(np);
+	}
 	/* Delete functions and built-ins. Note: fun_tree has a viewpath to bltin_tree */
 	for(np = dtfirst(sh.fun_tree); np; np = npnext)
 	{
@@ -1573,6 +1584,18 @@ void sh_reinit(void)
 			nv_delete(np,dp,NV_FUNCTION);
 		}
 	}
+	/* Release the type definition blocks and delete their nodes */
+	for(np = dtfirst(sh.typedict); np; np = npnext)
+	{
+		if((dp = sh.typedict)->walk)
+			dp = dp->walk;	/* the dictionary in which the item was found */
+		npnext = (Namval_t*)dtnext(sh.typedict,np);
+		nv_freetype(np);
+		nv_delete(np,dp,0);
+	}
+	/* Now unset .sh, which closes the type dictionary */
+	nv_unset(DOTSHNOD,NV_RDONLY);
+	sh.typedict = NULL;
 	/* Delete all variables in a separate pass; this avoids 'no parent' errors while
 	 * unsetting variables or discipline functions with dot names like .foo.bar */
 	for(np = dtfirst(sh.var_tree); np; np = npnext)
@@ -1580,6 +1603,8 @@ void sh_reinit(void)
 		if((dp = sh.var_tree)->walk)
 			dp = dp->walk;	/* the dictionary in which the item was found */
 		npnext = (Namval_t*)dtnext(sh.var_tree,np);
+		if(np->nvfun)
+			nv_savedfree(np);	/* release disciplines left after unset */
 		nv_delete(np,dp,0);
 	}
 	/* Reset state for subshells, environment, job control, function calls and file descriptors */
