@@ -2,6 +2,12 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-09:
+
+- Fixed a bug where the saved exit status of a completed background job could
+  be lost if its PID was reused by a later child process before 'wait' was
+  invoked, causing the 'wait' command to return 127 (process not found).
+
 2026-12-08:
 
 - Fixed a potential hang upon reading an invalid multibyte character as the
