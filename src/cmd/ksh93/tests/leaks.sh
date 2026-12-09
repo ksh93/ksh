@@ -996,5 +996,15 @@ DO
 	unset tarr
 DONE
 
+TEST	title='retyping an instance of a type with an array member to an enum'
+typeset -T LeakRT_t=( typeset -a l )
+enum LeakRE_t=( VERY BAD TYPE )
+DO
+	LeakRT_t leakrt
+	leakrt.l[1]=x
+	LeakRE_t leakrt=BAD
+	unset leakrt
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))
