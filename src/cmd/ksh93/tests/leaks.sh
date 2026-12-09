@@ -1023,5 +1023,14 @@ DO
 	unset z
 DONE
 
+TEST	title='function executed in a forked command substitution'
+DO
+	got=$(
+		function leak_f1 { ulimit -c 0; }
+		function leak_f2 { leak_f1 >&2; }
+		OUT=$(leak_f2)
+	)
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))

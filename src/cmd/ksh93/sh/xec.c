@@ -3262,6 +3262,7 @@ static void sh_funct(Namval_t *np,int argn, char *argv[],struct argnod *envlist,
 		sh_setscope(sh.topscope);
 	sh.st.lineno = error_info.line;
 	rp->running += 2;
+	rp->np = np;
 	fun.env = envlist;
 	fun.node = np;
 	fun.nref = NULL;
