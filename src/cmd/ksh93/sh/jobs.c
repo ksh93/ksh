@@ -560,6 +560,7 @@ void job_init(void)
 
 void job_init_tty(void)
 {
+	int	ntry = 0;
 	/* some systems have job control, but not initialized */
 	if(sh_isoption(SH_INTERACTIVE) && job.mypgid<=0)
 	{
@@ -580,33 +581,27 @@ void job_init_tty(void)
 	/* job_init_tty() may be called from applyopts() before job_init() */
 	if(job.mypgid <= 0)
 		job.mypgid = getpgrp();
+	/* Refuse to grab control of the terminal if we're not the process group leader */
+	if(job.mypgid != sh.pid)
+		return;
 	possible = (setpgid(0,job.mypgid) >= 0) || errno==EPERM;
-	if(possible)
+	if(!possible)
+		return;
+	/* wait until we are in the foreground */
+	while((job.mytgid=tcgetpgrp(JOBTTY)) != job.mypgid)
 	{
-		int ntry = 0;
-		/* wait until we are in the foreground */
-		while((job.mytgid=tcgetpgrp(JOBTTY)) != job.mypgid)
+		if(job.mytgid <= 0)
+			return;
+		/* Stop this shell until continued */
+		signal(SIGTTIN,SIG_DFL);
+		kill(sh.pid,SIGTTIN);
+		/* resumes here after continue tries again */
+		if(ntry++ > IOMAXTRY)
 		{
-			if(job.mytgid <= 0)
-				return;
-			/* Only interactive shells and background process group leaders wait */
-			if(!sh_isoption(SH_INTERACTIVE) && job.mypgid != sh.pid)
-				break;
-			/* Stop this shell until continued */
-			signal(SIGTTIN,SIG_DFL);
-			kill(sh.pid,SIGTTIN);
-			/* resumes here after continue tries again */
-			if(ntry++ > IOMAXTRY)
-			{
-				errormsg(SH_DICT,ERROR_warn(0),e_no_start);
-				return;
-			}
+			errormsg(SH_DICT,ERROR_warn(0),e_no_start);
+			return;
 		}
 	}
-	else
-		return;
-	/* make sure that we are a process group leader */
-	setpgid(0,sh.pid);
 	job.mypid = sh.pid;
 #if defined(SA_NOCLDSTOP) || defined(SA_NOCLDWAIT)
 #   	if !defined(SA_NOCLDSTOP)
