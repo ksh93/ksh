@@ -327,7 +327,7 @@ PAGE_SIZE			POSIX	SC 1 MU		PAGE_SIZE 4096	cc{
 	}
 }
 PASS_MAX			SVID	SC 1 CDLMU	8
-PATH				AST	CS 1 MU		sh{
+PATH				AST	CS 1 MUO	sh{
 	# DEFPATH should be inherited from package(1), but just in case...
 	case $DEFPATH in
 	/*)	;;
