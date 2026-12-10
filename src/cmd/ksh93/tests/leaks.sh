@@ -251,6 +251,14 @@ DO
 	done
 DONE
 
+TEST	title='function EXIT trap action that exits'
+DO
+	x=$(
+		function leak_xt_f { trap "exit 0 # $longval" EXIT; }
+		leak_xt_f
+	)
+DONE
+
 # ======
 # Sourcing a dot script in a virtual subshell
 

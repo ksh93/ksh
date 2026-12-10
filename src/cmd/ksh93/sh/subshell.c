@@ -628,6 +628,13 @@ void sh_subfork(void)
 		sh.subshell = 0;
 		/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
 		sp->subpid=0;
+		/*
+		 * Restore the EXIT trap action saved above. Any action inherited
+		 * from the parent is no longer needed in this process; free it as
+		 * it would otherwise be leaked. Empty and AltEmpty are static.
+		 */
+		if(sh.st.trapcom[0] && sh.st.trapcom[0] != Empty && sh.st.trapcom[0] != AltEmpty)
+			free(sh.st.trapcom[0]);
 		sh.st.trapcom[0] = (comsub==2 ? NULL : trap);
 		/* sh_fork() increases ${.sh.subshell} but we forked an existing virtual subshell, so undo */
 		sh.realsubshell--;
