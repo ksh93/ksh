@@ -716,6 +716,15 @@ static void outval(char *name, const char *vname, struct Walk *wp)
 		Namfun_t *xp;
 		if(!wp->out)
 		{
+			/*
+			 * While restoring a virtual subshell, do not unset a compound
+			 * member whose restored value is owned by the parent shell.
+			 */
+			if(sh.nv_restore && sh_isprotected(np))
+			{
+				sh.last_table = last_table;
+				return;
+			}
 			/* release the tree discipline, then unset the remaining disciplines normally */
 			if((fp = nv_disc(np,fp,NV_POP)) && !(fp->namflags & NAMFUN_NOFREE))
 				free(fp);
@@ -742,6 +751,15 @@ static void outval(char *name, const char *vname, struct Walk *wp)
 	}
 	if(!wp->out)
 	{
+		/*
+		 * While restoring a virtual subshell, do not unset a compound member
+		 * whose restored value is owned by the parent shell.
+		 */
+		if(sh.nv_restore && sh_isprotected(np))
+		{
+			sh.last_table = last_table;
+			return;
+		}
 		nv_unset(np,NV_RDONLY);
 		if(sh.subshell || (wp->flags!=NV_RDONLY) || nv_isattr(np,NV_MINIMAL|NV_NOFREE))
 			wp->root = NULL;

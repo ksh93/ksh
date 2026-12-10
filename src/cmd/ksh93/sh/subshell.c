@@ -996,6 +996,40 @@ static int is_saved(struct subshell *sp, Namval_t *np)
 }
 
 /*
+ * During a subshell restore, compound member nodes that were restored from a
+ * saved copy must not be unset again when their containing array or compound
+ * variable is torn down; the restored value is owned by the parent shell.
+ */
+static Namval_t	**protectlist;
+static int	nprotect, maxprotect;
+
+static void protect_add(Namval_t *np)
+{
+	if(nprotect >= maxprotect)
+	{
+		maxprotect = !maxprotect ? 16 : maxprotect < 2048 ? 2 * maxprotect : maxprotect + 2048;
+		protectlist = sh_realloc(protectlist, maxprotect * sizeof(Namval_t *));
+	}
+	protectlist[nprotect++] = np;
+}
+
+static void protect_clear(void)
+{
+	free(protectlist);
+	protectlist = NULL;
+	nprotect = maxprotect = 0;
+}
+
+int sh_isprotected(Namval_t *np)
+{
+	int i;
+	for(i=0; i<nprotect; i++)
+		if(protectlist[i]==np)
+			return 1;
+	return 0;
+}
+
+/*
  * restore the variables
  */
 static void nv_restore(struct subshell *sp)
@@ -1007,6 +1041,7 @@ static void nv_restore(struct subshell *sp)
 	nvflag_t	flags;
 	int		discard, orphan, newvar;
 	Namarr_t	*map;
+	protect_clear();
 	sh.nv_restore = 1;
 	for(lp=sp->svar; lp; lp=lq)
 	{
@@ -1156,6 +1191,8 @@ static void nv_restore(struct subshell *sp)
 				free_scalarvalue(mp);
 			mp->nvalue = np->nvalue;
 		}
+		if(strchr(mp->nvname,'['))
+			protect_add(mp);	/* compound array member; do not free its restored value below */
 		if(fp)
 			free_disciplines(np);
 		np->nvfun = NULL;
@@ -1216,6 +1253,7 @@ static void nv_restore(struct subshell *sp)
 		free(lp);
 		sp->svar = lq;
 	}
+	protect_clear();
 	sh.nv_restore = 0;
 }
 

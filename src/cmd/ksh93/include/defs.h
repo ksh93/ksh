@@ -102,6 +102,7 @@ extern void 		*sh_argopen(void);
 extern struct argnod	*sh_argprocsub(struct argnod*,int*);
 extern void 		sh_argreset(struct dolnod*,struct dolnod*);
 extern void		sh_assignok(Namval_t*,int);
+extern int		sh_isprotected(Namval_t*);
 extern struct dolnod	*sh_arguse(void);
 extern char		*sh_checkid(char*,char*);
 extern void		sh_chktrap(void);
