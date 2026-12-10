@@ -240,6 +240,18 @@ DO
 DONE
 
 # ======
+# Function execution abandoned by a jump out of a virtual subshell
+
+TEST	title='functions abandoned by exit in virtual subshells'
+DO
+	integer leak_i
+	for((leak_i=0; leak_i<16; leak_i++))
+	do
+		( function leak_exit_f { exit 1; }; leak_exit_f )
+	done
+DONE
+
+# ======
 # Sourcing a dot script in a virtual subshell
 
 TEST	title='script dotted in virtual subshell'
