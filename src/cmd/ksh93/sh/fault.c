@@ -677,10 +677,13 @@ void	sh_chktrap(void)
 		sh.trapnote &= ~SH_SIGSET;
 		if(sh.st.trap[SH_ERRTRAP])
 		{
-			trap = sh.st.trap[SH_ERRTRAP];
+			/* sh_trap() may longjmp out of here, so copy the ERR trap action to the AST stack and free it first */
+			trap = stkcopy(sh.stk, sh.st.trap[SH_ERRTRAP]);
+			free(sh.st.trap[SH_ERRTRAP]);
 			sh.st.trap[SH_ERRTRAP] = NULL;
 			sh_trap(trap,0);
-			sh.st.trap[SH_ERRTRAP] = trap;
+			/* no longjmp occurred, so restore it onto the heap */
+			sh.st.trap[SH_ERRTRAP] = sh_strdup(trap);
 		}
 		sh.trapnote = (sh.trapnote & SH_SIGPENDING) | sav_trapnote;
 		if(sh_isoption(SH_ERREXIT))
