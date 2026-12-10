@@ -3212,11 +3212,18 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 	sh.options = save_options;
 	sh.last_root = last_root;
 	if(jmpval == SH_JMPSUB)
+	{
+		/* The subshell is being abandoned, so its EXIT trap action will never be run */
+		if(trap)
+			free(trap);
 		siglongjmp(*sh.jmplist,jmpval);
+	}
 	if(trap)
 	{
-		sh_trap(trap,0);
+		/* sh_trap() may longjmp out of here, so copy the EXIT trap action to the AST stack and free it first */
+		char *trapcopy = stkcopy(sh.stk,trap);
 		free(trap);
+		sh_trap(trapcopy,0);
 	}
 	if(jmpval)
 		r=sh.exitval;
