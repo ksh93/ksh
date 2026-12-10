@@ -565,9 +565,22 @@ static void funload(int fno, const char *name)
 			Namval_t *np;
 			if((np = dtsearch(funtree,rp->np)) && is_afunction(np))
 			{
+				Dt_t	*base;
+				int	placeholder;
 				if(np->nvalue)
 					((struct Ufunction*)np->nvalue)->fdict = NULL;
-				nv_delete(np,funtree,NV_NOFREE);
+				/*
+				 * A node without a definition that is present in the
+				 * current function tree itself is a placeholder made
+				 * by path_search() for this autoload. It is about to
+				 * be replaced by the cached function node, so free it.
+				 * Any other node (the cached node itself, or a function
+				 * found in a parent scope) must not be freed.
+				 */
+				base = dtview(funtree,NULL);
+				placeholder = np != rp->np && !np->nvalue && dtsearch(funtree,np);
+				dtview(funtree,base);
+				nv_delete(np,funtree,placeholder ? 0 : NV_NOFREE);
 			}
 			dtinsert(funtree,rp->np);
 			rp->fdict = funtree;
