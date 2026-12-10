@@ -891,11 +891,21 @@ then	cat > reinit_loop.sh <<-'EOF'
 fi
 
 # ======
-# An EXIT trap action that calls exit makes sh_trap() longjmp out of the
-# subshell exit code that runs it, which used to skip freeing the action.
+# Trap actions that call exit make sh_trap() longjmp out of the subshell
+# exit code that runs them, which used to skip freeing the action.
+
 TEST	title='EXIT trap that calls exit in a subshell'
 DO
-	( trap "exit 0" 0; exit 1 )
+	( trap "exit 0 # $longval" 0; exit 1 )
+DONE
+
+TEST	title='ERR trap action that exits'
+DO
+	x=$(
+		set -e
+		trap "exit 1 # $longval" ERR
+		false
+	)
 DONE
 
 # ======
