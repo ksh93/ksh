@@ -36,6 +36,7 @@ or clone the current code from the 1.0 branch:
 ### Supported systems
 
 KornShell 93u+m is currently known to build and run on:
+* AIX (7.3)
 * Android/Termux
 * Cygwin
 * DragonFly BSD
@@ -50,7 +51,6 @@ KornShell 93u+m is currently known to build and run on:
 * Solaris
 
 Systems that may work, but that we have not been able to test lately, include:
-* AIX
 * HP-UX
 * UnixWare
 

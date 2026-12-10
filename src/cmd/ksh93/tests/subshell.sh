@@ -1400,7 +1400,7 @@ do
 	# A persistent redirection of any other file descriptor to standard output
 	# must not stop this fix from working: such file descriptors must be
 	# connected to the pipe as well (re: sh_comsubpipe())
-	got=$(echo "<$( $fork; exec 2>&1; "$SHELL" -c '(sleep .05; echo after) &'; echo now)>")
+	got=$(echo "<$( $fork; set +x; exec 2>&1; "$SHELL" -c '(sleep .05; echo after) &'; echo now)>")
 	exp=$'<now\nafter>'
 	[[ $got == "$exp" ]] || err_exit "${forkmsg}command substitution output from background child" \
 		"with stderr redirected to stdout" \
@@ -1436,7 +1436,7 @@ do
 
 	# ...but the command substitution's own output to such a file descriptor
 	# must not be reordered or moved, and the redirection must be restored
-	got=$(echo "<$( $fork; exec 2>&1; "$SHELL" -c 'echo err >&2'; echo out; echo last >&2)>")
+	got=$(echo "<$( $fork; set +x; exec 2>&1; "$SHELL" -c 'echo err >&2'; echo out; echo last >&2)>")
 	exp=$'<err\nout\nlast>'
 	[[ $got == "$exp" ]] || err_exit "${forkmsg}command substitution output order with stderr redirected to stdout" \
 		"(expected $(printf %q "$exp"), got $(printf %q "$got"))"

@@ -384,8 +384,9 @@ fi
 # This test is to ensure the workaround is functional.
 # https://github.com/ksh93/ksh/issues/936
 unset c
-if	(LC_ALL=en_GB.UTF-8; eval 'c=$'\''\342\202\254'\'; [[ ${#c} == 1 ]]) 2>/dev/null
-then	LC_ALL=en_GB.UTF-8 "$SHELL" -c "LINENO=$((LINENO+1))"'
+case " ${locales[*]} " in
+*" en_GB.UTF-8 "*)
+	LC_ALL=en_GB.UTF-8 "$SHELL" -c "LINENO=$((LINENO+1))"'
 	. "${SHTESTS_COMMON:-${0%/*}/_common}"
 	for c in k $'\''\uE9'\'' $'\''\uFC'\'' $'\''\uA7'\'' $'\''\u39a'\'' \
 		$'\''\u1D542'\'' $'\''\u306E'\'' $'\''\u2FA6'\'' '\''$\u4EBA'\''
@@ -399,8 +400,8 @@ then	LC_ALL=en_GB.UTF-8 "$SHELL" -c "LINENO=$((LINENO+1))"'
 	exit $((Errors<125?Errors:125))
 	' "$0"
 	((Errors += $?))
-	unset LC_ALL
-fi
+	;;
+esac
 
 # ======
 # macOS's iconv(3) may return multiple-character string approximations for Unicode code points in UTF-8
@@ -414,6 +415,7 @@ case " ${locales[*]} " in
 		[[ $got == "$exp" ]] || err_exit "unsupported code point $exp fails to fail in ISO-8858-1 (got '$got')"
 	done
 	unset LANG
+	;;
 esac
 
 # ======
