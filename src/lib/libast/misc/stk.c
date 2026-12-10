@@ -406,8 +406,8 @@ void	*stkfreeze(Sfio_t *stream, size_t extra)
  */
 char	*stkcopy(Sfio_t *stream, const char* str)
 {
-	char *cp, *tp;
-	size_t n;
+	unsigned char *cp, *tp;
+	size_t n, nround;
 	void *base = stkptr(stream,0);
 	size_t off = (size_t)stktell(stream);
 	/* save unterminated object */
@@ -424,8 +424,11 @@ char	*stkcopy(Sfio_t *stream, const char* str)
 	}
 	/* allocate space for string on stack */
 	n = strlen(str) + 1;
-	if (!(cp = stkalloc(stream, n)))
+	nround = roundof(n,STK_ALIGN);
+	if(stkleft(stream) <= (ssize_t)nround && !stkgrow(stream,nround))
 		goto error_out;
+	cp = (char*)stream->_data;
+	stream->_data = stream->_next = cp + nround;
 	/* restore unterminated object */
 	if (off)
 	{
