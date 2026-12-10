@@ -859,6 +859,47 @@ got=$(
 	"(expected status 0 and $(printf %q "$exp")," \
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
 
+# The same must work when xtrace is enabled and PS4 expands variables: the
+# prompt expansion must not interfere with restoring saved compound array
+# members in virtual subshells.
+exp='five four three two one'
+got=$(
+	{
+		PS4='+ [${SECONDS}${RANDOM}${LINENO}${.sh.pid}${.sh.subshell}${PPID}] '
+		set -x
+		compound -a tarr
+		tarr[1].text=one
+		(
+			unset tarr
+			compound -a tarr
+			tarr[1].text=two
+			(
+				unset tarr
+				compound -a tarr
+				tarr[1].text=three
+				(
+					unset tarr
+					compound -a tarr
+					tarr[1].text=four
+					(
+						unset tarr
+						compound -a tarr
+						tarr[1].text=five
+						print -rn -- "${tarr[1].text} "
+					)
+					print -rn -- "${tarr[1].text} "
+				)
+				print -rn -- "${tarr[1].text} "
+			)
+			print -rn -- "${tarr[1].text} "
+		)
+		print -r -- "${tarr[1].text}"
+	} 2>/dev/null
+)
+[[ e=$? -eq 0 && $got == "$exp" ]] || err_exit 'compound array value lost after unset with xtrace enabled' \
+	"(expected status 0 and $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
+
 # ======
 # Multidimensional associative arrays shouldn't be created with an extra 0 element
 unset foo
