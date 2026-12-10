@@ -485,7 +485,12 @@ trap 'kill $sleep_pid; while kill -9 $pid; do :; done 2>/dev/null; trap - INT; k
 sleep_pid=$!
 "$SHELL" "$tmp/paths-dir-crash/run.sh" >$ofile 2>&1 &
 pid=$!
-{ wait $pid; } 2>>$ofile
+if	[[ -o xtrace ]]
+then	set +x  # 'set +x' is not traced itself
+	{ wait $pid; } 2>>$ofile
+	set -x
+else	{ wait $pid; } 2>>$ofile
+fi
 e=$?
 trap - TERM INT
 [[ $sleep_pid ]] && kill $sleep_pid

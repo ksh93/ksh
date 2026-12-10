@@ -732,7 +732,7 @@ got=$("$SHELL" -c 'print $-')
 
 # ======
 # ++foo should turn off foo and not produce incorrect behaviour
-got=$(set -o posix; set ++posix 2>&1; [[ -o posix ]])
+got=$(set -o posix; set +x; set ++posix 2>&1; [[ -o posix ]])
 [[ e=$? -eq 1 && -z $got ]] || err_exit "set ++posix does not turn off --posix (got status $e and output $(printf %q "$got"))"
 exp=': unknown option'
 got=$(set ++nonexistent 2>&1)

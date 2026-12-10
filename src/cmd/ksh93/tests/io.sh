@@ -1273,6 +1273,7 @@ exp=$'foobar\nfoobar\nabcdefghijk'
 exp2=$'foobar\nabcdefghijk\nfoobar'
 for ((i=0; i<20; i++))
 do	got=$(
+		set +x
 		{
 			{
 				print foobar > ${FDFS[fdfs].dir}/2
@@ -1288,6 +1289,7 @@ done
 # without a pipe, the output order is fixed
 unset failed
 got=$(
+	set +x
 	{
 		print foobar > ${FDFS[fdfs].dir}/2
 		print abcdefghijk
@@ -1298,7 +1300,7 @@ exp=$'foobar\nabcdefghijk\nfoobar'
 [[ $got == "$exp" ]] || err_exit "bug 975, redirect to ${FDFS[fdfs].dir}/N in comsub" \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 # the comsub output file is not a user file: no noclobber error for it
-got=$(set -C; { print -n ok > ${FDFS[fdfs].dir}/2; } 2>&1)
+got=$(set -C +x; { print -n ok > ${FDFS[fdfs].dir}/2; } 2>&1)
 exp=ok
 [[ $got == "$exp" ]] || err_exit "bug 975, redirect to ${FDFS[fdfs].dir}/N with noclobber" \
 	"(expected '$exp', got '$got')"
