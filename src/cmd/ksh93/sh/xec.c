@@ -1375,7 +1375,6 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					Namval_t	*nodep;
 					struct Namref	*nrp;
 					int		mode = 0;
-					struct slnod *slp;
 					if(!np->nvalue)
 					{
 						indx = path_search(com0,NULL,0);
@@ -1403,11 +1402,6 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 							goto setexit;
 						}
 					}
-					/* increase refcnt for unset */
-					slp = np->nvmeta;
-					sh_funstaks(slp->slchild,1);
-					if(slp->slptr)
-						stklink(slp->slptr);
 					if(nq)
 					{
 						Namval_t *mp = NULL;
@@ -1462,10 +1456,6 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 						sh.invoc_local--;
 					if(nq)
 						unset_instance(nodep,nrp,mode);
-					/* release the execution-time references; keep slptr for the function */
-					sh_funstaks(slp->slchild,-2);
-					if(slp->slptr)
-						stkclose(slp->slptr);
 					if(jmpval > SH_JMPFUN || (io && jmpval > SH_JMPIO))
 						siglongjmp(*sh.jmplist,jmpval);
 					goto setexit;
@@ -3315,9 +3305,12 @@ static void sh_funct(Namval_t *np,int argn, char *argv[],struct argnod *envlist,
 {
 	struct Ufunction *rp = np->nvalue;
 	struct funenv	fun;
+	struct slnod	*slp = np->nvmeta;
+	struct checkpt	*chkp = stkalloc(sh.stk,sizeof(struct checkpt));
 	char		*fname = nv_getval(SH_FUNNAMENOD);
 	pid_t		pipepid = sh.pipepid;
 	Dt_t		*save_fifo_tree = sh.fifo_tree;
+	int		jmpval;
 	sh.fifo_tree = NULL;
 	sh.pipepid = 0;
 	sh_stats(STAT_FUNCT);
@@ -3329,11 +3322,25 @@ static void sh_funct(Namval_t *np,int argn, char *argv[],struct argnod *envlist,
 	fun.env = envlist;
 	fun.node = np;
 	fun.nref = NULL;
-	sh_funscope(argn,argv,NULL,&fun,execflg);
-	sh.last_root = nv_dict(DOTSHNOD);
-	nv_putval(SH_FUNNAMENOD,fname,NV_NOFREE);
-	nv_putval(SH_PATHNAMENOD,sh.st.filename,NV_NOFREE);
-	sh.pipepid = pipepid;
+	/* increase refcnt for unset; released below */
+	if(slp)
+	{
+		sh_funstaks(slp->slchild,1);
+		if(slp->slptr)
+			stklink(slp->slptr);
+	}
+	sh_pushcontext(chkp,SH_JMPFUN);
+	jmpval = sigsetjmp(chkp->buff,0);
+	if(jmpval == 0)
+		sh_funscope(argn,argv,NULL,&fun,execflg);
+	sh_popcontext(chkp);
+	/* release the execution-time references and running count */
+	if(slp)
+	{
+		sh_funstaks(slp->slchild,-2);
+		if(slp->slptr)
+			stkclose(slp->slptr);
+	}
 	if(rp = np->nvalue)
 	{
 		rp->running -= 2;
@@ -3343,8 +3350,14 @@ static void sh_funct(Namval_t *np,int argn, char *argv[],struct argnod *envlist,
 			nv_unset(np, NV_RDONLY);
 		}
 	}
+	sh.last_root = nv_dict(DOTSHNOD);
+	nv_putval(SH_FUNNAMENOD,fname,NV_NOFREE);
+	nv_putval(SH_PATHNAMENOD,sh.st.filename,NV_NOFREE);
+	sh.pipepid = pipepid;
 	fifo_cleanup();
 	sh.fifo_tree = save_fifo_tree;
+	if(jmpval)
+		siglongjmp(*sh.jmplist,jmpval);
 }
 
 /*
