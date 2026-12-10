@@ -398,7 +398,7 @@ TEST	title='function call via autoload in command substitution'
 	autoload func1
 DO
 	a=`func1`
-DONE
+DONE; unset FPATH
 
 # ======
 
