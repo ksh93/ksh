@@ -44,7 +44,7 @@ int ast_close(int fd)
 
 	r = posix_close(fd, 0);
 
-#elif defined(hpux) || defined(__hpux) || defined(__QNX__)
+#elif defined(__QNX__)
 
 	/*
 	 * HP-UX: "[EINTR] An attempt to close a slow device or connection or
