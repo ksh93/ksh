@@ -131,6 +131,12 @@ size_t path_expand(const char *pattern, struct argnod **arghead, int musttrim)
 	}
 	if(gp->gl_list)
 		*arghead = (struct argnod*)gp->gl_list;
+	/*
+	 * The glob_t lives on the stack and GLOB_DISC leaves the compiled
+	 * FIGNORE regexes in place, so release them; globfree() does not free
+	 * the match list, which is allocated on the shell stack.
+	 */
+	globfree(gp);
 	return gp->gl_pathc+extra;
 }
 
