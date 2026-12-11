@@ -83,14 +83,14 @@ static void free_vdisc(Namval_t *np)
  * discard path cannot rely on that function to free the array storage, so
  * do the equivalent teardown here before releasing the discipline.
  */
-static void free_adisc(Namval_t *np)
+void nv_freearray(Namval_t *np)
 {
 	Namfun_t *fp;
 	Namarr_t *ap;
 	if((fp = nv_hasdisc(np,&array_disc)))
 	{
 		ap = (Namarr_t*)fp;
-		if(array_assoc(ap))
+		if(nv_isarray(np) && array_assoc(ap))
 		{
 			while(nv_associative(np,NULL,NV_ANEXT))
 				nv_associative(np,NULL,NV_ADELETE);
@@ -2143,7 +2143,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			nv_unset(ap->cur,NV_RDONLY);
 			free_vdisc(ap->cur);
 			if(delflags)
-				free_adisc(ap->cur);
+				nv_freearray(ap->cur);
 			nv_delete(ap->cur,ap->header.table,delflags);
 			ap->cur = NULL;
 		}
@@ -2203,7 +2203,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 						nv_unset(mp,NV_RDONLY);
 						free_vdisc(mp);
 						if(delflags)
-							free_adisc(mp);
+							nv_freearray(mp);
 						nv_delete(mp,ap->header.table,delflags);
 					}
 					ap->header.nelem = 0;

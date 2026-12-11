@@ -1458,12 +1458,23 @@ struct adata
 	Namval_t	*tp;
 	char		*mapname;
 	char		**argnam;
+	Namval_t	*deleted;	/* functions removed by delete_fun(), freed after the scan */
 };
 
 static void delete_fun(Namval_t *np, void *data)
 {
-	NOT_USED(data);
+	struct adata *ap = (struct adata*)data;
+	struct Ufunction *rp = is_afunction(np) ? np->nvalue : NULL;
+	if(rp && rp->running)
+	{
+		/* A running function's definition must be preserved */
+		nv_delete(np,sh.fun_tree,NV_NOFREE);
+		return;
+	}
+	nv_unset(np,NV_RDONLY);
 	nv_delete(np,sh.fun_tree,NV_NOFREE);
+	np->nvmeta = (Namval_t*)ap->deleted;
+	ap->deleted = np;
 }
 
 static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* fp)
@@ -1493,11 +1504,18 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 	memset(&data,0,sizeof(data));
 	data.mapname = nv_name(np);
 	nv_scan(sh.fun_tree,delete_fun,&data,NV_FUNCTION,NV_FUNCTION|NV_NOSCOPE);
+	/* Free the function nodes after nv_scan() is done iterating the tree */
+	for(mp = data.deleted; mp; mp = nq)
+	{
+		nq = (Namval_t*)mp->nvmeta;
+		free(mp);
+	}
 	dtview(root,NULL);
 	for(mp=(Namval_t*)dtfirst(root);mp;mp=nq)
 	{
 		nv_unset(mp,flags);
 		nq = (Namval_t*)dtnext(root,mp);
+		nv_freearray(mp);
 		dtdelete(root,mp);
 		if(!nv_ispredef(mp))
 			free(mp);
