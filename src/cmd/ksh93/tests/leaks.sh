@@ -328,6 +328,15 @@ DO
 	state=$(_comsub_unset_array_element)
 DONE
 
+TEST	title='nested associative array in function called by command substitution'
+	function _comsub_nested_assoc_array
+	{
+		typeset -A a=( [key1]=( [key2]=val2 ) )
+	}
+DO
+	state=$(_comsub_nested_assoc_array)
+DONE
+
 # ======
 # Memory leak in typeset (Red Hat #1036470)
 # Fix based on: https://src.fedoraproject.org/rpms/ksh/blob/642af4d6/f/ksh-20120801-memlik3.patch
