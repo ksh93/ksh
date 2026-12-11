@@ -337,6 +337,11 @@ DO
 	state=$(_comsub_nested_assoc_array)
 DONE
 
+TEST	title='redeclaring associative array in command substitution'
+DO
+	state=$(typeset -A leakarr=( [a]=AAAA ); typeset -A leakarr=( [a]=7 ))
+DONE
+
 # ======
 # Memory leak in typeset (Red Hat #1036470)
 # Fix based on: https://src.fedoraproject.org/rpms/ksh/blob/642af4d6/f/ksh-20120801-memlik3.patch
