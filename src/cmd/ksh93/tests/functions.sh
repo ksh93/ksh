@@ -1148,7 +1148,7 @@ foo
 
 function gosleep
 {
-	"$bin_sleep" 1
+	"$binsleep" 1
 }
 x=$(
 	ulimit -t unlimited 2>/dev/null 	# fork this subshell
@@ -1158,7 +1158,7 @@ x=$(
 		# kill 'gosleep' by getting the PIDs that have $mysubpid as their parent PID
 		# (which includes this background process itself, but that's fine as we're invoking external 'kill')
 		pids=$(UNIX95=1 ps -o ppid= -o pid= 2>/dev/null | awk -v p=$mysubpid '$1==p { print $2 }')
-		[[ -n $pids ]] && "$bin_kill" $pids
+		[[ -n $pids ]] && "$binkill" $pids
 	) &
 	gosleep 2> /dev/null
 	print ok

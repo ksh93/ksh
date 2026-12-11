@@ -2074,6 +2074,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 	    case NV_ADELETE:
 		if(ap->cur)
 		{
+			nvflag_t	delflags = 0;
 			if(!nv_isattr(ap->cur,NV_NOCOUNT)
 			&& (!ap->header.scope || (Dt_t*)ap->header.scope==ap->header.table || !nv_search(ap->cur->nvname,(Dt_t*)ap->header.scope,0)))
 				ap->header.nelem--;
@@ -2083,9 +2084,16 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			 */
 			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
 				array_scanprep(ap->cur);
+			/*
+			 * An element created in a virtual subshell does not exist in
+			 * the parent, so its saved copy does not need to be restored.
+			 * Discard it and free the live node.
+			 */
+			if(sh.subshell && !sh.subshare && sh_issavednew(ap->cur))
+				delflags = NV_TABLE;
 			nv_unset(ap->cur,NV_RDONLY);
 			free_vdisc(ap->cur);
-			nv_delete(ap->cur,ap->header.table,0);
+			nv_delete(ap->cur,ap->header.table,delflags);
 			ap->cur = NULL;
 		}
 		return ap;
@@ -2129,9 +2137,16 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					Namval_t *mp;
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
+						nvflag_t	delflags = 0;
+						/*
+						 * As in NV_ADELETE: an element created in this virtual
+						 * subshell has no parent copy to restore.
+						 */
+						if(sh.subshell && !sh.subshare && sh_issavednew(mp))
+							delflags = NV_TABLE;
 						nv_unset(mp,NV_RDONLY);
 						free_vdisc(mp);
-						nv_delete(mp,ap->header.table,0);
+						nv_delete(mp,ap->header.table,delflags);
 					}
 					ap->header.nelem = 0;
 					dtclose(ap->header.table);

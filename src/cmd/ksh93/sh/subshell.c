@@ -714,6 +714,23 @@ int nv_subsaved(Namval_t *np, nvflag_t flags)
 }
 
 /*
+ * Return true if <np> was created in a virtual subshell: its saved copy then
+ * has the Empty value marker that sh_assignok() sets for a new node and no
+ * value discipline. Such a node does not exist in the parent, so its saved
+ * copy does not need to be restored and may be discarded.
+ */
+int sh_issavednew(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+		for(lp = sp->svar; lp; lp = lp->next)
+			if(lp->node==np)
+				return ((Namval_t*)&lp->dict)->nvalue==Empty && !((Namval_t*)&lp->dict)->nvfun;
+	return 0;
+}
+
+/*
  * Save the current $RANDOM seed and state, then reseed $RANDOM.
  */
 void sh_save_rand_seed(struct rand *rp, int reseed)
