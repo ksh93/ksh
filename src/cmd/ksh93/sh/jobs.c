@@ -581,9 +581,16 @@ void job_init_tty(void)
 	/* job_init_tty() may be called from applyopts() before job_init() */
 	if(job.mypgid <= 0)
 		job.mypgid = getpgrp();
-	/* Refuse to grab control of the terminal if we're not the process group leader */
+	/*
+	 * If we are not the process group leader, only an interactive shell that
+	 * is already in the foreground may initialise terminal job control.
+	 */
 	if(job.mypgid != sh.pid)
-		return;
+	{
+		job.mytgid = tcgetpgrp(JOBTTY);
+		if(!sh_isoption(SH_INTERACTIVE) || job.mytgid <= 0 || job.mytgid != job.mypgid)
+			return;
+	}
 	possible = (setpgid(0,job.mypgid) >= 0) || errno==EPERM;
 	if(!possible)
 		return;
@@ -602,6 +609,9 @@ void job_init_tty(void)
 			return;
 		}
 	}
+	/* If we joined the parent's process group, move to our own */
+	if(job.mypgid != sh.pid)
+		setpgid(0,sh.pid);
 	job.mypid = sh.pid;
 #if defined(SA_NOCLDSTOP) || defined(SA_NOCLDWAIT)
 #   	if !defined(SA_NOCLDSTOP)
