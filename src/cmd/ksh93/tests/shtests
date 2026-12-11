@@ -28,7 +28,7 @@ valgrindflags='--xml=yes --log-file=/dev/null --track-origins=yes --read-var-inf
 
 USAGE=$'
 [-s8?
-@(#)$Id: shtests (ksh 93u+m) 2026-11-24 $
+@(#)$Id: shtests (ksh 93u+m) 2026-12-11 $
 ]
 [-author?David Korn <dgk@research.att.com>]
 [-author?Glenn Fowler <gsf@research.att.com>]
@@ -51,6 +51,14 @@ USAGE=$'
 [c:compile?Run test scripts using \bshcomp\b(1).]
 [d:debug?Enable \bshtests\b execution trace.]
 [k:keep?Keep temporary files after test run; shtests will report the location.]
+[L:lsan|leaksanitizer?Allow AddressSanitizer (ASan)-enabled builds (i.e.,
+    those compiled with \b-fsanitize=address\b in \bCCFLAGS\b) to run with
+    LeakSanitizer (LSan) where available. Any memory leaks detected show up in
+    the output or indirectly in test failures. This is \avery\a slow and
+    timing-dependent tests are expected to fail. This option has no effect
+    on non-ASan builds. For ASan builds, ksh will append \bdetect_leaks=0\b to
+    the \bASAN_OPTIONS\b environment variable before running the tests unless
+    this option is given.]
 [l:locale?Disable \b--utf8\b and run the \b--posix\b and \b--compile\b
     tests, if enabled, in the locale of the caller. However, for locales
     where \b.\b is not the radix point, \bLC_NUMERIC\b is set to \bC\b
@@ -193,6 +201,7 @@ redirect 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-  # in case of unwanted inherited ope
 
 integer compile=-1 posix=-1 utf8=-1
 integer debug=0 keep=0 locale=0 time=1
+integer leaksan=0
 
 while	getopts -a $command "$USAGE" OPT
 do	case $OPT in
@@ -204,6 +213,8 @@ do	case $OPT in
 	d)	debug=$OPTARG
 		;;
 	k)	keep=$OPTARG
+		;;
+	L)	leaksan=$OPTARG
 		;;
 	l)	locale=$OPTARG
 		;;
@@ -302,8 +313,10 @@ fi
 # if compiled with AddressSanitizer (ASan), certain tests are expected to fail
 grep -q __asan_init "$SHELL"
 export SHELL_ASAN=$(( ! $? ))
-if	((SHELL_ASAN))
-then	export ASAN_OPTIONS=detect_leaks=0   # LeakSanitizer does not play well with the tests
+if	((SHELL_ASAN && !leaksan))
+then	# LeakSanitizer does not play well with the tests
+	[[ :${ASAN_OPTIONS-}: == *:detect_leaks=0:* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}detect_leaks=0
+	export ASAN_OPTIONS
 fi
 
 # same for UndefinedBehaviorSanitizer (UBSan)

@@ -1161,10 +1161,7 @@ else
 	exit 0
 fi
 EOF
-if	((SHELL_ASAN))
-then	warning 'skipping sleep -s timing test under ASan'
-else	"$SHELL" -i "$sleepsig" 2> /dev/null || err_exit "'sleep -s' doesn't work with intervals of more than 30 seconds"
-fi
+"$SHELL" -i "$sleepsig" 2> /dev/null || err_exit "'sleep -s' doesn't work with intervals of more than 30 seconds"
 fi # !SHOPT_SCRIPTONLY
 
 # ======
@@ -1268,9 +1265,7 @@ function test_usage
 # ======
 # The 'alarm' builtin could make 'read' crash due to IFS table corruption caused by unsafe asynchronous execution.
 # https://bugzilla.redhat.com/1176670
-if	((SHELL_ASAN))
-then	warning 'skipping alarm tests under ASan'
-elif	(builtin alarm) 2>/dev/null
+if	(builtin alarm) 2>/dev/null
 then	got=$( { "$SHELL" -c '
 		typeset -sui i=0
 		builtin alarm
