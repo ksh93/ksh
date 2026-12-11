@@ -1062,5 +1062,11 @@ DO
 	)
 DONE
 
+TEST	title='pathname expansion with FIGNORE'
+	FIGNORE='*.nonexistent'
+DO
+	: /dev/nul?
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))
