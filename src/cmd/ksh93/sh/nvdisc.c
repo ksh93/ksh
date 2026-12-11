@@ -266,6 +266,13 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 		/* ...however, do propagate the unset to other disciplines on the list to avoid a memory leak */
 		if(handle->next)
 			nv_putv(np,NULL,flags|NV_RDONLY,handle);
+		else
+		{
+			/* no further disciplines: free the value without running the user discipline */
+			nv_local = 1;
+			nv_unset(np, flags&(NV_RDONLY|NV_EXPORT));
+			nv_local = 0;
+		}
 		return;
 	}
 	bp = block_info(np, &block);
