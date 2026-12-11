@@ -731,6 +731,22 @@ int sh_issavednew(Namval_t *np)
 }
 
 /*
+ * Return true if the array node <np> was created in a virtual subshell: its
+ * saved copy then has the Empty value marker. Unlike sh_issavednew(), this
+ * ignores value disciplines, as an array node carries an array discipline.
+ */
+int sh_issavednewarray(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+		for(lp = sp->svar; lp; lp = lp->next)
+			if(lp->node==np)
+				return ((Namval_t*)&lp->dict)->nvalue==Empty;
+	return 0;
+}
+
+/*
  * Save the current $RANDOM seed and state, then reseed $RANDOM.
  */
 void sh_save_rand_seed(struct rand *rp, int reseed)

@@ -56,6 +56,7 @@ struct Deferred
 };
 static struct Deferred	*deferred;
 static void array_scanprep(Namval_t*);
+static const Namdisc_t	array_disc;
 
 void nv_deferfree(Dt_t *table)
 {
@@ -74,6 +75,30 @@ static void free_vdisc(Namval_t *np)
 	Namfun_t *fp;
 	if((fp = nv_isvtree(np)) && nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
 		free(fp);
+}
+
+/*
+ * Tear down and free an array value discipline left attached to a node that
+ * is being discarded together with its saved copy. Unlike nv_delete(), the
+ * discard path cannot rely on that function to free the array storage, so
+ * do the equivalent teardown here before releasing the discipline.
+ */
+static void free_adisc(Namval_t *np)
+{
+	Namfun_t *fp;
+	Namarr_t *ap;
+	if((fp = nv_hasdisc(np,&array_disc)))
+	{
+		ap = (Namarr_t*)fp;
+		if(array_assoc(ap))
+		{
+			while(nv_associative(np,NULL,NV_ANEXT))
+				nv_associative(np,NULL,NV_ADELETE);
+			nv_associative(np,NULL,NV_AFREE);
+		}
+		if(nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
+			free(fp);
+	}
 }
 
 static void free_deferred_table(Dt_t *table)
@@ -2104,12 +2129,21 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			/*
 			 * An element created in a virtual subshell does not exist in
 			 * the parent, so its saved copy does not need to be restored.
-			 * Discard it and free the live node.
+			 * Discard it and free the live node. Clear NV_NOFREE too so the
+			 * element's scalar value is freed, but only if the array itself
+			 * is also new in this subshell; otherwise a saved copy may share
+			 * the value and free it again later.
 			 */
 			if(sh.subshell && !sh.subshare && sh_issavednew(ap->cur))
+			{
 				delflags = NV_TABLE;
+				if(!ap->header.scope && sh_issavednewarray(np))
+					nv_offattr(ap->cur,NV_NOFREE);
+			}
 			nv_unset(ap->cur,NV_RDONLY);
 			free_vdisc(ap->cur);
+			if(delflags)
+				free_adisc(ap->cur);
 			nv_delete(ap->cur,ap->header.table,delflags);
 			ap->cur = NULL;
 		}
@@ -2151,7 +2185,8 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					nv_deferfree(ap->header.table);
 				else
 				{
-					Namval_t *mp;
+					Namval_t	*mp;
+					int		newarray = sh.subshell && !sh.subshare && sh_issavednewarray(np);
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
 						nvflag_t	delflags = 0;
@@ -2160,9 +2195,15 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 						 * subshell has no parent copy to restore.
 						 */
 						if(sh.subshell && !sh.subshare && sh_issavednew(mp))
+						{
 							delflags = NV_TABLE;
+							if(newarray)
+								nv_offattr(mp,NV_NOFREE);
+						}
 						nv_unset(mp,NV_RDONLY);
 						free_vdisc(mp);
+						if(delflags)
+							free_adisc(mp);
 						nv_delete(mp,ap->header.table,delflags);
 					}
 					ap->header.nelem = 0;
