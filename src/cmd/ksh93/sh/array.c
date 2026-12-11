@@ -2137,8 +2137,7 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			if(sh.subshell && !sh.subshare && sh_issavednew(ap->cur))
 			{
 				delflags = NV_TABLE;
-				if(!ap->header.scope && sh_issavednewarray(np))
-					nv_offattr(ap->cur,NV_NOFREE);
+				nv_offattr(ap->cur,NV_NOFREE);
 			}
 			nv_unset(ap->cur,NV_RDONLY);
 			free_vdisc(ap->cur);
