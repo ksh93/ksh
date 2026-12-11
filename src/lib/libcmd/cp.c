@@ -199,11 +199,6 @@ outofmemory(State_t *state)
 {
 	if (state)
 	{
-		if (state->path)
-		{
-			free(state->path);
-			state->path = NULL;
-		}
 		if (state->context)
 			state->context->ptr = NULL;
 		free(state);
@@ -216,13 +211,22 @@ static void
 grow_path(State_t *state, size_t len)
 {
 	char	*tmp;
+	size_t	oldsize;
 
 	if (state->pathsiz >= state->postsiz + len)
 		return;
+	/*
+	 * The path buffer is allocated on the AST stack, which is trimmed at
+	 * the end of each command, so it does not need to be freed and cannot
+	 * be leaked when the shell exits.
+	 */
+	oldsize = state->pathsiz;
 	state->pathsiz = roundof(state->postsiz + 2, PATH_CHUNK);
-	tmp = realloc(state->path, state->pathsiz);
+	tmp = stkalloc(stkstd, state->pathsiz);
 	if (!tmp)
 		outofmemory(state);
+	if (state->path && oldsize)
+		memcpy(tmp, state->path, oldsize < state->pathsiz ? oldsize : state->pathsiz);
 	state->path = tmp;
 }
 
@@ -739,6 +743,9 @@ b_cp(int argc, char** argv, Shbltin_t* context)
 	else
 		memset(state, 0, offsetof(State_t, INITSTATE));
 	state->context = context;
+	/* state->path points into the AST stack, which is trimmed per command */
+	state->path = NULL;
+	state->pathsiz = 0;
 	state->presiz = -1;
 	backup_type = NULL;
 	FTS_flags = FTS_NOCHDIR|FTS_NOSEEDOTDIR;
