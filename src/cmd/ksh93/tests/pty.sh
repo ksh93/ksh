@@ -2099,6 +2099,20 @@ r ^:test-2: echo still live\r?\n$
 r ^still live\r?\n$
 !
 
+tst $LINENO <<"!"
+L monitor mode re-enabled in subshell
+
+p :test-1:
+# the ':' commands defeat last-command optimisation for subshell and script
+w print $'set -m\\n(\\ncommand -xp true\\nset -m\\ncommand -xp true\\n:\\n)\\n:' >hangscript
+r .*hangscript\r?\n$
+p :test-2:
+w "$SHELL" hangscript; echo SCRIPT_DONE
+r .*hangscript.*\r?\n$
+r SCRIPT_DONE\r?\n$
+p :test-3:
+!
+
 # ^^^^^^ ADD NEW TESTS ABOVE THIS LINE ^^^^^^
 
 # Check results of parallel tests
