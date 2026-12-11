@@ -2,6 +2,15 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-11:
+
+- Fixed a job control regression occurring at least on macOS, introduced on
+  2026-12-10, where an interactive shell that was not yet a process group
+  leader refused to initialise terminal job control. Launching external
+  commands such as editors or bash could then hang indefinitely. Foreground
+  interactive shells now initialise job control normally, while noninteractive
+  and non-foreground shells still do not take over the terminal.
+
 2026-12-10:
 
 - Fixed a job control bug where a background shell processes with the -m
