@@ -1068,5 +1068,11 @@ DO
 	: /dev/nul?
 DONE
 
+TEST	title='fixed-size binary read into a preallocated variable'
+	typeset -b -Z1000 binread
+DO
+	read -N1000 binread < /dev/zero
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))

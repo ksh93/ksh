@@ -230,6 +230,7 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 	ptrdiff_t		rel;
 	int			array_index = 0;
 	void			*volatile timeslot = NULL;
+	char			*volatile heapbuf = NULL;	/* allocated read buffer, freed after a timeout longjmp */
 	int			jmpval=0;
 	int			binary;
 	nvflag_t		oflags=NV_VARNAME;
@@ -372,6 +373,7 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 		if((c=size)>=(ssize_t)sizeof(buf))
 		{
 			var = (char*)sh_malloc((size_t)(c+1));
+			heapbuf = var;
 			end = var + c;
 		}
 		else
@@ -440,6 +442,7 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 						}
 						else
 							var = sh_newof(var, char, (size_t)m, 1);
+						heapbuf = var;
 						end = var + m;
 						cur = var + cx;
 						up = var + ux;
@@ -491,12 +494,21 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 			int optimize = 1;
 #endif
 			if(optimize && c==size && np->nvalue && !nv_isarray(np))
+			{
 				memcpy(np->nvalue,var,(size_t)c);
+				if(var!=buf)
+				{
+					heapbuf = NULL;
+					free(var);
+				}
+			}
 			else
 			{
 				Namval_t *mp;
 				if(var==buf)
 					var = sh_memdup(var,(size_t)c+1);
+				else
+					heapbuf = NULL;	/* nv_putval() takes ownership */
 				nv_putval(np,var,NV_RAW);
 				nv_setsize(np,(size_t)c);
 				if(!nv_isattr(np,NV_MINIMAL|NV_EXPORT) && (mp = np->nvmeta))
@@ -507,7 +519,10 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 		{
 			nv_putval(np,var,0);
 			if(var!=buf)
+			{
+				heapbuf = NULL;
 				free(var);
+			}
 		}
 		goto done;
 	}
@@ -842,6 +857,11 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 		}
 	}
 done:
+	if(heapbuf)
+	{
+		free(heapbuf);
+		heapbuf = NULL;
+	}
 	sh.readavail = 0;
 	if(timeslot)
 		sh_timerdel((void*)timeslot);
