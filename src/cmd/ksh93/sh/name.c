@@ -1816,6 +1816,12 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 		*vpp = NULL;
 	if(nv_isattr(np,NV_INTEGER))
 	{
+		/*
+		 * A new numeric value may be allocated below. NV_NOFREE only
+		 * applies to the old value, so clear it before allocating.
+		 */
+		if(!*vpp)
+			nv_offattr(np,NV_NOFREE);
 		if(nv_isattr(np, NV_DOUBLE) == NV_DOUBLE)
 		{
 			if(nv_isattr(np, NV_LONG) && sizeof(double)<sizeof(Sfdouble_t))
