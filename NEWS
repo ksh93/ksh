@@ -11,6 +11,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   interactive shells now initialise job control normally, while noninteractive
   and non-foreground shells still do not take over the terminal.
 
+- Fixed a hang in scripts that use set -m again in a subshell after enabling
+  monitor mode in the main script. The signal dispositions needed for tty job
+  control were not restored, so an external command could be stopped before
+  exec while its parent waited for it indefinitely.
+
 2026-12-10:
 
 - Fixed a job control bug where a background shell processes with the -m

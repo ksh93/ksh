@@ -404,7 +404,13 @@ static void applyopts(Shopt_t newflags)
 	{
 		sh_onstate(SH_MONITOR);
 		if(job.inited)
+		{
 			job.jobcontrol = 1;
+			signal(SIGTTIN,SIG_IGN);
+			signal(SIGTTOU,SIG_IGN);
+			if(sh_isoption(SH_INTERACTIVE))
+				signal(SIGTSTP,sh_fault);
+		}
 		else
 			job_init_tty();
 	}
