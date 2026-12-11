@@ -675,7 +675,24 @@ int nv_arraysettype(Namval_t *np, Namval_t *tp, const char *sub, nvflag_t flags)
 		if(!nv_isattr(np,NV_RDONLY))
 			nv_offattr(nq,NV_RDONLY);
 		if(saved_value)
+		{
+			/*
+			 * nv_putval() exits on an invalid value, so release the replaced
+			 * scalar value first. If the value to be validated is that same
+			 * allocation, preserve it on the AST stack, where it is freed on
+			 * exit, for the validation and error message.
+			 */
+			if(saved_value==(char*)oldvalue)
+				saved_value = stkcopy(sh.stk,saved_value);
+			if(nq->nvalue==oldvalue)
+				nq->nvalue = NULL;
+			if(oldvalue && oldvalue!=Empty && oldvalue!=AltEmpty)
+			{
+				free(oldvalue);
+				oldvalue = NULL;
+			}
 			nv_putval(nq,saved_value,0);
+		}
 		if(oldvalue && oldvalue!=Empty && oldvalue!=AltEmpty)
 			free(oldvalue);
 		ap->flags |= ARRAY_SCAN;
