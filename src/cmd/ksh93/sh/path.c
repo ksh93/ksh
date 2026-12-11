@@ -593,8 +593,11 @@ static void funload(int fno, const char *name)
 	loopdetect_tree = sh_subloopdetecttree(1);
 	if(nv_search(pname,loopdetect_tree,0))
 	{
-		dtclear(loopdetect_tree);
-		errormsg(SH_DICT,ERROR_exit(ERROR_NOEXEC),"autoload loop: %s in %s",name,pname);
+		/* errormsg does not return; use a stack copy so pname can be freed */
+		char *loopname = stkcopy(sh.stk,pname);
+		sh_close(fno);
+		free(pname);
+		errormsg(SH_DICT,ERROR_exit(ERROR_NOEXEC),"autoload loop: %s in %s",name,loopname);
 		UNREACHABLE();
 	}
 	np_loopdetect = nv_search(pname,loopdetect_tree,NV_ADD|NV_NOSCOPE);

@@ -414,6 +414,16 @@ DO
 	a=`func1`
 DONE; unset FPATH
 
+# A function autoload loop used to leak the function file path name and the
+# loop detection tree nodes. https://github.com/ksh93/ksh/issues/136
+TEST	title='function autoload loop detection'
+	mkdir $tmp/autoload-loop
+	print self >$tmp/autoload-loop/self
+DO
+	(FPATH=$tmp/autoload-loop; self) 2>/dev/null
+DONE
+rm -rf $tmp/autoload-loop
+
 # ======
 
 # add some random utilities to the hash table to detect memory leak on hash table reset when changing PATH
