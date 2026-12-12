@@ -1540,6 +1540,15 @@ void sh_reinit(void)
 	sh_sigreset(0);
 	free(sh.st.filename);	/* allocated by sh_main() or a previous sh_reinit() */
 	sh.st.filename = sh_strdup(sh.lastarg);
+	/*
+	 * Free the old $_ value. env_init() below re-imports $_ but cannot free
+	 * the old value, as it is imported with NV_NOFREE. Do not free it if it
+	 * points to the static last-argument buffer.
+	 */
+	if(sh.lastarg && !nv_isattr(L_ARGNOD,NV_NOFREE))
+		free(sh.lastarg);
+	sh.lastarg = NULL;
+	nv_offattr(L_ARGNOD,NV_NOFREE);
 	nv_delete(NULL, NULL, 0);
 	job.exitval = NULL;
 	sh.inpipe = sh.outpipe = NULL;
@@ -1632,6 +1641,11 @@ void sh_reinit(void)
 		{
 			nv_unset(np,NV_RDONLY);
 			nv_delete(np,dp,NV_FUNCTION);
+		}
+		else if(!np->nvflag)
+		{
+			/* Invalidated node left over from unsetting a function in a subshell. */
+			nv_delete(np,dp,0);
 		}
 	}
 	/* Release the type definition blocks and delete their nodes */
