@@ -377,6 +377,7 @@ then	export LANG=C.UTF-8
 	got=$(A日本語の変数名=OK ./foo1)
 	[[ $got == "$exp" ]] || err_exit 'importing environment variable with multibyte variable name in script without #! path' \
 		"(expected $(printf %q "$exp"); got $(printf %q "$got"))"
+	unset LANG
 fi
 
 # ======
@@ -485,6 +486,19 @@ got=$(cat issue861.sh | "$SHELL" -n 2>&1)
 [[ e=$? -eq 0 && -z $got ]] || err_exit "issue 861 lexer buffer overflow (script read from stdin pipe)" \
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and output $(printf %q "$got"))"
 unset LC_CTYPE
+
+# ======
+# Buffer underflow in sh_fmtq() due to macOS returning true for isprint(255) in native UTF-8 locales.
+# This crash was only reproducible with an AddressSanitizer build.
+exp=\$\''\x86\u[86]\xf0\x96v\xa7\xb5'\'
+((SHOPT_MULTIBYTE)) && for lc in "${locales[@]}"
+do	[[ $lc =~ \.[Uu][Tt][Ff]-?8$ ]] || continue
+	# The argument uses byte escapes (\xC2\x86) for the valid U+0086 character, because the
+	# $'...' escapes are expanded in the test shell's locale, not in the temporary LC_CTYPE.
+	LC_CTYPE=$lc printf -v got '%q' $'\x86\xC2\x86\xF0\x96\x76\xA7\xB5'
+	[[ $got == "$exp" ]] || err_exit "shell-quoting: invalid UTF-8 characters in native locale $lc" \
+		"(expected $exp; got $got)"
+done
 
 # ======
 exit $((Errors<125?Errors:125))
