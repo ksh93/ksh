@@ -554,6 +554,14 @@ DO
 	(IFS=foobar)
 DONE
 
+TEST	title='function-local SECONDS in command substitutions'
+	function _local_seconds { typeset SECONDS=0; :; }
+DO
+	for ((_n=0; _n<16; _n++))
+	do	x=$(_local_seconds)
+	done
+DONE
+
 # ======
 TEST title='showing --man info'
 DO

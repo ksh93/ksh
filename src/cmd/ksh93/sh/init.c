@@ -593,6 +593,7 @@ static void put_seconds(Namval_t* np,const char *val,nvflag_t flags,Namfun_t *fp
 	}
 	if(!dp)
 	{
+		nv_offattr(np,NV_NOFREE);	/* the new value is owned by this node */
 		nv_setsize(np,3);
 		nv_onattr(np,NV_DOUBLE);
 		dp = np->nvalue = sh_malloc(sizeof(double));
