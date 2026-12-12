@@ -1800,9 +1800,11 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 		if(sp->sfun)
 		{
 			Namval_t *np, *next_np;
+			char save_nv_restore = sh.nv_restore;
 			/* Detach this scope from the unified view. */
 			sh.fun_tree = dtview(sp->sfun,NULL);
 			/* Free all elements of the subshell function table. */
+			sh.nv_restore = 1;	/* do not create a new scope during cleanup */
 			for(np = (Namval_t*)dtfirst(sp->sfun); np; np = next_np)
 			{
 				struct Ufunction *rq = np->nvalue;
@@ -1826,6 +1828,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 					nv_delete(np,sp->sfun,NV_FUNCTION);
 				}
 			}
+			sh.nv_restore = save_nv_restore;
 			if(sh.last_root==sp->sfun)
 				sh.last_root = NULL;
 			dtclose(sp->sfun);
