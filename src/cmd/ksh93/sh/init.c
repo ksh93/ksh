@@ -212,6 +212,7 @@ static int		lctype;
 static size_t		nvars, ncmds;
 static void		env_init(void);
 static Init_t		*nv_init(void);
+static const Namdisc_t	TRANS_disc;
 #if SHOPT_STATS
 static void		stat_init(void);
 #endif
@@ -905,8 +906,10 @@ void sh_setmatch(const char *v, ptrdiff_t vsize, ssize_t nmatch, ssize_t match[]
 	mp->index = index;
 	if(index==0)
 	{
+		Namfun_t *fp, *next;
 		if(mp->nodes)
 		{
+			size_t	nodesize = (size_t)mp->nmatch * (NV_MINSZ + sizeof(void*) + 3);
 			np = nv_namptr(mp->nodes,0);
 			for(i=0; i < mp->nmatch; i++)
 			{
@@ -915,12 +918,43 @@ void sh_setmatch(const char *v, ptrdiff_t vsize, ssize_t nmatch, ssize_t match[]
 					free(np->nvfun);
 					np->nvfun = NULL;
 				}
+				/*
+				 * Free a separately allocated element value, such as one
+				 * transformed by typeset -u/-l. Values stored in the
+				 * match node block itself are freed with it below.
+				 */
+				if(np->nvalue && np->nvalue != Empty && np->nvalue != AltEmpty
+				&& !nv_isattr(np,NV_NOFREE)
+				&& !((char*)np->nvalue >= (char*)mp->nodes && (char*)np->nvalue < (char*)mp->nodes + nodesize))
+					free(np->nvalue);
+				np->nvalue = NULL;
 				np = nv_namptr(np+1,0);
 			}
 			vmfree(mp->vm, mp->nodes);
 			mp->nodes = NULL;
 		}
 		mp->vlen = 0;
+		/*
+		 * Free character mapping disciplines discarded by the reset (e.g. one
+		 * installed by typeset -u/-l on .sh.match). Other disciplines are
+		 * managed by the shell or point into the array storage.
+		 */
+		for(fp = SH_MATCHNOD->nvfun; fp; fp = next)
+		{
+			next = fp->next;
+			if(fp->disc == &TRANS_disc && !(fp->namflags & NAMFUN_NOFREE))
+				free(fp);
+		}
+		/*
+		 * Free a separately allocated value, such as one transformed by
+		 * typeset -u/-l. For an indexed array, nvalue may point into the
+		 * array discipline allocation, which must not be freed separately.
+		 */
+		if(SH_MATCHNOD->nvalue && SH_MATCHNOD->nvalue != Empty && SH_MATCHNOD->nvalue != AltEmpty
+		&& !nv_isattr(SH_MATCHNOD,NV_NOFREE)
+		&& !(ap && (char*)SH_MATCHNOD->nvalue >= (char*)ap
+			&& (char*)SH_MATCHNOD->nvalue < (char*)ap + ap->hdr.dsize))
+			free(SH_MATCHNOD->nvalue);
 		if(ap)
 			free(ap);
 		SH_MATCHNOD->nvalue = NULL;
