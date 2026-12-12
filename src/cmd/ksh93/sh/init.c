@@ -986,6 +986,20 @@ void sh_matchclose(void)
 {
 	Init_t		*ip = sh.init_context;
 	struct match	*mp = &ip->SH_MATCH_init;
+	if(mp->nodes)
+	{
+		Namval_t	*np = nv_namptr(mp->nodes, 0);
+		ssize_t		i;
+		/* free the array storage of each .sh.match[i] child node */
+		for(i = 0; i < mp->nmatch; i++)
+		{
+			if(np->nvfun && np->nvfun != &mp->hdr)
+				free(np->nvfun);
+			np->nvfun = NULL;
+			np = nv_namptr(np + 1, 0);
+		}
+		mp->nodes = NULL;
+	}
 	if(mp->vm)
 	{
 		vmclose(mp->vm);
