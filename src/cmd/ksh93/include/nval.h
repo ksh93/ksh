@@ -304,6 +304,7 @@ extern Namval_t		*nv_create(const char*, Dt_t*, nvflag_t,Namfun_t*);
 extern void		nv_delete(Namval_t*, Dt_t*, nvflag_t);
 extern int		nv_arraycontains(Namval_t*, Namval_t*);
 extern void		nv_arrayclrfree(Namval_t*);
+extern void		nv_arrayfreevalues(Namval_t*, const char*, const char*);
 extern void		nv_savedfree(Namval_t*);
 extern void		nv_deferfree(Dt_t*);
 extern void		nv_deferredfree(void);
