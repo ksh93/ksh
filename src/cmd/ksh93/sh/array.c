@@ -458,6 +458,36 @@ void nv_arrayclrfree(Namval_t *np)
 			array_clrbit(aq->bits,i,ARRAY_NOFREE);
 }
 
+/*
+ * Free the values stored in the element slots of an indexed array, without
+ * freeing the element table itself.
+ *
+ * Slots flagged ARRAY_CHILD hold element node pointers, and slots flagged
+ * ARRAY_NOFREE hold borrowed values; both are left alone. Values pointing
+ * into the [lo,hi) range (for example a vmalloc'd block owned by the caller)
+ * are also left alone.
+ */
+void nv_arrayfreevalues(Namval_t *np, const char *lo, const char *hi)
+{
+	Namarr_t	*ap = nv_arrayptr(np);
+	struct index_array *aq;
+	ssize_t		i;
+	if(!ap || is_associative(ap) || ap->fixed)
+		return;
+	aq = (struct index_array*)ap;
+	for(i=0; i<aq->maxi; i++)
+	{
+		char *vp = (char*)aq->val[i];
+		if(vp && vp!=Empty && vp!=AltEmpty
+		&& !array_isbit(aq->bits,i,ARRAY_CHILD)
+		&& !array_isbit(aq->bits,i,ARRAY_NOFREE)
+		&& !(lo && vp >= lo && vp < hi))
+			free(vp);
+		if(!array_isbit(aq->bits,i,ARRAY_CHILD))
+			aq->val[i] = NULL;
+	}
+}
+
 int nv_arraycontains(Namval_t *pp, Namval_t *mp)
 {
 	Namarr_t *ap = nv_arrayptr(pp);

@@ -930,6 +930,7 @@ void sh_setmatch(const char *v, ptrdiff_t vsize, ssize_t nmatch, ssize_t match[]
 				np->nvalue = NULL;
 				np = nv_namptr(np+1,0);
 			}
+			nv_arrayfreevalues(SH_MATCHNOD, mp->nodes, (char*)mp->nodes + nodesize);
 			vmfree(mp->vm, mp->nodes);
 			mp->nodes = NULL;
 		}
