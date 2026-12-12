@@ -2474,8 +2474,12 @@ static void table_unset(Dt_t *root, nvflag_t flags, Dt_t *oroot)
 			npnext = (Namval_t*)dtnext(root,np);
 			while((nq=npnext) && strncmp(np->nvname,nq->nvname,len)==0 && nq->nvname[len]=='.')
 			{
+				if(nv_arrayptr(nq))
+					nv_putsub(nq,NULL,0,ARRAY_SCAN);
 				nv_unset(nq,flags);
 				npnext = (Namval_t*)dtnext(root,nq);
+				if(nq->nvfun)
+					nv_savedfree(nq);
 				nv_delete(nq,root,NV_TABLE);
 			}
 		}
@@ -2483,6 +2487,8 @@ static void table_unset(Dt_t *root, nvflag_t flags, Dt_t *oroot)
 		if(nv_arrayptr(np))
 			nv_putsub(np,NULL,0,ARRAY_SCAN);
 		nv_unset(np,flags);
+		if(np->nvfun)
+			nv_savedfree(np);
 		nv_delete(np,root,NV_TABLE);
 	}
 }
