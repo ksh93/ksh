@@ -1135,5 +1135,11 @@ DO
 	read -N1000 binread < /dev/zero
 DONE
 
+TEST	title='unsetting a function static variable'
+	function leak_static { integer -S leak_static_v=1; unset leak_static_v; }
+DO
+	leak_static
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))

@@ -1512,7 +1512,19 @@ static int unall(int argc, char **argv, Dt_t *troot)
 				nv_unset(np,0);
 			}
 			if(troot==sh.var_tree && sh.st.real_fun && (dp=sh.var_tree->walk) && dp==sh.st.real_fun->sdict)
-				nv_delete(np,dp,NV_NOFREE);
+			{
+				/*
+				 * Unsetting a static variable removes its node from the
+				 * function's static dictionary, which is shared with the
+				 * parent shell through the function definition. In a
+				 * virtual subshell, fork so the parent's dictionary is
+				 * left intact, and so the node can be freed here instead
+				 * of leaking when the subshell exits.
+				 */
+				if(sh.subshell && !sh.subshare)
+					sh_subfork();
+				nv_delete(np,dp,0);
+			}
 			else if(isfun)
 			{
 				if(troot!=sh.fun_base)
