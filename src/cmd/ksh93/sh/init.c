@@ -1481,8 +1481,22 @@ int nv_ispredef(Namval_t *np)
 #if SHOPT_STATS
 static Namval_t *create_stat(Namval_t *, const char *, nvflag_t, Namfun_t *);
 static Namval_t *next_stat(Namval_t *, Dt_t *, Namfun_t *);
+
+/*
+ * Unset .sh.stats. The statistics discipline is allocated and owned by the
+ * shell and is marked NAMFUN_NOFREE, so nv_putv() would only pop it and
+ * leave the block unreachable. Free it after unsetting the value.
+ */
+static void put_stat(Namval_t *np, const char *val, nvflag_t flags, Namfun_t *fp)
+{
+	nv_putv(np, val, flags, fp);
+	if(!val && nv_disc(np, fp, NV_POP) == fp)
+		free(fp);
+}
+
 static const Namdisc_t stat_disc =
 {
+	.putval = put_stat,
 	.createf = create_stat,
 	.nextf = next_stat
 };
@@ -1497,9 +1511,6 @@ void sh_reinit(void)
 	Shopt_t opt = { 0 };
 	Namval_t *np,*npnext;
 	Dt_t	*dp;
-#if SHOPT_STATS
-	Namfun_t *statfp = NULL;
-#endif
 	sh_onstate(SH_INIT);
 	sh_offstate(SH_FORKED);
 	/* Reset shell options; inherit some */
@@ -1586,12 +1597,6 @@ void sh_reinit(void)
 	/* .sh.match has allocated but empty elements; free its storage before .sh is unset */
 	if(nv_isarray(SH_MATCHNOD))
 		nv_putsub(SH_MATCHNOD,NULL,0,ARRAY_UNDEF);
-#if SHOPT_STATS
-	/* .sh.stats cannot free itself as its discipline is marked NAMFUN_NOFREE; find it for freeing below */
-	for(statfp = SH_STATS->nvfun; statfp; statfp = statfp->next)
-		if(statfp->disc == &stat_disc)
-			break;
-#endif
 	/*
 	 * Unset all variables except .sh first: type instances must be released
 	 * while their type definitions still exist, as they refer to member
@@ -1687,7 +1692,6 @@ void sh_reinit(void)
 	}
 #if SHOPT_STATS
 	free(sh.stats);
-	free(statfp);
 #endif
 	/* Re-init variables, functions and built-ins */
 	free(sh.bltin_cmds);
