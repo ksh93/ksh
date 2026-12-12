@@ -1106,16 +1106,6 @@ int main(void)
 		AIX*|aix*)
 			type=ibm.risc
 			;;
-		HP-UX)	case $arch in
-			9000/[78]*)
-				type=hp.pa
-				;;
-			*/*)	type=hp.$(echo $arch | sed 's,/,_,g')
-				;;
-			*)	type=hp.$arch
-				;;
-			esac
-			;;
 		[Ii][Rr][Ii][Xx]*)
 			set xx $(hinv | sed -e '/^CPU:/!d' -e 's/CPU:[ 	]*\([^ 	]*\)[ 	]*\([^ 	]*\).*/\1 \2/' -e q | tr ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz)
 			shift
@@ -1410,7 +1400,6 @@ int main(void)
 						[123456789]*.*)	lhs=${lhs}$(echo $rel | sed -e 's/\..*//') ;;
 						esac
 						;;
-			hpux)			lhs=hp ;;
 			mvs)			rhs=390 ;;
 			esac
 			case $lhs in
