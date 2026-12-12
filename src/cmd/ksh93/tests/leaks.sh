@@ -359,6 +359,13 @@ DO
 	_compound_append
 DONE
 
+TEST	title='4-D compound array assignment in virtual subshells'
+	compound -a leak4d
+	function _set4d { leak4d=( [1][1][1][1]=(integer a=1) ); }
+DO
+	(_set4d); (_set4d)
+DONE
+
 TEST	title='redeclaring associative array in command substitution'
 DO
 	state=$(typeset -A leakarr=( [a]=AAAA ); typeset -A leakarr=( [a]=7 ))

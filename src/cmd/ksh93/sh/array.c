@@ -1144,6 +1144,10 @@ done:
 		}
 		else
 			nv_offattr(np,NV_NOFREE);
+		/* a discarded element node may still hold disciplines, such as a
+		 * tree discipline cloned for a nested array; release them */
+		if(np->nvfun)
+			nv_savedfree(np);
 		if(np->nvalue==Empty)
 			np->nvalue = NULL;
 	}
