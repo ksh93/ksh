@@ -2,6 +2,11 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-12:
+
+- Fixed a crash potentially occurring when shell-quoting a string containing
+  invalid UTF-8 multibyte characters on macOS, e.g., with 'printf %q'.
+
 2026-12-11:
 
 - Fixed a job control regression occurring at least on macOS, introduced on
