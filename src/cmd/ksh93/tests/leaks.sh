@@ -337,6 +337,28 @@ DO
 	state=$(_comsub_nested_assoc_array)
 DONE
 
+TEST	title='nested indexed array in local compound after failed lookup'
+	function _nested_indexed_lookup
+	{
+		compound c
+		c.a=((x))
+		: ${c.a[1][0]}  # grow the array and leave a nonzero subscript
+	}
+DO
+	_nested_indexed_lookup
+DONE
+
+TEST	title='compound array append in a local compound'
+	function _compound_append
+	{
+		compound c
+		compound -a c.attrs
+		c.attrs+=(name=x)
+	}
+DO
+	_compound_append
+DONE
+
 TEST	title='redeclaring associative array in command substitution'
 DO
 	state=$(typeset -A leakarr=( [a]=AAAA ); typeset -A leakarr=( [a]=7 ))
