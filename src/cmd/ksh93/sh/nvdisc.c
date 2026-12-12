@@ -1098,7 +1098,7 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 		mp->nvalue = num_clone(np,np->nvalue);
 		nv_offattr(mp,NV_NOFREE);
 	}
-	else if((flags&NV_NOFREE) && !nv_arrayptr(np))
+	else if((flags&NV_NOFREE) && np->nvalue && !nv_arrayptr(np))
 	        nv_onattr(np,NV_NOFREE);
 	return 1;
 }
