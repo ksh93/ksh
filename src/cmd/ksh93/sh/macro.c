@@ -1775,7 +1775,12 @@ retry1:
 					mp->patfound = 0;
 				mp->pattern = oldpat;
 				mp->split = split;
-				mp->quoted = quoted;
+				/*
+				 * For the - and + operators, keep the quoting of the word so that a quoted
+				 * empty word, as in ${x:-''}, yields an empty field instead of being removed.
+				 */
+				if(c!='-' && c!='+')
+					mp->quoted = quoted;
 				mp->arith = arith;
 				mp->assign = assign;
 				/* add null byte */
