@@ -28,7 +28,7 @@ valgrindflags='--xml=yes --log-file=/dev/null --track-origins=yes --read-var-inf
 
 USAGE=$'
 [-s8?
-@(#)$Id: shtests (ksh 93u+m) 2026-12-12 $
+@(#)$Id: shtests (ksh 93u+m) 2026-12-13 $
 ]
 [-author?David Korn <dgk@research.att.com>]
 [-author?Glenn Fowler <gsf@research.att.com>]
@@ -310,15 +310,30 @@ then	s=${SHELL:##*sh}
 	fi
 fi
 
+# set up the main temporary directory for the tests
+tmp=$(
+	d=${TMPDIR:-/tmp}/ksh93.shtests.$$.${SRANDOM:-$RANDOM}
+	mkdir -m700 -- "$d" && CDPATH= cd -P -- "$d" && pwd
+) || {
+	echo 'mkdir failed' >&2
+	exit 1
+}
+if	(( keep ))
+then	trap 'printf "\nTemporary files left in: %s\n" "$tmp"' EXIT
+else	trap 'cd / && rm -rf "$tmp"' EXIT
+fi
+
 # if compiled with AddressSanitizer (ASan), certain tests are expected to fail
 grep -q __asan_init "$SHELL"
-export SHELL_ASAN=$(( ! $? ))
+export SHELL_ASAN=$(( ! $? )) SHELL_LSAN=0
 if	((SHELL_ASAN))
 then	# on Linux, ASan does not abort on error by default
 	[[ :${ASAN_OPTIONS-}: == *:abort_on_error=* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}abort_on_error=1
 	if	((!leaksan))
 	then	# LeakSanitizer does not play well with the tests
 		[[ :${ASAN_OPTIONS-}: == *:detect_leaks=0:* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}detect_leaks=0
+	elif	(cd "$tmp" && $CC $CCFLAGS -fsanitize=leak -o "lsan_ok.exe" "$PACKAGEROOT/src/cmd/INIT/hello.c" 2>/dev/null)
+	then	SHELL_LSAN=1
 	fi
 	export ASAN_OPTIONS
 fi
@@ -331,18 +346,6 @@ export SHELL_UBSAN=$(( ! $? ))
 # The variables unset below should be the same ones that are set for 'test' or 'use' in bin/package
 if	! [[ ${SHELL%/*} -ef $INSTALLROOT/bin || ${SHELL%/*} -ef $INSTALLROOT/dyn/bin ]]
 then	unset -v LD_LIBRARY_PATH LIBPATH SHLIB_PATH LIBRARY_PATH C_INCLUDE_PATH
-fi
-
-tmp=$(
-	d=${TMPDIR:-/tmp}/ksh93.shtests.$$.${RANDOM:-0}
-	mkdir -m700 -- "$d" && CDPATH= cd -P -- "$d" && pwd
-) || {
-	echo 'mkdir failed' >&2
-	exit 1
-}
-if	(( keep ))
-then	trap 'printf "\nTemporary files left in: %s\n" "$tmp"' EXIT
-else	trap 'cd / && rm -rf "$tmp"' EXIT
 fi
 
 # for interactive shell ('ksh -i') tests: avoid affecting ~/.sh_history

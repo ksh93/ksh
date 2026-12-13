@@ -657,9 +657,12 @@ done
 n=$(printf "%b" 'a\0b\0c' | wc -c)
 (( n == 5 )) || err_exit '\0 not working with %b format with printf'
 
-if	t=$(ulimit -t 2>/dev/null)
+if	((!SHELL_LSAN)) && t=$(ulimit -t 2>/dev/null)
 then	[[ $($SHELL -c 'ulimit -v 15000 2>/dev/null; ulimit -t') == "$t" ]] || err_exit 'ulimit -v changes ulimit -t'
-else	warning "can't query ulimit; skipping test for ulimit -v changing ulimit -t"
+else	if ((SHELL_LSAN))
+	then	warning "LeakSanitizer is incompatible with ulimit -v; skipping test for ulimit -v changing ulimit -t"
+	else	warning "can't query ulimit; skipping test for ulimit -v changing ulimit -t"
+	fi
 fi
 
 $SHELL 2> /dev/null -c 'cd ""' && err_exit 'cd "" not producing an error'
