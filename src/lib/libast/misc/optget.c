@@ -1716,7 +1716,7 @@ item(Sfio_t* sp, char* s, int about, int level, int style, Sfio_t* ip, int versi
 		if (level)
 		{
 			if (style >= STYLE_nroff)
-				sfprintf(sp, ".H%d ", (level - (level > 2)) / 2);
+				sfprintf(sp, ".H%d ", (level + 1) / 2);
 			else
 				for (n = 0; n < level; n++)
 					sfputc(sp, '\t');
