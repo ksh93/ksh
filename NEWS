@@ -2,6 +2,15 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-14:
+
+- Fixed rounding errors in the output of printf %f, %e and %g for values
+  too large to fit in an integer type. The rounding errors varied by CPU
+  architecture. For example, on macOS arm64 (M1),
+	printf '%.30f\n' 1125899906842624
+  printed    1125899906842624.023556709289550781250000000000
+  instead of 1125899906842624.000000000000000000000000000000.
+
 2026-12-13:
 
 - 113 memory leak fixes were applied to ksh between 2026-09-13 and today. The

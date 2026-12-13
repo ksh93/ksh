@@ -664,4 +664,32 @@ got=$(printf %d\\n @ 2>&1 | sed 's/^[^:]*:/ksh:/')
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# https://github.com/ksh93/ksh/issues/953
+# Converting a value too large for an integer type rescaled it with powers of
+# ten in floating point arithmetic, corrupting the lower digits.
+exp=1125899906842624.000000
+printf -v got %f 1125899906842624
+[[ $got == "$exp" ]] || err_exit "%f corrupts 2^50 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=1125899906842624.000000000000000000000000000000
+printf -v got %.30f 1125899906842624
+[[ $got == "$exp" ]] || err_exit "%.30f corrupts 2^50 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=1125899906842624.250000000000000000000000000000
+printf -v got %.30f 1125899906842624.25
+[[ $got == "$exp" ]] || err_exit "%.30f corrupts 2^50+0.25 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=1267650600228229401496703205376.000000000000000000000000000000
+printf -v got %.30f 1267650600228229401496703205376
+[[ $got == "$exp" ]] || err_exit "%.30f corrupts 2^100 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=1.267650600228229401496703205376e+30
+printf -v got %.30e 1267650600228229401496703205376
+[[ $got == "$exp" ]] || err_exit "%.30e corrupts 2^100 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=18446744073709551616
+printf -v got %.0f 18446744073709551616
+[[ $got == "$exp" ]] || err_exit "%.0f corrupts 2^64 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 exit $((Errors<125?Errors:125))
