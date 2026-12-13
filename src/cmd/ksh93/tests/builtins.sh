@@ -1916,6 +1916,14 @@ ret=$?
 ((ret==1)) || err_exit "kill builtin doesn't reject out of range numbers" \
 	"(got exit status $ret, output $(printf %q "$got"))"
 
+# ======
+# Long option names should be able to start with '-'
+got=$(OPTIND=1; getopts "[-][f:-foo?Foo.]" opt ---foo; echo "$? $opt $OPTARG")
+exp='0 f 1'
+[[ $got == "$exp" ]] || err_exit "long option ---foo in getopts" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # check tests run in parallel (see top)
 for pid in "${parallel[@]}"

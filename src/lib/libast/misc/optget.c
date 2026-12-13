@@ -32,7 +32,7 @@
 #include <ccode.h>
 #include <ctype.h>
 
-#define OPTGET_VERSION	"optget (ksh 93u+m) 2026-10-14"
+#define OPTGET_VERSION	"optget (ksh 93u+m) 2026-12-13"
 
 #define KEEP		"*[A-Za-z][A-Za-z]*"
 #define OMIT		"*@(\\[[-+]*\\?*\\]|\\@\\(#\\)|Copyright \\(c\\)|\\$\\I\\d\\: )*"
@@ -4496,14 +4496,6 @@ optget(char** argv, const char* oopts)
 					 */
 
 					opt_info.index++;
-					return 0;
-				}
-				else if (*s == c)
-				{
-					/*
-					 * ---* or +++* are operands
-					 */
-
 					return 0;
 				}
 				if (version || *s == '?' || !(pass->flags & OPT_minus))
