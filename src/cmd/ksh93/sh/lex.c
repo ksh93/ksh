@@ -219,6 +219,18 @@ Lex_t *sh_lexopen(Lex_t *lp, int mode)
 	else
 	{	/* full reset: everything except LINENO */
 		int lastline = lp->lastline, inlineno = lp->inlineno, firstline = lp->firstline;
+		/*
+		 * Free pending nested here-document nodes. These are temporary
+		 * lexer allocations that here_copy() normally frees; they may
+		 * be left behind when parsing is abandoned due to an error.
+		 */
+		while(lp->heredoc)
+		{
+			struct ionod *iop = lp->heredoc;
+			lp->heredoc = iop->iolst;
+			if(iop->iofile & IOFREEABLE)
+				free(iop);
+		}
 		memset(lp,0,sizeof(Lex_t));
 		lp->lastline = lastline, lp->inlineno = inlineno, lp->firstline = firstline;
 	}
