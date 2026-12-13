@@ -1917,6 +1917,31 @@ do	OPTIND=1
 done
 unset opt OPTARG
 
+# https://github.com/ksh93/ksh/issues/1057
+# --usage output must be a usable optstring, which means it must retain a
+# leading '+', as that enables arguments beginning with '+' as options.
+OPTIND=1
+got=$(getopts '+o(opt)' opt --usage 2>&1)
+exp='+[-][o:opt]'
+[[ $got == "$exp" ]] || err_exit "getopts --usage output for '+o(opt)'" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+OPTIND=1
+got=$(getopts '+[o]' opt --usage 2>&1)
+exp='+[o]'
+[[ $got == "$exp" ]] || err_exit "getopts --usage output for '+[o]'" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+OPTIND=1
+got=$(getopts '[o]' opt --usage 2>&1)
+exp='[o]'
+[[ $got == "$exp" ]] || err_exit "getopts --usage output for '[o]'" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+# the 'set' builtin accepts '+f', so its --usage output must enable '+'
+OPTIND=1
+getopts "$(set --usage 2>&1)" opt +f
+[[ $opt == +f ]] || err_exit 'getopts "$(set --usage)" rejects +f' \
+	"(expected +f, got $(printf %q "$opt"))"
+unset opt OPTARG
+
 # ======
 # The sleep builtin should reject out of range values and negative numbers
 unset ret got

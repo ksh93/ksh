@@ -18,6 +18,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   '+' enabled as an option prefix, an argument like '+-o' caused a
   nonexistent '+-' option to be silently accepted.
 
+- Fixed the --usage self-documentation output to retain a leading '+' or ':'
+  from the option string. For example, the output of 'set --usage' started
+  with '[-1c?...' instead of '+[-1c?...', so passing it back to getopts did
+  not recognise options such as '+f'.
+
 2026-12-12:
 
 - Fixed a crash potentially occurring when shell-quoting a string containing
