@@ -2587,6 +2587,10 @@ opthelp(const char* oopts, const char* what)
 				sfputc(mp, '\n');
 			else
 				xl = 1;
+			/* output the leading ':' and '+' that init() skips */
+			for (t = q->oopts; t < q->opts; t++)
+				if (*t == ':' || *t == '+')
+					sfputc(mp, *t);
 			psp = NULL;
 			for (;;)
 			{
