@@ -2,7 +2,7 @@
 *                                                                      *
 *               This software is part of the ast package               *
 *          Copyright (c) 1985-2011 AT&T Intellectual Property          *
-*          Copyright (c) 2020-2023 Contributors to ksh 93u+m           *
+*          Copyright (c) 2020-2026 Contributors to ksh 93u+m           *
 *                      and is licensed under the                       *
 *                 Eclipse Public License, Version 2.0                  *
 *                                                                      *
@@ -53,8 +53,7 @@ main(void)
 	printf("};\n");
 #endif
 	printf("\nSftab_t _Sftable =\n{\n");
-	printf("\t{ 1E1%s, 1E2%s, 1E4%s, 1E8%s, 1E16%s, 1E32%s },\n", ls, ls, ls, ls, ls, ls);
-	printf("\t{ 1E-1%s, 1E-2%s, 1E-4%s, 1E-8%s, 1E-16%s, 1E-32%s },\n", ls, ls, ls, ls, ls, ls);
+	printf("\t.sf_dec =\n");
 	printf("\t{ '0','0', '0','1', '0','2', '0','3', '0','4',\n");
 	printf("\t  '0','5', '0','6', '0','7', '0','8', '0','9',\n");
 	printf("\t  '1','0', '1','1', '1','2', '1','3', '1','4',\n");
@@ -76,16 +75,14 @@ main(void)
 	printf("\t  '9','0', '9','1', '9','2', '9','3', '9','4',\n");
 	printf("\t  '9','5', '9','6', '9','7', '9','8', '9','9',\n");
 	printf("\t},\n");
-	printf("\t\"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@_\",\n");
-	printf("\tsfcvinit, 0,\n");
-	printf("\tsffmtpos,\n");
-	printf("\tsffmtint,\n");
-	printf("\t(float*)&sf_flt_pow10[0],\n");
-	printf("\t(double*)&sf_dbl_pow10[0],\n");
-#if _ast_fltmax_double
-	printf("\t0,\n");
-#else
-	printf("\t(_ast_fltmax_t*)&sf_ldbl_pow10[0],\n");
+	printf("\t.sf_digits = \"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@_\",\n");
+	printf("\t.sf_cvinitf = sfcvinit,\n");
+	printf("\t.sf_fmtposf = sffmtpos,\n");
+	printf("\t.sf_fmtintf = sffmtint,\n");
+	printf("\t.sf_flt_pow10 = (float*)&sf_flt_pow10[0],\n");
+	printf("\t.sf_dbl_pow10 = (double*)&sf_dbl_pow10[0],\n");
+#if !_ast_fltmax_double
+	printf("\t.sf_ldbl_pow10 = (_ast_fltmax_t*)&sf_ldbl_pow10[0],\n");
 #endif
 	printf("};\n");
 	return 0;

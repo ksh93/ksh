@@ -598,8 +598,6 @@ typedef struct _sfextern_s
 #define SFIO_MAXCHAR	((uchar)(~0))
 
 /* floating point to ASCII conversion */
-#define SFIO_MAXEXP10	6
-#define SFIO_MAXPOW10	(1 << SFIO_MAXEXP10)
 #if !_ast_fltmax_double
 #define SFIO_FDIGITS	1024		/* max allowed fractional digits */
 #define SFIO_IDIGITS	(8*1024)	/* max number of digits in int part */
@@ -610,8 +608,6 @@ typedef struct _sfextern_s
 #define SFIO_MAXDIGITS	(((SFIO_FDIGITS+SFIO_IDIGITS)/sizeof(int) + 1)*sizeof(int))
 
 /* tables for numerical translation */
-#define _Sfpos10	(_Sftable.sf_pos10)
-#define _Sfneg10	(_Sftable.sf_neg10)
 #define _Sfdec		(_Sftable.sf_dec)
 #define _Sfdigits	(_Sftable.sf_digits)
 #define _Sfcvinitf	(_Sftable.sf_cvinitf)
@@ -627,9 +623,7 @@ typedef struct _sfextern_s
 #define _Sflpow10	(_Sftable.sf_ldbl_pow10)
 
 typedef struct _sftab_
-{	Sfdouble_t	sf_pos10[SFIO_MAXEXP10];/* positive powers of 10	*/
-	Sfdouble_t	sf_neg10[SFIO_MAXEXP10];/* negative powers of 10	*/
-	uchar		sf_dec[200];		/* ASCII reps of values < 100	*/
+{	uchar		sf_dec[200];		/* ASCII reps of values < 100	*/
 	char*		sf_digits;		/* digits for general bases	*/
 	int		(*sf_cvinitf)(void);	/* initialization function	*/
 	int		sf_cvinit;		/* initialization state		*/
