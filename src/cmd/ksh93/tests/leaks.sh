@@ -1141,5 +1141,17 @@ DO
 	leak_static
 DONE
 
+TEST	title='invalid regular expression in printf %R/%P'
+DO
+	printf %R '[' 2>/dev/null
+	printf %P '[' 2>/dev/null
+DONE
+
+TEST	title='printf %B with unset variable with nounset option'
+	unset nonexistent
+DO
+	(set -u; printf %B nonexistent) 2>/dev/null
+DONE
+
 # ======
 exit $((Errors<125?Errors:125))

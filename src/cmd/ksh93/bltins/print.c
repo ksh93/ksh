@@ -583,8 +583,8 @@ static ssize_t fmtbase64(Sfio_t *iop, char *string, int alt)
 	{
 		if(sh_isoption(SH_NOUNSET))
 		{
-			errormsg(SH_DICT,ERROR_exit(1),e_notset,string);
-			UNREACHABLE();
+			errormsg(SH_DICT,ERROR_ERROR,e_notset,string);
+			return -1;
 		}
 		return 0;
 	}
@@ -719,6 +719,12 @@ static const char *mapformat(Sffmt_t *fe)
 	return NULL;
 }
 
+/*
+ * extend() is an Sfio discipline function called by sfvprintf().
+ * This function must return normally. Do not use any error handling
+ * method that longjmps out of it; doing this would make it
+ * impossible for sfvprintf() to clean up, causing a memory leak.
+ */
 static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 {
 	char*		lastchar = "";
@@ -804,8 +810,9 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 		default:
 			if(!strchr("DdXxoUu",format))
 			{
-				errormsg(SH_DICT,ERROR_exit(1),e_formspec,format);
-				UNREACHABLE();
+				errormsg(SH_DICT,ERROR_ERROR,e_formspec,format);
+				pp->err = 1;
+				value->s = "";
 			}
 			fe->fmt = 'd';
 			value->ll = 0;
@@ -999,8 +1006,9 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 			value->ll = 0;
 			fe->fmt = 'd';
 			fe->size = sizeof(value->ll);
-			errormsg(SH_DICT,ERROR_exit(1),e_formspec,format);
-			UNREACHABLE();
+			errormsg(SH_DICT,ERROR_ERROR,e_formspec,format);
+			pp->err = 1;
+			value->s = "";
 		}
 		if (format == '.')
 		{
@@ -1039,6 +1047,11 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 		fe->size = fmtbase64(sh.strbuf2,value->s, fe->flags&SFFMT_ALTER);
 		value->s = sh_struse(sh.strbuf2);
 		fe->flags |= SFFMT_SHORT;
+		if(fe->size < 0)
+		{
+			pp->err = 1;
+			value->s = "";
+		}
 		break;
 	case 'H':
 		value->s = fmthtml(value->s, fe->flags);
@@ -1050,8 +1063,9 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 		s = fmtmatch(value->s);
 		if(!s || *s==0)
 		{
-			errormsg(SH_DICT,ERROR_exit(1),e_badregexp,value->s);
-			UNREACHABLE();
+			errormsg(SH_DICT,ERROR_ERROR,e_badregexp,value->s);
+			pp->err = 1;
+			s = "";
 		}
 		value->s = s;
 		break;
@@ -1059,8 +1073,9 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 		s = fmtre(value->s);
 		if(!s || *s==0)
 		{
-			errormsg(SH_DICT,ERROR_exit(1),e_badregexp,value->s);
-			UNREACHABLE();
+			errormsg(SH_DICT,ERROR_ERROR,e_badregexp,value->s);
+			pp->err = 1;
+			s = "";
 		}
 		value->s = s;
 		break;
