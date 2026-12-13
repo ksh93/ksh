@@ -28,7 +28,7 @@ valgrindflags='--xml=yes --log-file=/dev/null --track-origins=yes --read-var-inf
 
 USAGE=$'
 [-s8?
-@(#)$Id: shtests (ksh 93u+m) 2026-12-11 $
+@(#)$Id: shtests (ksh 93u+m) 2026-12-12 $
 ]
 [-author?David Korn <dgk@research.att.com>]
 [-author?Glenn Fowler <gsf@research.att.com>]
@@ -313,9 +313,13 @@ fi
 # if compiled with AddressSanitizer (ASan), certain tests are expected to fail
 grep -q __asan_init "$SHELL"
 export SHELL_ASAN=$(( ! $? ))
-if	((SHELL_ASAN && !leaksan))
-then	# LeakSanitizer does not play well with the tests
-	[[ :${ASAN_OPTIONS-}: == *:detect_leaks=0:* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}detect_leaks=0
+if	((SHELL_ASAN))
+then	# on Linux, ASan does not abort on error by default
+	[[ :${ASAN_OPTIONS-}: == *:abort_on_error=* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}abort_on_error=1
+	if	((!leaksan))
+	then	# LeakSanitizer does not play well with the tests
+		[[ :${ASAN_OPTIONS-}: == *:detect_leaks=0:* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}detect_leaks=0
+	fi
 	export ASAN_OPTIONS
 fi
 
