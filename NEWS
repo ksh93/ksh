@@ -9,6 +9,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   and ${parameter+word} expansions. For example: printf '[%s]' abc ${x:-''}
   now correctly outputs '[abc][]' instead of '[abc]'.
 
+- In command line option parsing, arguments beginning with --- (or, for
+  commands supporting options beginning with +, +++) are no longer treated
+  as operands without a preceding -- argument ending option processing.
+
 2026-12-12:
 
 - Fixed a crash potentially occurring when shell-quoting a string containing
