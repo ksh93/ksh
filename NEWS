@@ -4,6 +4,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-13:
 
+- 113 memory leak fixes were applied to ksh between 2026-09-13 and today. The
+  complete ksh regression test suite now runs under LeakSanitizer without it
+  reporting any memory leaks, meaning all known memory leaks are fixed.
+
 - Fixed field splitting removing explicit empty fields produced by a quoted
   empty word in the ${parameter:-word}, ${parameter-word}, ${parameter:+word}
   and ${parameter+word} expansions. For example: printf '[%s]' abc ${x:-''}
