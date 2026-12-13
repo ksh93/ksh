@@ -1516,19 +1516,55 @@ int nv_ispredef(Namval_t *np)
 }
 
 #if SHOPT_STATS
+struct Stats
+{
+	Namfun_t	hdr;
+	char		*nodes;
+	size_t		numnodes;
+	size_t		current;
+};
+
 static Namval_t *create_stat(Namval_t *, const char *, nvflag_t, Namfun_t *);
 static Namval_t *next_stat(Namval_t *, Dt_t *, Namfun_t *);
+static struct Stats *stat_original;
 
 /*
  * Unset .sh.stats. The statistics discipline is allocated and owned by the
  * shell and is marked NAMFUN_NOFREE, so nv_putv() would only pop it and
- * leave the block unreachable. Free it after unsetting the value.
+ * leave the block unreachable.
+ *
+ * A virtual subshell saves a clone of the discipline. Clones copy the node
+ * block pointer of the original discipline, but the saved copy does not
+ * refer to the clone itself, so a replaced clone can always be freed. The
+ * original block must survive while the node is saved, as the saved copy's
+ * node pointers refer into it; once nothing is saved, the original can be
+ * freed as well.
  */
 static void put_stat(Namval_t *np, const char *val, nvflag_t flags, Namfun_t *fp)
 {
 	nv_putv(np, val, flags, fp);
 	if(!val && nv_disc(np, fp, NV_POP) == fp)
-		free(fp);
+	{
+		if(fp == (Namfun_t*)stat_original)
+		{
+			if(!nv_subsaved(np,0))
+			{
+				free(fp);
+				stat_original = NULL;
+			}
+		}
+		else
+		{
+			struct Stats *sp = (struct Stats*)fp;
+			if(!nv_subsaved(np,0) && stat_original
+			&& sp->nodes && (char*)sp->nodes - sizeof(struct Stats) == (char*)stat_original)
+			{
+				free(stat_original);
+				stat_original = NULL;
+			}
+			free(fp);
+		}
+	}
 }
 
 static const Namdisc_t stat_disc =
@@ -1779,14 +1815,6 @@ Namfun_t *nv_enforcedisc(Namval_t *np)
 }
 
 #if SHOPT_STATS
-struct Stats
-{
-	Namfun_t	hdr;
-	char		*nodes;
-	size_t		numnodes;
-	size_t		current;
-};
-
 static Namval_t *next_stat(Namval_t *np, Dt_t *root,Namfun_t *fp)
 {
 	struct Stats *sp = (struct Stats*)fp;
@@ -1853,8 +1881,15 @@ static void stat_init(void)
 {
 	size_t		i,nstat = STAT_SUBSHELL+1;
 	size_t		extrasize = nstat*(sizeof(int)+NV_MINSZ);
-	struct Stats	*sp = sh_newof(0,struct Stats,1,extrasize);
+	struct Stats	*sp;
 	Namval_t	*np;
+	if(stat_original)
+	{
+		free(stat_original);
+		stat_original = NULL;
+	}
+	sp = sh_newof(0,struct Stats,1,extrasize);
+	stat_original = sp;
 	sp->numnodes = nstat;
 	sp->nodes = (char*)(sp+1);
 	sh.stats = (int*)sh_calloc(sizeof(int),nstat);
