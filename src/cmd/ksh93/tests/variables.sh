@@ -1321,6 +1321,42 @@ done
 set --
 
 # ======
+# A quoted empty word in ${var:-''} etc. must substitute an explicit empty field,
+# which field splitting retains instead of removing it.
+# https://github.com/ksh93/ksh/issues/1083
+
+unset -v foo
+set -- abc ${foo:-''}
+[[ $# -eq 2 && -z $2 ]] || err_exit "\${foo:-''} with foo unset should generate an empty 2nd field, not $*"
+
+set -- abc ${foo-''}
+[[ $# -eq 2 && -z $2 ]] || err_exit "\${foo-''} with foo unset should generate an empty 2nd field, not $*"
+
+set -- abc ${foo:-""}
+[[ $# -eq 2 && -z $2 ]] || err_exit "\${foo:-\"\"} with foo unset should generate an empty 2nd field, not $*"
+
+foo=some_value
+set -- abc ${foo:+''}
+[[ $# -eq 2 && -z $2 ]] || err_exit "\${foo:+''} with foo set should generate an empty 2nd field, not $*"
+
+set -- abc ${foo+''}
+[[ $# -eq 2 && -z $2 ]] || err_exit "\${foo+''} with foo set should generate an empty 2nd field, not $*"
+
+got=$(printf '[%s]' abc ${foo:+''})
+[[ $got == '[abc][]' ]] || err_exit "printf with \${foo:+''}: expected '[abc][]', got '$got'"
+
+# Unquoted empty words are still removed; the := operator does not retain an empty field.
+unset -v foo
+set -- abc ${foo:-}
+[[ $# -eq 1 ]] || err_exit "\${foo:-} with foo unset should not generate an empty field, got $*"
+
+set -- abc ${foo:+}
+[[ $# -eq 1 ]] || err_exit "\${foo:+} with foo unset should not generate a field, got $*"
+
+set -- abc ${foo:=}
+[[ $# -eq 1 ]] || err_exit "\${foo:=} with foo unset should not generate an empty field, got $*"
+
+# ======
 # https://bugzilla.redhat.com/1147645
 case $'\n'$(env 'BASH_FUNC_a%%=() { echo test; }' "$SHELL" -c set) in
 *$'\nBASH_FUNC_a%%='* )

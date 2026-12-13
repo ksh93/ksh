@@ -2,6 +2,13 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-13:
+
+- Fixed field splitting removing explicit empty fields produced by a quoted
+  empty word in the ${parameter:-word}, ${parameter-word}, ${parameter:+word}
+  and ${parameter+word} expansions. For example: printf '[%s]' abc ${x:-''}
+  now correctly outputs '[abc][]' instead of '[abc]'.
+
 2026-12-12:
 
 - Fixed a crash potentially occurring when shell-quoting a string containing
