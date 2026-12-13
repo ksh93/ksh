@@ -4629,7 +4629,7 @@ optget(char** argv, const char* oopts)
 	else if (w && !state.msgdict)
 		initdict();
 	numopt = NULL;
-	f = NULL;
+	f = t = NULL;
 	s = opts;
 
 	/*
@@ -4826,7 +4826,17 @@ optget(char** argv, const char* oopts)
 						goto disable;
 				}
 				if (k == '+' || k == '-')
-					/* ignore */;
+				{
+					/*
+					 * self-documentation group, not an option group:
+					 * skip it so its first character cannot match
+					 */
+
+					s = skip(s, 0, 0, 0, 1, 0, 1, version);
+					if (*s == GO)
+						s = skip(s + 1, 0, 0, 0, 0, 1, 1, version);
+					continue;
+				}
 				else if (k == '[' || version < 1)
 					continue;
 				else if (w && !cache)

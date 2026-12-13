@@ -1841,6 +1841,25 @@ exp=': ++noopt: value not expected'
 [[ $got == *"$exp" ]] || err_exit "getopts error message for ++noopt=1" \
 	"(expected $(printf %q *"$exp"), got $(printf %q "$got"))"
 
+# https://github.com/ksh93/ksh/issues/1050
+# The leading extended-interface group [-...flags...] must never itself be
+# matched as an option. As the group starts with '-', the option character '-'
+# used to be silently accepted as an option instead of being rejected as
+# unknown.
+for optstring in '[-+][o]' '[-c+][o]' '+[-1c][o]'
+do	OPTIND=1
+	got=$(getopts "$optstring" opt +-o 2>&1)
+	exp=': +-: unknown option'
+	[[ $got == *"$exp" ]] || err_exit "getopts $optstring: +- accepted as an option" \
+		"(expected *$(printf %q "$exp"), got $(printf %q "$got"))"
+	unset opt OPTARG
+	OPTIND=1
+	getopts "$optstring" opt +o
+	[[ $opt == +o ]] || err_exit "getopts $optstring: +o option" \
+		"(expected +o, got $(printf %q "$opt"))"
+done
+unset opt OPTARG
+
 # ======
 # The sleep builtin should reject out of range values and negative numbers
 unset ret got

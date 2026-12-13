@@ -13,6 +13,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   commands supporting options beginning with +, +++) are no longer treated
   as operands without a preceding -- argument ending option processing.
 
+- Fixed a bug in the getopts built-in where the leading flags header of an
+  option string, such as [-+...], was itself recognised as an option. With
+  '+' enabled as an option prefix, an argument like '+-o' caused a
+  nonexistent '+-' option to be silently accepted.
+
 2026-12-12:
 
 - Fixed a crash potentially occurring when shell-quoting a string containing
