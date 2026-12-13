@@ -319,6 +319,7 @@ then	# on Linux, ASan does not abort on error by default
 	if	((!leaksan))
 	then	# LeakSanitizer does not play well with the tests
 		[[ :${ASAN_OPTIONS-}: == *:detect_leaks=0:* ]] || ASAN_OPTIONS+=${ASAN_OPTIONS:+':'}detect_leaks=0
+	else export SHELL_LSAN=1
 	fi
 	export ASAN_OPTIONS
 fi
