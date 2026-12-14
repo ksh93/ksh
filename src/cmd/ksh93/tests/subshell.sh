@@ -1500,4 +1500,20 @@ done
 unset startsec diff fork forkmsg
 
 # ======
+# Unsetting a local associative array whose element is an indexed array of
+# compound values must not leave a dangling element pointer (ASan UAF).
+# https://github.com/ksh93/ksh/issues/518
+got=$(
+	function f
+	{
+		typeset -A a
+		a[x]=((n=1) (n=2))
+		print -r -- "${a[x][0].n}|${a[x][1].n}"
+	}
+	f
+)
+exp='1|2'
+[[ $got == "$exp" ]] || err_exit "unsetting nested array in virtual subshell (expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 exit $((Errors<125?Errors:125))

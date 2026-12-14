@@ -910,6 +910,18 @@ skip:
 	return &ap->hdr;
 }
 
+/*
+ * Restore the current element of an array after an unset or assignment that
+ * may have walked the tree and reset it.
+ */
+static void array_restorecur(Namarr_t *ap, ssize_t cur, Namval_t *acur)
+{
+	if(is_associative(ap))
+		((struct assoc_array*)ap)->cur = acur;
+	else
+		((struct index_array*)ap)->cur = cur;
+}
+
 static char *array_getval(Namval_t *np, Namfun_t *disc)
 {
 	Namarr_t *aq,*ap = (Namarr_t*)disc;
@@ -956,6 +968,8 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 	void		**vpp;	/* pointer to value pointer */
 	Namval_t	*mp;
 	struct index_array *aq = (struct index_array*)ap;
+	ssize_t		cur;	/* subscript of the current element */
+	Namval_t	*acur;	/* current element of an associative array */
 	nvflag_t	scan,nofree = nv_isattr(np,NV_NOFREE);
 #if SHOPT_FIXEDARRAY
 	struct fixed_array	*fp;
@@ -979,12 +993,23 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 		int xfree = (ap->fixed||is_associative(ap))?0:array_isbit(aq->bits,aq->cur,ARRAY_NOFREE);
 		mp = array_find(np,ap,string?ARRAY_ASSIGN:ARRAY_DELETE);
 		scan = ap->flags&ARRAY_SCAN;
+		if(is_associative(ap))
+		{
+			cur = 0;
+			acur = ((struct assoc_array*)ap)->cur;
+		}
+		else
+		{
+			cur = aq->cur;
+			acur = NULL;
+		}
 		if(mp && mp!=np)
 		{
 			if(!is_associative(ap) && string && !(flags&NV_APPEND) && !nv_type(np) && nv_isvtree(mp) && !(ap->flags&ARRAY_TREE))
 			{
 				if(!nv_isattr(np,NV_NOFREE))
 					nv_unset(mp,flags&NV_RDONLY);
+				array_restorecur(ap,cur,acur);
 				array_clrbit(aq->bits,aq->cur,ARRAY_CHILD);
 				aq->val[aq->cur] = NULL;
 				if(!nv_isattr(mp,NV_NOFREE))
@@ -993,6 +1018,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 			}
 			if(!xfree)
 				nv_putval(mp, string, flags);
+			array_restorecur(ap,cur,acur);	/* the above may have walked the tree */
 			if(string)
 			{
 				if(ap->hdr.type && ap->hdr.type!=nv_type(mp))
@@ -1014,6 +1040,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 				{
 					if(mp!=np)
 					{
+						array_restorecur(ap,cur,acur);
 						array_clrbit(aq->bits,aq->cur,ARRAY_CHILD);
 						aq->val[aq->cur] = NULL;
 						if(!xfree)
@@ -1038,6 +1065,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 							nv_savedfree(mp);
 							nv_delete(mp,ap->table,NV_TABLE);
 						}
+						array_restorecur(ap,cur,acur);
 					}
 					if(!array_covered((struct index_array*)ap))
 					{
@@ -1083,6 +1111,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 				continue;
 		}
 	skip:
+		array_restorecur(ap,cur,acur);
 		/* prevent empty string from being deleted */
 		vpp = array_getup(np,ap,!nofree);
 		if(*vpp == Empty)
@@ -1109,6 +1138,7 @@ static void array_putval(Namval_t *np, const char *string, nvflag_t flags, Namfu
 #endif /* SHOPT_FIXEDARRAY */
 		if(!is_associative(ap))
 		{
+			array_restorecur(ap,cur,acur);	/* a discipline may have walked the tree */
 			if(string)
 				array_clrbit(aq->bits,aq->cur,ARRAY_NOFREE);
 			else if(mp==np)
