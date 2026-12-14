@@ -67,14 +67,24 @@ void nv_deferfree(Dt_t *table)
 }
 
 /*
- * Free a compound value discipline that nv_unset() left in place because the
- * element's value is shared with the parent environment (NV_NOFREE).
+ * Free owned value disciplines left on a node after nv_unset(), e.g., a
+ * compound tree discipline or a cloned shell variable discipline. Leave the
+ * array discipline alone; its storage is torn down separately.
  */
 static void free_vdisc(Namval_t *np)
 {
-	Namfun_t *fp;
-	if((fp = nv_isvtree(np)) && nv_disc(np,fp,NV_POP)==fp && !(fp->namflags & NAMFUN_NOFREE))
-		free(fp);
+	Namfun_t *ap = nv_hasdisc(np,&array_disc);
+	Namfun_t **fpp, *fp;
+	for(fpp = &np->nvfun; (fp = *fpp); )
+	{
+		if(fp == ap || (fp->namflags & NAMFUN_NOFREE))
+			fpp = &fp->next;
+		else
+		{
+			*fpp = fp->next;
+			free(fp);
+		}
+	}
 }
 
 /*
