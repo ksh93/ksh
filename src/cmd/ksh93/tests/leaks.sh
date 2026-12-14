@@ -20,14 +20,20 @@
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
 
-if	((SHELL_ASAN))
-then	warning "ksh was compiled with ASan; skipping tests"
+if	((SHELL_ASAN && !SHELL_LSAN))
+then	warning "ksh was compiled with ASan and LSan is disabled or unavailable; skipping tests"
 	exit 0
 fi
 
 # Determine method for running tests.
+# For LeakSanitizer, looping isn't required so getmem() is irrelevant.
+if	((SHELL_LSAN))
+then	getmem()
+	{
+		return 0
+	}
 # On Linux, we can use /proc to get byte granularity for vsize (field 23).
-if	[[ -f /proc/$$/stat && $(uname) == Linux ]]
+elif	[[ -f /proc/$$/stat && $(uname) == Linux ]]
 then	getmem()
 	{
 		print $(( $(cut -f 23 -d ' ' </proc/$$/stat ) / 1024 ))
@@ -62,7 +68,10 @@ fi
 # lucky. If the OS decides to randomly grow the memory heap, it may take more tries, but hopefully not more than
 # $max_iter iterations. If the loop counter reaches $max_iter, then we assume a memory leak and throw a test failure.
 
-typeset -ir max_iter=65536 block_iter=128 min_good_blocks=16
+if	((SHELL_LSAN))
+then	typeset -ir max_iter=2 block_iter=1 min_good_blocks=1		# LSan only needs one run
+else	typeset -ir max_iter=65536 block_iter=128 min_good_blocks=16
+fi
 
 # Set up test block construct.
 # Known leaks can be marked known=y to turn them into non-fail warnings.
@@ -929,7 +938,7 @@ has_gcov() {
 	[[ -n $(readelf -s "$SHELL" | grep "__gcov") ]] && return 0
 	return 1
 }
-if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]] && ! has_gcov
+if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]] && ! has_gcov && ! ((SHELL_LSAN))
 then	cat > reinit_loop.sh <<-'EOF'
 	if	[[ -v _ri_initial_mem ]]
 	then	_ri_n=$((_ri_n + 1))
