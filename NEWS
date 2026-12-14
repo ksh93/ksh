@@ -11,6 +11,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   printed    1125899906842624.023556709289550781250000000000
   instead of 1125899906842624.000000000000000000000000000000.
 
+- Fixed incorrect rounding when converting decimal number strings to binary
+  floating point. This bug was in the conversion in the opposite direction
+  from the bug above, but affected printf as well. For example, after the
+  fix above, on macOS arm64 (M1), the command
+	printf '%.30f\n' 1267650600228229401496703205376
+  printed    1267650600228229260759214850048.000000000000000000000000000000
+  instead of 1267650600228229401496703205376.000000000000000000000000000000.
+
 2026-12-13:
 
 - 113 memory leak fixes were applied to ksh between 2026-09-13 and today. The

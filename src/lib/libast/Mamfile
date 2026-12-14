@@ -559,14 +559,6 @@ make install virtual
 		exec - invoke_iffe %{<}
 	done
 
-	make FEATURE/sfinit
-		make features/sfinit.c
-			prev FEATURE/common
-			prev FEATURE/float
-		done
-		exec - invoke_iffe %{<} -I. -Istd
-	done
-
 	note * another one that's hard to parallelise *
 	make lc.h
 		prev include/ast.h
@@ -2997,7 +2989,6 @@ make install virtual
 			make sfio/sftable.c
 				prev sfio/sfhdr.h
 				prev FEATURE/float
-				prev FEATURE/sfinit
 			done
 			exec - compile %{<} -Iport -Isfio
 		done
