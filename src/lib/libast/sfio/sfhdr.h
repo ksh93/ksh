@@ -618,9 +618,6 @@ typedef struct _sfextern_s
 #define _Sfcv64		(_Sftable.sf_cv64)
 #define _Sftype		(_Sftable.sf_type)
 #define _Sfieee		(&_Sftable.sf_ieee)
-#define _Sffpow10	(_Sftable.sf_flt_pow10)
-#define _Sfdpow10	(_Sftable.sf_dbl_pow10)
-#define _Sflpow10	(_Sftable.sf_ldbl_pow10)
 
 typedef struct _sftab_
 {	uchar		sf_dec[200];		/* ASCII reps of values < 100	*/
@@ -629,9 +626,6 @@ typedef struct _sftab_
 	int		sf_cvinit;		/* initialization state		*/
 	Fmtpos_t*	(*sf_fmtposf)(Sfio_t*,const char*,va_list,Sffmt_t*,int);
 	char*		(*sf_fmtintf)(const char*,ptrdiff_t*);
-	float*		sf_flt_pow10;		/* float powers of 10		*/
-	double*		sf_dbl_pow10;		/* double powers of 10		*/
-	Sfdouble_t*	sf_ldbl_pow10;		/* Sfdouble_t powers of 10	*/
 	uchar		sf_cv36[SFIO_MAXCHAR+1];/* conversion for base [2-36]	*/
 	uchar		sf_cv64[SFIO_MAXCHAR+1];/* conversion for base [37-64]	*/
 	uchar		sf_type[SFIO_MAXCHAR+1];/* conversion formats&types	*/
