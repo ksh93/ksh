@@ -376,8 +376,8 @@ void sh_machere(Sfio_t *infile, Sfio_t *outfile, char *string)
 			    {
 				Fcin_t	save2;
 				ptrdiff_t offset = stktell(stkp);
-				ptrdiff_t offset2;
 				ptrdiff_t write_len;
+				char *base;
 				fcnotify(NULL,lp);
 				sfputc(stkp,c);
 				if(n==S_LBRA)
@@ -396,16 +396,16 @@ void sh_machere(Sfio_t *infile, Sfio_t *outfile, char *string)
 						sfputc(stkp,c);
 					fcseek(-1);
 				}
-				sfputc(stkp,0);
-				offset2 = stktell(stkp);
 				fcsave(&save2);
-				fcsopen(stkptr(stkp,offset));
+				/* freeze the reference string (with NUL) so varsub() cannot move it */
+				base = stkfreeze(stkp,1);
+				fcsopen(base + offset);
 				varsub(mp);
-				write_len = stktell(stkp)-offset2;
+				write_len = stktell(stkp);
 				if(write_len > 0)
-					sfwrite(outfile,(char*)stkptr(stkp,offset2),(size_t)write_len);
+					sfwrite(outfile,stkptr(stkp,0),(size_t)write_len);
 				fcrestore(&save2);
-				stkseek(stkp,offset);
+				stkset(stkp,base,offset);
 				break;
 			    }
 			    case S_PAR:
@@ -1552,9 +1552,7 @@ retry1:
 		if(np && (type==M_BRACE ? !nv_isnull(np) : (type==M_TREE || !c || !ap)))
 		{
 			/* Either the parameter is set, or it's a special type of expansion where 'unset' doesn't apply. */
-			void *savptr;
 			c = *((unsigned char*)stkptr(stkp,offset-1));
-			savptr = stkfreeze(stkp,0);
 			if(type==M_VNAME || (type==M_SUBNAME && ap))
 			{
 				type = M_BRACE;
@@ -1598,10 +1596,8 @@ retry1:
 					v = nv_getval(np);
 				mp->atmode = (v && mp->quoted && mode=='@');
 			}
-			if(savptr==stkptr(sh.stk,0))
-				stkseek(stkp,offset);
-			else
-				stkset(stkp,savptr,offset);
+			/* the retrieval above may have moved the current stack object */
+			id = stkptr(stkp,offset);
 		}
 		else
 		{

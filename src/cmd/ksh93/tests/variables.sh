@@ -1935,6 +1935,23 @@ exp=$(pwd -P)
 [[ $got == "$exp" ]] || err_exit "PWD not verified on init" \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
+# ======
+# A get discipline function's return value is copied onto the macro stack; do
+# not free the stack frame holding it when the stack has grown (ASan UAF).
+# https://github.com/ksh93/ksh/issues/518
+disc_test.get()
+{
+	.sh.value=01234567890123456789012345678901234567890123456789
+}
+_long=
+for ((i = 0; i < 82; i++))
+do	_long+=0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+	got=${_long}${disc_test}
+	(( ${#got} == ${#_long} + 50 )) || err_exit "get discipline value lost in expansion (expected ${#_long} + 50 bytes, got ${#got})"
+done
+unset -f disc_test.get
+unset disc_test _long
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # checks for tests run in parallel (see top)
 wait "$parallel_1" || err_exit 'setting TMOUT in a virtual subshell removes its special meaning'
