@@ -925,8 +925,9 @@ DONE
 # ======
 # A script file without a #! path is executed by reinitialising the shell in a
 # forked child instead of starting a new shell (see sh_reinit()). Check that
-# repeatedly executing such a script does not leak memory. This test isn't
-# compatible with gcov profile generation.
+# reinitialising does not leak memory. Only test this under LeakSanitizer, as
+# measuring memory usage is unreliable due to one-off allocator growth. This
+# test isn't compatible with gcov profile generation.
 #
 # Also assign the result of a command substitution before reinitialising
 # (_ri_dummy=$(true)), as that marks the variable as not owning its value
@@ -938,25 +939,21 @@ has_gcov() {
 	[[ -n $(readelf -s "$SHELL" | grep "__gcov") ]] && return 0
 	return 1
 }
-if	[[ -f /proc/$$/stat && $HOSTTYPE == linux.* ]] && ! has_gcov && ! ((SHELL_LSAN))
+if	((SHELL_LSAN)) && ! has_gcov
 then	cat > reinit_loop.sh <<-'EOF'
-	if	[[ -v _ri_initial_mem ]]
+	if	[[ -v _ri_n ]]
 	then	_ri_n=$((_ri_n + 1))
-	else	_ri_initial_mem=$(cut -f 23 -d ' ' </proc/$$/stat)
-		_ri_n=0
+	else	_ri_n=0
 	fi
 	_ri_dummy=$(true)
 	[[ abc == a* ]]
-	export _ri_initial_mem _ri_n
-	if	(( _ri_n < 1000 ))
+	export _ri_n
+	if	(( _ri_n < 1 ))
 	then	exec "$0"
 	fi
-	_ri_mem=$(cut -f 23 -d ' ' </proc/$$/stat)
-	print -- $(( (_ri_mem - _ri_initial_mem) / 1024 ))
 	EOF
 	chmod +x reinit_loop.sh
 	got=$(./reinit_loop.sh) || err_exit 'executing a script without a #! path failed'
-	(( got <= 32 )) || err_exit "executing a script without a #! path leaked approx $got KiB"
 	rm -f reinit_loop.sh
 fi
 
