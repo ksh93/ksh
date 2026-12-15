@@ -675,6 +675,7 @@ static int set_instance(Namval_t *nq, Namval_t *node, struct Namref *nr)
 	char		*sp=NULL,*cp;
 	Namarr_t	*ap;
 	Namval_t	*np;
+	int		mode=0;
 	if(!nv_isattr(nq,NV_MINIMAL|NV_EXPORT|NV_ARRAY) && (np = nq->nvmeta) && nv_isarray(np))
 		nq = np;
 	cp = nv_name(nq);
@@ -687,8 +688,12 @@ static int set_instance(Namval_t *nq, Namval_t *node, struct Namref *nr)
 		nr->table = sh.namespace;
 #endif /* SHOPT_NAMESPACE */
 	sh.instance = 1;
-	if((ap=nv_arrayptr(nq)) && (sp = nv_getsub(nq)))
-		sp = sh_strdup(sp);
+	if((ap=nv_arrayptr(nq)))
+	{
+		mode = ap->flags & (ARRAY_SCAN|ARRAY_UNDEF);
+		if((sp = nv_getsub(nq)))
+			sp = sh_strdup(sp);
+	}
 	sh.instance = 0;
 	if(sh.var_tree!=sh.var_base && !nv_search((char*)nq,nr->root,NV_REF|NV_NOSCOPE))
 	{
@@ -705,11 +710,8 @@ static int set_instance(Namval_t *nq, Namval_t *node, struct Namref *nr)
 	L_ARGNOD->nvfun = NULL;
 	L_ARGNOD->nvmeta = NULL;
 	if(sp)
-	{
 		nv_putval(SH_SUBSCRNOD,nr->sub=sp,NV_NOFREE);
-		return ap->flags&ARRAY_SCAN;
-	}
-	return 0;
+	return mode;
 }
 
 static void unset_instance(Namval_t *node, struct Namref *nr, int mode)
@@ -717,11 +719,12 @@ static void unset_instance(Namval_t *node, struct Namref *nr, int mode)
 	L_ARGNOD->nvalue = node->nvalue;
 	L_ARGNOD->nvflag = node->nvflag;
 	L_ARGNOD->nvfun = node->nvfun;
-	if(nr->sub)
-	{
+	if(mode&ARRAY_UNDEF)
+		nv_putsub(nr->np, NULL, 0, ARRAY_UNDEF);
+	else if(nr->sub)
 		nv_putsub(nr->np, nr->sub, 0, mode);
+	if(nr->sub)
 		free(nr->sub);
-	}
 	nv_unset(SH_NAMENOD,0);
 	nv_unset(SH_SUBSCRNOD,0);
 }

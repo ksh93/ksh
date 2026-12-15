@@ -1485,7 +1485,7 @@ static int unall(int argc, char **argv, Dt_t *troot)
 					}
 					nv_associative(np,(char*)onp,NV_ASETSUB);
 				}
-				nv_unset(np,0);
+				nv_unset(np, troot==sh.var_tree && strchr(name,'[') ? NV_KEEPDISC : 0);
 			}
 			if(troot==sh.var_tree && sh.st.real_fun && (dp=sh.var_tree->walk) && dp==sh.st.real_fun->sdict)
 			{
