@@ -289,6 +289,12 @@ For more details, see the NEWS file and for complete details, see the git log.
 	treated as operands without a preceding -- argument ending option
 	processing. (Post-1.0 change introduced in ksh 93u+m/1.0.25)
 
+45.	In shell patterns, a left square bracket that does not introduce a
+	valid bracket expression now matches the character itself, as POSIX
+	requires and as most other shells do. For example, 'case "[abc" in [*)'
+	now matches. This concerns all contexts where shell patterns are used.
+	(Post-1.0 change introduced in ksh 93u+m/1.0.25)
+
 ____________________________________________________________________________
 
 		KSH-93 VS. KSH-88

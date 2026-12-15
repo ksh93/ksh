@@ -1507,6 +1507,7 @@ bra(Cenv_t* env)
 					{
 						rp = pp;
 						rw = w;
+						rc = c;
 						inrange = 1;
 						continue;
 					}
@@ -2824,7 +2825,23 @@ seq(Cenv_t* env)
 				break;
 			case T_BRA:
 				eat(env);
-				if (e = bra(env))
+				p = env->cursor;
+				if (!(e = bra(env)))
+				{
+					if (env->type < SRE || env->error != REG_EBRACK)
+						break;
+					/*
+					 * In a shell pattern, a '[' that does not
+					 * introduce a valid bracket expression
+					 * matches the character itself.
+					 */
+					env->error = 0;
+					env->cursor = p;
+					if (!(e = node(env, REX_ONECHAR, 1, 1, 0)))
+						goto error_return;
+					e->re.onechar = '[';
+				}
+				else
 					e = rep(env, e, 0, 0);
 				break;
 			case T_ALNUM:

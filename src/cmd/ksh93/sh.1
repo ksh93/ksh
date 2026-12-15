@@ -2924,6 +2924,13 @@ and
 .BR \*(CK\^ ,
 \f3[.\fP\f2symbol\fP\f3.]\fP
 matches the collating symbol \f2symbol\fP.
+.br
+If the opening
+.B \*(OK
+does not introduce a valid bracket expression,
+for example because there is no matching
+.BR \*(CK ,
+then it is matched literally.
 .RE
 .PD
 .PP
