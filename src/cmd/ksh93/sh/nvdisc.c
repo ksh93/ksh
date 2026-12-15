@@ -155,9 +155,14 @@ void nv_putv(Namval_t *np, const char *value, nvflag_t flags, Namfun_t *nfp)
 		}
 	}
 	if(fp && fp->disc->putval)
+	{
+		if(fp->disc->putval != assign)
+			flags &= ~NV_KEEPDISC;
 		(*fp->disc->putval)(np,value, flags, fp);
+	}
 	else
 	{
+		flags &= ~NV_KEEPDISC;
 		nv_local=1;
 		if(value)
 			nv_putval(np, value, flags);
@@ -260,6 +265,7 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 	void			*saveval = np->nvalue;
 	Namval_t		*tp, *nr;  /* for 'typeset -T' types */
 	int			jmpval = 0;
+	int			iselem = 0;
 	/* No unset discipline during virtual subshell cleanup or shell reinit */
 	if(!val && (sh.nv_restore || sh_isstate(SH_INIT)))
 	{
@@ -274,6 +280,11 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 			nv_local = 0;
 		}
 		return;
+	}
+	if(flags & NV_KEEPDISC)
+	{
+		iselem = !val;
+		flags &= ~NV_KEEPDISC;
 	}
 	bp = block_info(np, &block);
 	if(val && (tp=nv_type(np)) && (nr=nv_open(val,sh.var_tree,NV_VARNAME|NV_ARRAY|NV_NOADD|NV_NOFAIL)) && tp==nv_type(nr))
@@ -403,10 +414,17 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 		size_t n;
 		Namarr_t *ap;
 		block(bp,type);
-		nv_disc(np,handle,NV_POP);
+		if(!iselem)
+			nv_disc(np,handle,NV_POP);
 		if(!nv_isattr(np,NV_MINIMAL))
 			pp = np->nvmeta;
 		nv_putv(np, val, flags, handle);
+		if(iselem)
+		{
+			/* Keep the array's disciplines when unsetting an element */
+			unblock(bp,type);
+			goto done;
+		}
 		if(sh.subshell)
 		{
 			/* <handle> was popped off <np>'s list above and is no longer reachable from it */
