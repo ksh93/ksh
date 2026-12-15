@@ -981,6 +981,70 @@ got=$("$SHELL" -c '
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# https://github.com/ksh93/ksh/issues/419
+# Unsetting an array element must not remove the array's discipline functions
+exp=$'unset 1\nunset 2\ntypeset -a X_ARR=(aa)'
+got=$("$SHELL" -c '
+	typeset -a X_ARR=(aa bb cc)
+	function X_ARR.unset
+	{
+		print "unset ${.sh.subscript}"
+	}
+	unset X_ARR[1]
+	unset X_ARR[2]
+	typeset -p X_ARR
+')
+[[ $got == "$exp" ]] || err_exit 'Unsetting an array element removes the array unset discipline' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=$'len=0\ntypeset -a X_ARR=()\ndone'
+got=$("$SHELL" -c '
+	typeset -a X_ARR=(aa bb cc)
+	function X_ARR.unset { :; }
+	function X_ARR.get { :; }
+	function X_ARR.getn { :; }
+	function X_ARR.set { :; }
+	function X_ARR.append { :; }
+	unset X_ARR[2]
+	unset X_ARR[1]
+	unset X_ARR[0]
+	print "len=${#X_ARR[@]}"
+	typeset -p X_ARR
+	for d in get getn set append unset
+	do
+		typeset -fp "X_ARR.$d" >/dev/null || print "missing $d"
+	done
+	print done
+')
+[[ $got == "$exp" ]] || err_exit 'Unsetting all array elements removes the array discipline functions' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=$'unset x\nunset y\nlen=0\ntypeset -A A=()\nkept'
+got=$("$SHELL" -c '
+	typeset -A A=([x]=1 [y]=2)
+	function A.unset { print "unset ${.sh.subscript}"; }
+	unset "A[x]"
+	unset "A[y]"
+	print "len=${#A[@]}"
+	typeset -p A
+	typeset -fp A.unset >/dev/null && print kept
+')
+[[ $got == "$exp" ]] || err_exit 'Unsetting associative array elements removes the array discipline functions' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+exp=$'unset\nlen=0\nremoved'
+got=$("$SHELL" -c '
+	typeset -a X_ARR=(aa bb cc)
+	function X_ARR.unset { print unset; }
+	unset X_ARR
+	print "len=${#X_ARR[@]}"
+	typeset -p X_ARR 2>/dev/null
+	typeset -fp X_ARR.unset >/dev/null || print removed
+')
+[[ $got == "$exp" ]] || err_exit 'Unsetting an array with a discipline does not remove all elements and disciplines' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 # https://github.com/ksh93/ksh/issues/383
 unset foo
 exp=bar

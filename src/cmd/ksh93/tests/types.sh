@@ -942,6 +942,29 @@ typeset -T Unsetdisc_t=(
 Unsetdisc_t -a unsetdisc
 unset unsetdisc
 
+# Unsetting an element of a typed array must retain the type's disciplines
+exp=$'unset 0\nunset 1\nlen=0\nunset 2\nlen=0'
+got=$(
+	typeset -T ElemUnset_t=(
+		integer dummy
+		unset()
+		{
+			print "unset ${.sh.subscript}"
+		}
+	)
+	ElemUnset_t -a elem
+	elem[0]=(dummy=1)
+	elem[1]=(dummy=2)
+	unset elem[0]
+	unset elem[1]
+	print "len=${#elem[@]}"
+	elem[2]=(dummy=3)
+	unset elem[2]
+	print "len=${#elem[@]}"
+)
+[[ $got == "$exp" ]] || err_exit 'Unsetting a typed array element removes its disciplines' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
 # ======
 # A value set by a create discipline must not leak when that type is a member
 # of another type definition, as the temporary definition instance is discarded
