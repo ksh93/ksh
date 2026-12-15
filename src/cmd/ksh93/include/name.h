@@ -94,6 +94,7 @@ struct Ufunction
 #define NV_ATTRIBUTES	(NV_ARRAY|NV_IDENT|NV_ASSIGN|NV_REF)
 #define NV_OPENMASK	(NV_APPEND|NV_MOVE|NV_NOARRAY|NV_IARRAY|NV_VARNAME|NV_NOADD|NV_NOSCOPE|NV_NOFAIL|NV_UNATTR|NV_GLOBAL|NV_TYPE|NV_STATIC|NV_COMVAR|NV_ADD|NV_FARRAY)
 #define NV_PARAM	NV_NODISC	/* expansion use positional params */
+#define NV_KEEPDISC	((nvflag_t)1 << 47)	/* unsetting array element: keep disciplines */
 
 /* This following are for use with nodes which are not name-values */
 #define NV_FUNCTION	(NV_RJUST|NV_FUNCT)	/* value is shell function */
