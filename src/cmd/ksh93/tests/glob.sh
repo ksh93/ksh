@@ -199,14 +199,16 @@ test_case '<match>' '[' '[[]'
 test_case '<match>' "'['" '['
 test_case '<match>' '[' '['
 test_case '<match>' "'[abc'" "'['*"
-test_case '<nomatch>' "'[abc'" '[*'
+test_case '<match>' "'[abc'" '[*'
 test_case '<match>' '[abc' "'['*"
-test_case '<nomatch>' '[abc' '[*'
+test_case '<match>' '[abc' '[*'
 test_case '<match>' 'abd' "a[b/c]d"
 test_case '<match>' 'a/d' "a[b/c]d"
 test_case '<match>' 'acd' "a[b/c]d"
 test_case '<match>' "']'" '[]]'
 test_case '<match>' "'-'" '[]-]'
+test_case '<match>' "']'" '[]-]'
+test_case '<nomatch>' "'a'" '[]-]'
 test_case '<match>' 'p' '[a-\z]'
 test_case '<match>' '"/tmp"' '[/\\]*'
 test_case '<nomatch>' 'abc' '??**********?****?'
@@ -219,6 +221,26 @@ test_case '<nomatch>' "'a'" '[]'
 test_case '<nomatch>' 'a' '[]'
 test_case '<nomatch>' "'['" '[abc'
 test_case '<nomatch>' '[' '[abc'
+
+# A left bracket that does not introduce a valid bracket expression matches
+# itself (POSIX). https://github.com/ksh93/ksh/issues/945
+test_case '<match>' "'[]'" '[]'
+test_case '<nomatch>' "']'" '[]'
+test_case '<match>' "'[!]'" '[!]'
+test_case '<nomatch>' "'!'" '[!]'
+test_case '<match>' "'[abc'" '[abc'
+test_case '<match>' "'[a'" '[a'
+test_case '<match>' "'['" '['
+
+# Ranges that start with a ']' as the first bracket expression character
+test_case '<match>' "']'" '[]-_]'
+test_case '<match>' "'^'" '[]-_]'
+test_case '<match>' "'_'" '[]-_]'
+test_case '<nomatch>' "'.'" '[]-_]'
+test_case '<match>' "']'" '[]-_-]'
+test_case '<match>' "'-'" '[]-_-]'
+test_case '<match>' "'_'" '[]-_-]'
+test_case '<nomatch>' "'.'" '[]-_-]'
 
 test_glob ++Beware '<b> <bb> <bcd> <bdir>' b*
 test_glob '<Beware> <b> <bb> <bcd> <bdir>' [bB]*
@@ -587,6 +609,45 @@ unset null
 ((SHOPT_BRACEPAT)) && test_glob '<*b> <*c>' $null"*"{b,c}
 ((SHOPT_BRACEPAT)) && test_glob '<*b> <*c>' "*"$null{b,c}
 test_glob '<*>' $null"*"
+
+# ======
+# A left bracket that does not introduce a valid bracket expression matches
+# the character itself, as POSIX requires.
+# https://github.com/ksh93/ksh/issues/945
+mkdir BUG_LBRACK
+cd BUG_LBRACK
+: > '[foo' > '[x]' > '[]' > '[!]' > 'a[b' > 'x]y' > ']a' > '^b' > '_c' > ./-b > ./-d
+test_glob '<[!]> <[]> <[foo> <[x]>' [*
+test_glob '<[!]> <[]> <[foo> <[x]>' \[*
+test_glob '<a[b>' ?\[*
+test_glob '<[]>' []*
+test_glob '<[!]>' [!]*
+test_glob '<[!]> <[]> <[x]> <]a> <x]y>' *]*
+# a range may start with a ']' that is the first bracket expression character
+test_glob '<-b> <-d> <]a>' []-]*
+test_glob '<]a> <^b> <_c>' []-_]*
+# Multibyte locales parse bracket expressions via a separate collation code
+# path; test that in a new process so the locale change cannot affect the rest
+# of this test script (or previously compiled patterns).
+if	(LC_ALL=C.UTF-8; c=$'\xc3\xa9'; [[ ${#c} == 1 ]]) 2>/dev/null
+then	got=$(LC_COLLATE=C.UTF-8 "$SHELL" -c 'case . in []-_]) echo match;; *) echo nomatch;; esac')
+	[[ $got == nomatch ]] || err_exit "case . in []-_] with LC_COLLATE=C.UTF-8 -- expected <nomatch>, got <$got>"
+	got=$(LC_COLLATE=C.UTF-8 "$SHELL" -c 'case ] in []-]) echo match;; *) echo nomatch;; esac')
+	[[ $got == match ]] || err_exit "case ] in []-] with LC_COLLATE=C.UTF-8 -- expected <match>, got <$got>"
+	got=$(LC_COLLATE=C.UTF-8 "$SHELL" -c 'case _ in []-_]) echo match;; *) echo nomatch;; esac')
+	[[ $got == match ]] || err_exit "case _ in []-_] with LC_COLLATE=C.UTF-8 -- expected <match>, got <$got>"
+fi
+cd ..
+
+# The same applies to [[ ... == pattern ]] and parameter expansion patterns
+pat='[*'
+[[ '[abc' == $pat ]] || err_exit "[[ '[abc' == \$pat ]] with pat='[*' should match"
+pat='[]'
+[[ '[]' == $pat ]] || err_exit "[[ '[]' == \$pat ]] with pat='[]' should match"
+lbr='[foo'
+[[ ${lbr#[?} == oo ]] || err_exit "\${lbr#[?} should match a literal '['"
+[[ ${lbr#\[?} == oo ]] || err_exit "\${lbr#\\[?} should match a literal '['"
+[[ ${lbr#\[} == foo ]] || err_exit "\${lbr#\\[} should match a literal '['"
 
 # ======
 exit $((Errors<125?Errors:125))

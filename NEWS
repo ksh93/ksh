@@ -12,6 +12,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed unsetting a whole indexed array that has an .unset discipline only
   removing its first element instead of the entire array.
 
+- In shell patterns, a left square bracket that does not introduce a
+  valid bracket expression now matches the character itself, as POSIX
+  requires and as most other shells do. For example, 'case "[abc" in [*)'
+  now matches. This concerns all contexts where shell patterns are used.
+
+- Fixed the parsing of bracket expressions that begin with a range starting
+  with a right square bracket, such as []-z], in multibyte locales.
+
 2026-12-14:
 
 - Fixed rounding errors in the output of printf %f, %e and %g for values
