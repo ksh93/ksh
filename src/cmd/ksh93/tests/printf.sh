@@ -293,6 +293,13 @@ T '2020-01-14 1 days ago'		'2020-01-13'
 T '2020-01-14 14 days'			'2020-01-28'
 T '2020-01-14 14 days ago'		'2019-12-31'
 
+# 'month day' date specs default to the current year.
+C='Month and day'
+T '#1785067200 Dec 20'			'2026-12-20'
+T '#1785067200 Jan 20'			'2026-01-20'
+T '#1785067200 Dec'			'2026-12-26'
+T '#1797508800 Dec 10'			'2026-12-10'
+
 format='%Y-%m-%d %H:%M:%S'
 
 C='Backward rollover'
