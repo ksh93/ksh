@@ -972,7 +972,9 @@ then	cat > reinit_leak.sh <<-'EOF'
 		"compound cx; typeset -a cx.ar[4][4]; print -v cx >/dev/null; print -v cx | read -C l" \
 		"typeset -T LeakMethod_t=(typeset x; integer y=5; function x.getn { ((.sh.value=++_.y)); })" \
 		$'typeset -T LeakHelp_t=(\n\tlength()\n\t{\n\t\t:\n\t}\n\ttypeset -fh \'distance from the origin\' length\n)' \
-		"typeset -T LeakValue_t=(integer .=-1; _='%F%H')"
+		"typeset -T LeakValue_t=(integer .=-1; _='%F%H')" \
+		"typeset -T Box_t=(float x=2; float y=4; comvar=(top=8 bottom=9)); typeset -T Cube_t=(Box_t _=(y=5); float z=1)" \
+		"typeset -T Pt_t=(float x=1); typeset -T Pt_t=(Pt_t _=(x=3); float z=2)"
 	do	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
 			"$SHELL" -c "$src; ./reinit_leak.sh" 2>&1) ||
 			err_exit "leak or crash on reinitialising shell: $(printf %q "$src")" \
