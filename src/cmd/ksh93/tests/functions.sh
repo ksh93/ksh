@@ -234,6 +234,25 @@ autoload foobar
 if	[[ $(foobar 2>/dev/null) != foo ]]
 then	err_exit 'autoload not working'
 fi
+# A directory on both $PATH and $FPATH must not be skipped as a duplicate
+# https://github.com/ksh93/ksh/issues/432
+(
+	cd "$tmp"
+	PATH=.:$PATH
+	FPATH=$PWD
+	unset -f foobar
+	autoload foobar
+	[[ $(foobar 2>/dev/null) == foo ]]
+) || err_exit 'autoload fails when $FPATH directory is also in $PATH'
+(
+	cd "$tmp"
+	PATH=.:$PATH
+	FPATH=$PWD
+	unset -f foobar
+	cd .
+	autoload foobar
+	[[ $(foobar 2>/dev/null) == foo ]]
+) || err_exit 'autoload fails when $FPATH directory is also in $PATH after cd'
 unset -f foobar
 function foobar
 {
@@ -429,7 +448,8 @@ FPATH=$dir
 print ': This does nothing' > foobar
 chmod +x foobar
 unset -f foobar
-{ foobar; } 2>/dev/null
+# Ignore the current directory if $PATH contains it, so we test FPATH autoload
+( PATH=/dev/null; { foobar; } 2>/dev/null )
 got=$?
 exp=126
 if	[[ $got != $exp ]]
