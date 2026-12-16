@@ -619,4 +619,4 @@ exp=$'abc \\\ndef \\\\\nghi \\\\\\\njkl \\\\\\\\\nend'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

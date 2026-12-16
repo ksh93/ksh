@@ -775,4 +775,4 @@ printf -v got %.0f 18446744073709551616
 [[ $got == "$exp" ]] || err_exit "%.0f corrupts 2^64 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

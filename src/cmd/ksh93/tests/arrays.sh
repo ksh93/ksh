@@ -1505,4 +1505,4 @@ got=$( ( unset n; print ${#a[@]} ) )
 unset a
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

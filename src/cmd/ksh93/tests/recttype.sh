@@ -2,7 +2,7 @@
 #                                                                      #
 #               This software is part of the ast package               #
 #          Copyright (c) 1982-2011 AT&T Intellectual Property          #
-#          Copyright (c) 2020-2022 Contributors to ksh 93u+m           #
+#          Copyright (c) 2020-2026 Contributors to ksh 93u+m           #
 #                      and is licensed under the                       #
 #                 Eclipse Public License, Version 2.0                  #
 #                                                                      #
@@ -56,4 +56,4 @@ r[one]=(ur=(x=4 y=4))
 [[ ${r[one].area} == 16 ]] || err_exit '${r[one].area} should be 16'
 unset r
 
-exit $((Errors<125?Errors:125))
+test_exit

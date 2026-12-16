@@ -789,4 +789,4 @@ then	set -x
 fi
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

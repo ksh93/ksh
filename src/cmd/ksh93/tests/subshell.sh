@@ -1516,4 +1516,4 @@ exp='1|2'
 [[ $got == "$exp" ]] || err_exit "unsetting nested array in virtual subshell (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

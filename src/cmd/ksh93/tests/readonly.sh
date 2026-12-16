@@ -2,7 +2,7 @@
 #                                                                      #
 #              This file is part of the ksh 93u+m package              #
 #          Copyright (c) 1982-2012 AT&T Intellectual Property          #
-#          Copyright (c) 2021-2024 Contributors to ksh 93u+m           #
+#          Copyright (c) 2021-2026 Contributors to ksh 93u+m           #
 #                      and is licensed under the                       #
 #                 Eclipse Public License, Version 2.0                  #
 #                                                                      #
@@ -353,4 +353,4 @@ unset v
 (readonly v=1; v=2 true) 2>/dev/null && err_exit 'readonly not verified for command environment list'
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

@@ -27,6 +27,21 @@ function err_exit
 alias err_exit='err_exit $LINENO'  # inaccurate err_exit name kept for historical integrity :)
 alias warning='_message "$LINENO" "warning:"'
 
+# Exit a regression tests script, setting the exit status to the number of failed tests
+function test_exit
+{
+	# The shell forks and reinits before running a script without a #!
+	# path. For the LeakSanitizer, test the sh_reinit routine for memory
+	# leaks before closing the test script itself.
+	if	((SHELL_LSAN))
+	then	typeset reinit_script=$tmp/reinit.$$.ksh
+		echo ':' > "$reinit_script"
+		chmod +x "$reinit_script"
+		"$reinit_script"
+	fi
+	exit "$((Errors < 125 ? Errors : 125))"
+}
+
 Command=${0##*/}
 integer Errors=0
 

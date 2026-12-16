@@ -1325,4 +1325,4 @@ for pid in "${parallel[@]}"
 do	wait "$pid" || ((Errors += $?))
 done
 
-exit $((Errors<125?Errors:125))
+test_exit

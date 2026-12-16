@@ -820,4 +820,4 @@ exp+=$'Function a3: typeset -A map3=([key1]=([key2]=([key3]=val3) ) )'
 unset -f a2 a2 a3 testit
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

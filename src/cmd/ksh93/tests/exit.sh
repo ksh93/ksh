@@ -264,4 +264,4 @@ exp=$': nounset: parameter not set\n1\nExit code 1'
 [[ $got == *"$exp" ]] || err_exit "value of \$ in EXIT trap (expected match of *$(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

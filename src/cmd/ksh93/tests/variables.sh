@@ -1957,4 +1957,4 @@ unset disc_test _long
 wait "$parallel_1" || err_exit 'setting TMOUT in a virtual subshell removes its special meaning'
 wait "$parallel_2" || err_exit "TMOUT applies to 'read' from a non-terminal"
 
-exit $((Errors<125?Errors:125))
+test_exit

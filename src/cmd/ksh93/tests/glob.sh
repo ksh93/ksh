@@ -650,4 +650,4 @@ lbr='[foo'
 [[ ${lbr#\[} == foo ]] || err_exit "\${lbr#\\[} should match a literal '['"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit
