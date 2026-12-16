@@ -1154,7 +1154,7 @@ Namval_t *nv_search(const char *name, Dt_t *root, nvflag_t mode)
 		np = dtmatch(root,name);
 	}
 	/* skip dummy shell function node (function unset in virtual subshell) */
-	if(np && !np->nvflag && root==sh.fun_tree)
+	if(np && !np->nvflag && !(mode&NV_ADD) && root==sh.fun_tree)
 		np = mode&NV_NOSCOPE ? NULL : dtmatch(sh.bltin_tree,name);
 	if(!np && (mode&NV_ADD))
 	{
