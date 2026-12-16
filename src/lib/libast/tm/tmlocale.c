@@ -554,9 +554,11 @@ load(Lc_info_t* li)
 	char**		e;
 	unsigned char*	u;
 	ssize_t		n;
+	ssize_t		i;
 	iconv_t		cvt;
 	Sfio_t*		sp;
 	Sfio_t*		tp;
+	int		loaded;
 	char		path[PATH_MAX];
 
 	if (b = (char**)li->data)
@@ -569,6 +571,7 @@ load(Lc_info_t* li)
 	tm_info.format = tm_data.format;
 	if (!(tm_info.deformat = state.format))
 		tm_info.deformat = tm_info.format[TM_DEFAULT];
+	loaded = 0;
 	if (mcfind(NULL, NULL, LC_TIME, 0, path, sizeof(path)) && (sp = sfopen(NULL, path, "r")))
 	{
 		n = (ssize_t)sfsize(sp);
@@ -587,7 +590,7 @@ load(Lc_info_t* li)
 			if (!tp)
 				sfread(sp, u, 0);
 		}
-		if (b = newof(0, char*, TM_NFORM, (size_t)n + 2))
+		if (n > 0 && (b = newof(0, char*, TM_NFORM, (size_t)n + 2)))
 		{
 			v = b;
 			e = b + TM_NFORM;
@@ -595,14 +598,25 @@ load(Lc_info_t* li)
 			if (tp && memcpy(s, sfstrbase(tp), (size_t)n) || !tp && sfread(sp, s, (size_t)n) == n)
 			{
 				s[n] = '\n';
-				while (v < e)
+				u = (unsigned char*)s;
+				for (i = 0; i < n; i++)
+					if (u[i] < 0x20 && u[i] != '\n' && u[i] != '\t' || u[i] == 0x7f)
+						break;
+				while (v < e && i == n)
 				{
 					*v++ = s;
 					if (!(s = strchr(s, '\n')))
 						break;
 					*s++ = 0;
 				}
-				fixup(li, b);
+				if (v == e && i == n &&
+				    strchr(b[TM_TIME], '%') && strchr(b[TM_DATE], '%') && strchr(b[TM_DEFAULT], '%'))
+				{
+					fixup(li, b);
+					loaded = 1;
+				}
+				else
+					free(b);
 			}
 			else
 				free(b);
@@ -610,6 +624,8 @@ load(Lc_info_t* li)
 		if (tp)
 			sfclose(tp);
 		sfclose(sp);
+		if (!loaded)
+			native_lc_time(li);
 	}
 	else
 		native_lc_time(li);
