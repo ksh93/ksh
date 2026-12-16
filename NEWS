@@ -16,6 +16,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - 'next' with weekdays added an extra week.
   - ISO week dates such as '2020W20' followed by a weekday or relative
     weekday were off by weeks.
+  - 'last' and ordinal month/day date specifications in the current month
+    did not account for whether the target day had already passed. For
+    example, on 26 July 2026, 'second Jul 10' and 'second Jul 30' both
+    resolved to 2027; they now resolve to 2028 and 2027, respectively.
 
 2026-12-15:
 
