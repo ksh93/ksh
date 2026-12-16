@@ -644,6 +644,9 @@ stats[1]=(a=1 b=2)
 stats[2]=(a=1 b=2)
 stats[1]=(c=3 d=4)
 (( ${#stats[@]} == 2 )) || err_exit "stats[1] should contain 2 element not ${#stats[@]}"
+got=$("$SHELL" -c 'function f { exit 0; }; typeset -A stats; stats[1]=(a=1 b=2); f' 2>&1)
+[[ e=$? -eq 0 && -z $got ]] || err_exit "exiting from a function with an associative array of compound elements failed" \
+	"(expected status 0 and '', got status $e and $(printf %q "$got"))"
 
 integer i=1
 foo[i++]=(x=3 y=4)
