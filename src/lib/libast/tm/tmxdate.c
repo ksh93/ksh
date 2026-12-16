@@ -1683,7 +1683,7 @@ tmxdate(const char* s, char** e, Time_t now)
 					if (state & LAST)
 						tm->tm_year -= (tm->tm_mon < n) ? 0 : 1;
 					else
-						tm->tm_year += (((state & NEXT) && !(state & ORDINAL)) ? 1 : 0) + ((tm->tm_mon < n) ? 1 : 0);
+						tm->tm_year += (tm->tm_mon < n) ? 1 : 0;
 					if (state & MDAY)
 						goto clear_hour;
 					set &= ~(LAST|NEXT|THIS); /*AHA*/
