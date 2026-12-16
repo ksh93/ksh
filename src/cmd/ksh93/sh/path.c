@@ -103,6 +103,19 @@ static pid_t _spawnveg(const char *path, char* const argv[], char* const envp[],
  * _arg_extrabytes test in features/externs, but path_spawn() will increase arg_extra and retry if E2BIG still occurs.
  */
 static unsigned arg_extra = _arg_extrabytes;
+
+/*
+ * For some reason, DragonFly BSD returns EFAULT instead of E2BIG
+ * when the argument and environment lists exceed ARG_MAX.
+ */
+static inline int arglist_errno(int err)
+{
+#if __DragonFly__
+	if(err == EFAULT)
+		err = E2BIG;
+#endif
+	return err;
+}
 /*
  * used with command -x to run the command in multiple passes
  * spawn is non-zero when invoked via spawn
@@ -170,6 +183,7 @@ static pid_t command_xargs(const char *path, char *argv[],char *const envp[], in
 		{
 			if((pid=_spawnveg(path,argv,envp,0)) < 0)
 			{
+				errno = arglist_errno(errno);
 				if(saveargs)
 				{
 					memcpy(av,saveargs,n);
@@ -196,7 +210,11 @@ static pid_t command_xargs(const char *path, char *argv[],char *const envp[], in
 			return _spawnveg(path,argv,envp,spawn>>1);
 		}
 		else
-			return execve(path,argv,envp);
+		{
+			pid = execve(path,argv,envp);
+			errno = arglist_errno(errno);
+			return pid;
+		}
 	}
 	if(!spawn)
 		exit(exitval);
@@ -1292,6 +1310,7 @@ pid_t path_spawn(const char *opath,char **argv, char **envp, Pathcomp_t *libpath
 #endif /* SHELLMAGIC */
 	if(pid>0)
 		return pid;
+	errno = arglist_errno(errno);
 	switch(sh.path_err = errno)
 	{
 	    case EISDIR:
