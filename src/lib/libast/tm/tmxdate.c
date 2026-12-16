@@ -190,6 +190,8 @@ tmxdate(const char* s, char** e, Time_t now)
 	int		dst_old;
 	int		west_old;
 	int		isdst_old;
+	int		nday;
+	int		passed;
 	int		c;
 	int		f;
 	int		i;
@@ -224,6 +226,7 @@ tmxdate(const char* s, char** e, Time_t now)
 	 */
 
 	tm = tmxtm(&ts, now, NULL, 1);
+	nday = tm->tm_mday;
 
 	dst_old = tm->tm_zone->dst;
 	west_old = tm->tm_zone->west;
@@ -1683,9 +1686,13 @@ tmxdate(const char* s, char** e, Time_t now)
 				rel_month:
 					if (f > 0 && state & ORDINAL)
 						tm->tm_year += f;
+					passed = (tm->tm_mon < n) ||
+						(tm->tm_mon == n && (state & (DAY|MDAY)) && tm->tm_mday < nday);
 					if (state & LAST)
-						tm->tm_year -= (tm->tm_mon < n) ? 0 : 1;
-					else if ((state & NEXT) && !(state & ORDINAL))
+						tm->tm_year -= passed ? 0 : 1;
+					else if (state & ORDINAL)
+						tm->tm_year += passed ? 1 : 0;
+					else if (state & NEXT)
 						tm->tm_year += (tm->tm_mon <= n) ? 1 : 0;
 					else
 						tm->tm_year += (tm->tm_mon < n) ? 1 : 0;
