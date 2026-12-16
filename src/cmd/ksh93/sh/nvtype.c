@@ -1732,6 +1732,21 @@ void nv_freetype(Namval_t *np)
 }
 
 /*
+ * Clear the NV_NOFREE attribute of the method function nodes of a type
+ * definition and its member nodes, so that the function values are freed
+ * when the function nodes are deleted.
+ */
+void nv_clearmethodfree(Namval_t *np)
+{
+	Namtype_t	*tp;
+	size_t		i;
+	if((tp=(Namtype_t*)nv_hasdisc(np,&TYPE_disc)))
+		for(i=0; i < (size_t)tp->numnodes; i++)
+			nv_cleardiscfree(nv_namptr(tp->nodes,i));
+	nv_cleardiscfree(np);
+}
+
+/*
  * Free the member value disciplines of an owned type instance block that is
  * being released. These nodes are not reachable from the instance node, so
  * freeing the block itself would leave their disciplines and values behind.

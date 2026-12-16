@@ -1259,11 +1259,11 @@ done:
 }
 
 /*
- * Clear the NV_NOFREE attribute of the method function nodes of the
- * builtin-function discipline of a type definition that is being destroyed,
- * so that the function value is freed when the function node is deleted.
+ * Clear the NV_NOFREE attribute of the method function nodes in the
+ * disciplines attached to <np>, so that the function value is freed when
+ * the function node is deleted.
  */
-void nv_clearmethodfree(Namval_t *np)
+void nv_cleardiscfree(Namval_t *np)
 {
 	Namfun_t	*fp;
 	ssize_t		i;
