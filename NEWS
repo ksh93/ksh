@@ -13,6 +13,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     abbreviated month 'Jan'. (Bug introduced on 2023-05-18)
   - 'next' and 'this' with month names added an extra year even when the
     specified month had not yet passed.
+  - 'next' with weekdays added an extra week.
+  - ISO week dates such as '2020W20' followed by a weekday or relative
+    weekday were off by weeks.
 
 2026-12-15:
 
