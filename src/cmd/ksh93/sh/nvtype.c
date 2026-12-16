@@ -1729,6 +1729,7 @@ void nv_freetype(Namval_t *np)
 			free(fp);
 	}
 	np->nvfun = NULL;
+	nv_unset(np,NV_RDONLY);
 }
 
 /*
