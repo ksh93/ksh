@@ -293,6 +293,16 @@ T '2020-01-14 1 days ago'		'2020-01-13'
 T '2020-01-14 14 days'			'2020-01-28'
 T '2020-01-14 14 days ago'		'2019-12-31'
 
+# A number that forms a date component must be applied before a following
+# date keyword.
+T '2020-02-03 fri'			'2020-02-07'
+T '2020-02-03 next fri'			'2020-02-14'
+T '2020-02-03 this fri'			'2020-02-07'
+T '2020-02-03 last fri'			'2020-01-31'
+T '2020-02-03 UTC'			'2020-02-03'
+T '2020-02-03 2 days'			'2020-02-05'
+T '2020-02-03 next month'		'2020-03-03'
+
 # 'month day' date specs default to the current year.
 C='Month and day'
 T '#1785067200 Dec 20'			'2026-12-20'

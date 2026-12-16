@@ -181,6 +181,7 @@ tmxdate(const char* s, char** e, Time_t now)
 	const char*	o;
 	const char*	x;
 	char*		last;
+	char*		end;
 	char*		type;
 	int		day;
 	int		dir;
@@ -720,6 +721,7 @@ tmxdate(const char* s, char** e, Time_t now)
 		if (isdigit((unsigned char)*s))
 		{
 			n = strtol(s, &t, 10);
+			end = t;
 			if ((w = t - s) && *t == '.' && isdigit((unsigned char)*(t + 1)) && isdigit((unsigned char)*(t + 2)) && isdigit((unsigned char)*(t + 3)))
 			{
 				now = (Time_t)n;
@@ -1228,6 +1230,21 @@ tmxdate(const char* s, char** e, Time_t now)
 			}
 			if ((j = tmlex(s, &t, tm_info.format, TM_NFORM, tm_info.format + TM_SUFFIXES, TM_PARTS - TM_SUFFIXES)) >= 0)
 			{
+				/* apply a pending date number before a non-unit keyword */
+				if (n >= 0 && (state & (YEAR|MONTH)) &&
+				    tm_data.lex[j] != TM_PARTS &&
+				    tm_data.lex[j] != TM_HOURS &&
+				    tm_data.lex[j] != TM_MERIDIAN &&
+				    !((tm_data.lex[j] == TM_MONTH || tm_data.lex[j] == TM_MONTH_ABBREV) && n <= 31) &&
+				    ((w == 4 && !(state & YEAR)) ||
+				     (w == 3 && !(state & (MONTH|MDAY|WDAY))) ||
+				     (w == 2 && !(state & YEAR)) ||
+				     (!(state & MONTH) && n >= 1 && n <= 12) ||
+				     (!(state & (MDAY|WDAY)) && n >= 1 && n <= 31)))
+				{
+					t = end;
+					goto numeric;
+				}
 				if (tm_data.lex[j] == TM_PARTS || n < 1000)
 				{
 					s = t;
@@ -1705,6 +1722,7 @@ tmxdate(const char* s, char** e, Time_t now)
 				continue;
 			}
 		}
+ numeric:
 		if (n < 0 || w > 4)
 			break;
 		if (w == 4)
