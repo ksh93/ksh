@@ -20,6 +20,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     did not account for whether the target day had already passed. For
     example, on 26 July 2026, 'second Jul 10' and 'second Jul 30' both
     resolved to 2027; they now resolve to 2028 and 2027, respectively.
+  - Date parsing lost or misapplied a numeric date component that is
+    immediately followed by a date keyword, such as '2020-02-03 next fri'
+    or '2020-02-03 UTC'.
 
 2026-12-15:
 
