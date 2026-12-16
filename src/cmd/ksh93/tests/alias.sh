@@ -327,4 +327,4 @@ got=$(set +x; { "$SHELL" -c $'alias foo="alias foo=false\ntrue"\nfoo ' ;} 2>&1)
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got")"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

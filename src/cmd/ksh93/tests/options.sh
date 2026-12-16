@@ -740,4 +740,4 @@ got=$(set ++nonexistent 2>&1)
 	"(expected status 2 and *$(printf %q "$exp"*), got status $e and $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

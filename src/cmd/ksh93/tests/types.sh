@@ -982,4 +982,4 @@ Createmem2_t createmem
 unset createmem
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

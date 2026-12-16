@@ -217,4 +217,4 @@ exp='typeset -a foo=(1 2 (3 (4 5) 6) 7)'
 [[ ${foo[2][1][*]} == '4 5' ]] || err_exit 'multidimensional array value in += not appended intact'
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

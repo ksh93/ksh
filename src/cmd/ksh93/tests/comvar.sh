@@ -758,4 +758,4 @@ got=$(set +x; eval "$exp" 2>&1; typeset -p ecv)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

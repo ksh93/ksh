@@ -2,7 +2,7 @@
 #                                                                      #
 #               This software is part of the ast package               #
 #          Copyright (c) 1982-2011 AT&T Intellectual Property          #
-#          Copyright (c) 2020-2022 Contributors to ksh 93u+m           #
+#          Copyright (c) 2020-2026 Contributors to ksh 93u+m           #
 #                      and is licensed under the                       #
 #                 Eclipse Public License, Version 2.0                  #
 #                                                                      #
@@ -75,4 +75,4 @@ check_restricted 'set +o restricted' || err_exit "'set +o restricted' unsets the
 check_restricted "set --default; $bintrue" || err_exit "'set --default' unsets the restricted option"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

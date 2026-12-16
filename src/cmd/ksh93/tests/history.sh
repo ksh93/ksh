@@ -276,4 +276,4 @@ done
 unset i long variant histfile fifo hpid got marker size
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

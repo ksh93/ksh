@@ -1112,4 +1112,4 @@ exp="f1:typeset -x -A PATH=([one]=1 [three]=3 [two]=2)${CCn}f2:typeset -x PATH=$
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

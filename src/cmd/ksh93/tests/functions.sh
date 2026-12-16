@@ -1633,4 +1633,4 @@ got=$(FPATH=$PWD; set +x; . ./test_program 2>&1)
 unset crasharr
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

@@ -520,4 +520,4 @@ got=$(cd "$tmp/fakeloc" && LC_ALL=C LC_TIME=C "$SHELL" -c 'printf "%(%B|%b|%a)T"
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

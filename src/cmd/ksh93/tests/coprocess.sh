@@ -382,4 +382,4 @@ x=$?
 [[ $x == 0 ]] || err_exit "coprocess exitval should be 0, not $x"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

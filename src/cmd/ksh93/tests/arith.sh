@@ -1169,4 +1169,4 @@ got=$(set +x; { LANG=C "$SHELL" -c "printf $'%\\'d\\n' 1,2m34"; } 2>&1)
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

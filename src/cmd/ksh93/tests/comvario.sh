@@ -648,4 +648,4 @@ test_read_C_into_array
 test_read_C_special_shell_keywords
 
 # tests done
-exit $((Errors<125?Errors:125))
+test_exit

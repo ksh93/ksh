@@ -297,4 +297,4 @@ test X -a -t >/dev/null 2>&1 || err_exit "'test X -a -t' does not test for nonem
 (set --noposix; [ X -a -t ]) >/dev/null 2>&1 && err_exit "'[ X -a -t ]' is not equivalent to '[ X -a -t 1 ]' in --noposix mode"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

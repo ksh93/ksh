@@ -167,4 +167,4 @@ Ending the start process in mv=lower val t=middle 1L$'
 [[ $got =~ $exp ]] || err_exit "TheTime_T test script (expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

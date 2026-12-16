@@ -399,4 +399,4 @@ do	[[ $e == [0-9]* ]] && i=$e && continue
 done
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit

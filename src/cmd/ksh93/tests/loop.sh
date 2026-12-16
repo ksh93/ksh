@@ -113,4 +113,4 @@ do	got=$(set +x; (ulimit -c 0; eval "$t; do :; done") 2>&1)
 done
 
 # ======
-exit $((Errors<125?Errors:125))
+test_exit
