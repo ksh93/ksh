@@ -1686,22 +1686,8 @@ void sh_reinit(void)
 			nv_putsub(np,NULL,0,ARRAY_UNDEF);
 		nv_unset(np,NV_RDONLY);			/* also clears NV_NOFREE attr, if any */
 	}
-	/* Release shallow type blocks cloned for members of other types */
-	for(np = dtfirst(sh.typedict); np; np = npnext)
-	{
-		npnext = (Namval_t*)dtnext(sh.typedict,np);
-		nv_freeshallow(np);
-	}
-	/*
-	 * Type method functions are freed with the functions below. Their nodes
-	 * are marked NV_NOFREE because the type definition owns them, so clear
-	 * that attribute first.
-	 */
-	for(np = dtfirst(sh.typedict); np; np = npnext)
-	{
-		npnext = (Namval_t*)dtnext(sh.typedict,np);
-		nv_clearmethodfree(np);
-	}
+	/* Release shallow type blocks and clear method function ownership */
+	nv_preparetypes();
 	/* Delete functions and built-ins. Note: fun_tree has a viewpath to bltin_tree */
 	for(np = dtfirst(sh.fun_tree); np; np = npnext)
 	{
@@ -1725,14 +1711,7 @@ void sh_reinit(void)
 		}
 	}
 	/* Release the type definition blocks and delete their nodes */
-	for(np = dtfirst(sh.typedict); np; np = npnext)
-	{
-		if((dp = sh.typedict)->walk)
-			dp = dp->walk;	/* the dictionary in which the item was found */
-		npnext = (Namval_t*)dtnext(sh.typedict,np);
-		nv_freetype(np);
-		nv_delete(np,dp,0);
-	}
+	nv_freetypes();
 	/* Now unset .sh, which closes the type dictionary */
 	nv_unset(DOTSHNOD,NV_RDONLY);
 	sh.typedict = NULL;

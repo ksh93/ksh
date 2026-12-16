@@ -102,6 +102,12 @@ static Namval_t* create_type(Namval_t*, const char*, nvflag_t, Namfun_t*);
 static Namfun_t* clone_type(Namval_t*, Namval_t*, nvflag_t, Namfun_t*);
 static Namval_t* next_type(Namval_t*, Dt_t*, Namfun_t*);
 
+/* Type definition nodes being released by sh_reinit() */
+static Namval_t	**typefree_list;
+static char	*typefree_dict;
+static size_t	typefree_num;
+static size_t	typefree_max;
+
 const Namdisc_t TYPE_disc =
 {
 	.dsize = sizeof(Namtype_t),
@@ -1581,7 +1587,23 @@ static int type_sharedval(Namtype_t *tp, const void *val)
 {
 	Namval_t	*mp;
 	Namtype_t	*dp;
-	size_t		i;
+	size_t		i, j;
+	if(typefree_list)
+	{
+		for(i=0; i < typefree_num; i++)
+		{
+			Namfun_t *fp;
+			if(!(mp=typefree_list[i]) || !(fp=nv_hasdisc(mp,&TYPE_disc)))
+				continue;
+			dp = (Namtype_t*)fp;
+			if(dp==tp)
+				continue;
+			for(j=0; j < (size_t)dp->numnodes; j++)
+				if(nv_namptr(dp->nodes,j)->nvalue==val)
+					return 1;
+		}
+		return 0;
+	}
 	for(mp=(Namval_t*)dtfirst(sh.typedict); mp; mp=(Namval_t*)dtnext(sh.typedict,mp))
 	{
 		Namfun_t *fp;
@@ -1745,6 +1767,118 @@ void nv_clearmethodfree(Namval_t *np)
 		for(i=0; i < (size_t)tp->numnodes; i++)
 			nv_cleardiscfree(nv_namptr(tp->nodes,i));
 	nv_cleardiscfree(np);
+}
+
+static Namval_t *typebase(Namval_t *np)
+{
+	Namfun_t	*fp;
+	return (fp=nv_hasdisc(np,&TYPE_disc)) ? ((Namtype_t*)fp)->bp : NULL;
+}
+
+static void collect_type(Namval_t *np, int isdict)
+{
+	Namfun_t	*fp;
+	size_t		i;
+	if(!np)
+		return;
+	for(i=0; i < typefree_num; i++)
+	{
+		if(typefree_list[i]==np)
+		{
+			if(isdict)
+				typefree_dict[i] = 1;
+			return;
+		}
+	}
+	if(typefree_num==typefree_max)
+	{
+		typefree_max = typefree_max ? typefree_max*2 : 16;
+		typefree_list = sh_realloc(typefree_list, typefree_max*sizeof(*typefree_list));
+		typefree_dict = sh_realloc(typefree_dict, typefree_max);
+	}
+	typefree_list[typefree_num] = np;
+	typefree_dict[typefree_num] = (char)isdict;
+	typefree_num++;
+	if((fp=nv_hasdisc(np,&TYPE_disc)))
+		collect_type(((Namtype_t*)fp)->bp, 0);
+}
+
+/*
+ * Release shallow type blocks and clear method function ownership for all
+ * type definitions, including detached base definitions retained by a
+ * redefined type.
+ */
+void nv_preparetypes(void)
+{
+	Namval_t	*np;
+	Dt_t		*dp = sh.typedict;
+	size_t		i;
+	if(!dp)
+		return;
+	for(np=(Namval_t*)dtfirst(dp); np; np=(Namval_t*)dtnext(dp,np))
+		collect_type(np, 1);
+	for(i=0; i < typefree_num; i++)
+		nv_freeshallow(typefree_list[i]);
+	for(i=0; i < typefree_num; i++)
+		nv_clearmethodfree(typefree_list[i]);
+}
+
+/*
+ * Release all type definition blocks, freeing derived types before the base
+ * types whose blocks they refer to, and delete detached base definitions.
+ */
+void nv_freetypes(void)
+{
+	size_t		i, j, left = typefree_num;
+	while(left)
+	{
+		Namval_t	*np = NULL;
+		size_t		idx = 0;
+		for(i=0; i < typefree_num; i++)
+		{
+			if(!typefree_list[i])
+				continue;
+			for(j=0; j < typefree_num; j++)
+				if(i!=j && typefree_list[j] && typebase(typefree_list[j])==typefree_list[i])
+					break;
+			if(j==typefree_num)
+			{
+				np = typefree_list[i];
+				idx = i;
+				break;
+			}
+		}
+		if(!np)
+		{
+			/* break an inheritance cycle (should not happen) */
+			for(i=0; i < typefree_num; i++)
+				if((np=typefree_list[i]))
+				{
+					idx = i;
+					break;
+				}
+		}
+		if(typefree_dict[idx])
+		{
+			typefree_list[idx] = NULL;
+			left--;
+			nv_freetype(np);
+			nv_delete(np, sh.typedict, 0);
+		}
+		else
+		{
+			typefree_list[idx] = NULL;
+			left--;
+			nv_freetype(np);
+			if(!nv_ispredef(np))
+				free(np);
+		}
+	}
+	free(typefree_list);
+	free(typefree_dict);
+	typefree_list = NULL;
+	typefree_dict = NULL;
+	typefree_num = typefree_max = 0;
 }
 
 /*
