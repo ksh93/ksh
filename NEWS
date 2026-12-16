@@ -2,6 +2,12 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-16:
+
+- Fixed in libast date parsing (printf %T and the /opt/ast/bin/date built-in):
+  - 'Month day' date specs such as 'Dec 20' defaulted to the next year
+    instead of the current year. (Bug introduced on 2023-05-18)
+
 2026-12-15:
 
 - Fixed a bug where unsetting an individual array element removed the
