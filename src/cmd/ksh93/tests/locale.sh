@@ -504,4 +504,20 @@ do	[[ $lc =~ \.[Uu][Tt][Ff]-?8$ ]] || continue
 done
 
 # ======
+# A native binary LC_TIME file must not be parsed as AST locale data.
+# https://github.com/ksh93/ksh/issues/925
+mkdir -p "$tmp/fakeloc/share/lib/locale/C" || err_exit 'cannot create fake locale directory'
+{
+	printf 'ELF\0\n'
+	typeset -i i
+	for ((i = 0; i < 200; i++))
+	do	print X
+	done
+} > "$tmp/fakeloc/share/lib/locale/C/LC_TIME" || err_exit 'cannot create fake LC_TIME file'
+exp=$(LC_ALL=C LC_TIME=C printf '%(%B|%b|%a)T' '2026-01-01')
+got=$(cd "$tmp/fakeloc" && LC_ALL=C LC_TIME=C "$SHELL" -c 'printf "%(%B|%b|%a)T" "2026-01-01"')
+[[ $got == "$exp" ]] || err_exit 'printf %T parsed binary LC_TIME data as AST locale data' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 exit $((Errors<125?Errors:125))

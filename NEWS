@@ -23,6 +23,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Date parsing lost or misapplied a numeric date component that is
     immediately followed by a date keyword, such as '2020-02-03 next fri'
     or '2020-02-03 UTC'.
+  - In locales whose native binary LC_TIME database is found in the path
+    searched for AST locale data (e.g. Solaris), garbage month or day names
+    such as 'ELF' could be produced. Libast now validates the loaded file
+    and falls back to the native locale implementation if the file is
+    missing, unreadable, or not in AST LC_TIME text format.
 
 2026-12-15:
 
