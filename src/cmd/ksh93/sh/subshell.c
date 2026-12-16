@@ -466,16 +466,16 @@ int sh_is_subtmpfile(const char *path)
 	int fd, r;
 	if (!sp || !sp->comsubtmp)
 		return 0;
-	if (stat(path,&st) < 0 || st.st_ino != sp->comsubino)
+	if (stat(path,&st) < 0)
 		return 0;
-	if (st.st_dev == sp->comsubdev)
+	if (st.st_dev == sp->comsubdev && st.st_ino == sp->comsubino)
 		return 1;
 	/*
-	 * On macOS, stat() of a /dev/fd/N path reports the target file's inode
-	 * number but devfs's own device number. So we have to open the path to
-	 * find out which file a redirection to it would really write to.
+	 * Some /dev/fd implementations (macOS, DragonFly BSD) do not report
+	 * the target file's identity via stat(), so open the path and use
+	 * fstat() instead. O_NONBLOCK avoids blocking on a FIFO.
 	 */
-	if (!S_ISREG(st.st_mode) || (fd = open(path,O_WRONLY|O_APPEND)) < 0)
+	if (!(S_ISREG(st.st_mode) || S_ISCHR(st.st_mode)) || (fd = open(path,O_WRONLY|O_APPEND|O_NONBLOCK)) < 0)
 		return 0;
 	r = fstat(fd,&st)==0 && st.st_dev==sp->comsubdev && st.st_ino==sp->comsubino;
 	close(fd);

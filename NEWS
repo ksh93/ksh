@@ -7,6 +7,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Function autoloading now works when a directory in $FPATH is also present
   in $PATH (for example, as '.').
 
+- Redirection to a /dev/fd/N path inside a command substitution no longer
+  truncates its captured output on systems where /dev/fd/N entries are
+  character devices (such as DragonFly BSD). Bug introduced on 2026-11-23.
+
 - Fixed in libast date parsing (printf %T and the /opt/ast/bin/date built-in):
   - 'Month day' date specs such as 'Dec 20' defaulted to the next year
     instead of the current year. (Bug introduced on 2023-05-18)
