@@ -1362,6 +1362,22 @@ utf8_wcwidth(wchar_t c)
 	return UNLIKELY((n = (utf8_wcw[(c >> 2) & 0x3fff] >> ((c & 0x3) << 1)) & 0x3) == 3) ? -1 : n;
 }
 
+/*
+ * Prefer the system's wcwidth(3), but fall back to the bundled UTF-8 table
+ * where the system locale lacks characters (e.g. DragonFly BSD).
+ */
+static int
+utf8_sys_wcwidth(wchar_t c)
+{
+#if _lib_wcwidth
+	int	n;
+
+	if((n = wcwidth(c)) >= 0)
+		return n;
+#endif
+	return utf8_wcwidth(c);
+}
+
 static const unsigned char	utf8_wam[] =
 {
  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xfe,0xff,0xff,0x07,0xfe,0xff,0xff,0x07,
@@ -1970,8 +1986,7 @@ set_ctype(Lc_category_t* cp)
 			ast.mb.len = utf8_mblen;
 			ast.mb.towc = utf8_mbtowc;
 		}
-		if ((locales[cp->internal]->flags & LC_local) || !(ast.mb.width = wcwidth))
-			ast.mb.width = utf8_wcwidth;
+		ast.mb.width = (locales[cp->internal]->flags & LC_local) ? utf8_wcwidth : utf8_sys_wcwidth;
 		ast.mb.alpha = utf8_alpha;
 		ast.mb.conv = utf8_wctomb;
 	}
@@ -2271,7 +2286,7 @@ single(int category, Lc_t* lc, unsigned int flags)
 					: ast.mb.towc == sjis_mbtowc ? " sjis_mbtowc"
 #endif
 					: ""
-				, ast.mb.width == utf8_wcwidth ? " utf8_wcwidth" : ast.mb.width == wcwidth ? " wcwidth" : ast.mb.width == default_wcwidth ? " default_wcwidth" : ""
+				, ast.mb.width == utf8_wcwidth ? " utf8_wcwidth" : ast.mb.width == utf8_sys_wcwidth ? " utf8_sys_wcwidth" : ast.mb.width == default_wcwidth ? " default_wcwidth" : ""
 				, ast.mb.conv == utf8_wctomb ? " utf8_wctomb" : ast.mb.conv == wctomb ? " wctomb" : ""
 				, ast.mb.alpha == utf8_alpha ? " utf8_alpha" : ast.mb.alpha == default_iswalpha ? " default_iswalpha" : ""
 			);
