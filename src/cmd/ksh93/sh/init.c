@@ -1586,6 +1586,8 @@ void sh_reinit(void)
 	Dt_t	*dp;
 	sh_onstate(SH_INIT);
 	sh_offstate(SH_FORKED);
+	sh.last_root = NULL;
+	sh.last_table = NULL;
 	/* Reset shell options; inherit some */
 	if(sh_isoption(SH_POSIX))
 		on_option(&opt,SH_POSIX);

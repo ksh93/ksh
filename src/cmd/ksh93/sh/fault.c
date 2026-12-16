@@ -939,6 +939,8 @@ noreturn void sh_done(int sig)
 		sh_offstate(SH_ERREXIT);
 		sh_chktrap();
 	}
+	sh.last_root = NULL;
+	sh.last_table = NULL;
 	nv_deferredfree();
 	/* Free all array storage, including indexed and nested array tables. */
 	{
@@ -947,6 +949,8 @@ noreturn void sh_done(int sig)
 		sh.nv_restore = 2;	/* suppress unset discipline functions and defer table frees */
 		sh.subshell = 0;	/* free tables that a virtual subshell would preserve */
 		nv_scan(sh.var_tree,array_notify,NULL,NV_ARRAY,NV_ARRAY);
+		sh.last_root = NULL;
+		sh.last_table = NULL;
 		nv_deferredfree();
 		sh.subshell = subshell;
 		sh.nv_restore = nv_restore;

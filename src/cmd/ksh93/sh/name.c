@@ -3641,6 +3641,8 @@ void sh_unscope(void)
 		}
 		sh.var_tree=dp;
 		dtclose(root);
+		sh.last_root = NULL;
+		sh.last_table = NULL;
 	}
 }
 
