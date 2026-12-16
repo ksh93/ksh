@@ -346,7 +346,9 @@ static void checkdup(Pathcomp_t *pp)
 	first = (pp->flags&PATH_CDPATH)?(Pathcomp_t*)sh.cdpathlist:path_get(Empty);
 	for(oldpp=first; oldpp && oldpp!=pp; oldpp=oldpp->next)
 	{
-		if(pp->ino==oldpp->ino && pp->dev==oldpp->dev && pp->mtime==oldpp->mtime)
+		/* Only skip duplicates within the same search list ($PATH or $FPATH) */
+		if(pp->ino==oldpp->ino && pp->dev==oldpp->dev && pp->mtime==oldpp->mtime
+		&& (oldpp->flags & pp->flags & (PATH_PATH|PATH_FPATH)) == (pp->flags & (PATH_PATH|PATH_FPATH)))
 		{
 			flag |= PATH_SKIP;
 			break;
@@ -1678,12 +1680,14 @@ void path_newdir(Pathcomp_t *first)
 		pp->mtime = statb.st_mtime;
 		for(pq=first;pq!=pp;pq=pq->next)
 		{
-			if(pp->ino==pq->ino && pp->dev==pq->dev)
+			if(pp->ino==pq->ino && pp->dev==pq->dev
+			&& (pq->flags & pp->flags & (PATH_PATH|PATH_FPATH)) == (pp->flags & (PATH_PATH|PATH_FPATH)))
 				pp->flags |= PATH_SKIP;
 		}
 		for(pq=pp;pq=pq->next;)
 		{
-			if(pp->ino==pq->ino && pp->dev==pq->dev)
+			if(pp->ino==pq->ino && pp->dev==pq->dev
+			&& (pp->flags & pq->flags & (PATH_PATH|PATH_FPATH)) == (pq->flags & (PATH_PATH|PATH_FPATH)))
 				pq->flags |= PATH_SKIP;
 		}
 		if((pp->flags&(PATH_PATH|PATH_SKIP))==PATH_PATH)
