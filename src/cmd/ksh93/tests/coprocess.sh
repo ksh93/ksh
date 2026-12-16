@@ -242,7 +242,10 @@ do
 	[[ $REPLY == "$exp" ]] || err_exit "REPLY from $cat coprocess failed -- expected '$exp', got '$REPLY'"
 	exec 6>&-
 	wait $pid
-	[[ $sleep_pid ]] && kill $sleep_pid
+	if	[[ $sleep_pid ]]
+	then	kill $sleep_pid
+		wait $sleep_pid 2> /dev/null
+	fi
 	trap - TERM
 
 	trap 'sleep_pid=; kill $pid 2>/dev/null && err_exit "$cat coprocess 2 hung"' TERM
@@ -258,7 +261,10 @@ do
 	read <&p && [[ $REPLY == foo2 ]] || err_exit "second read from $cat coprocess failed"
 	kill $pid
 	wait $pid 2> /dev/null
-	[[ $sleep_pid ]] && kill $sleep_pid
+	if	[[ $sleep_pid ]]
+	then	kill $sleep_pid
+		wait $sleep_pid 2> /dev/null
+	fi
 	trap - TERM
 
 	trap 'sleep_pid=; kill $pid 2>/dev/null && err_exit "$cat coprocess 3 hung"' TERM
@@ -274,7 +280,10 @@ do
 	[[ $REPLY == bar ]] || err_exit "second REPLY from $cat coprocess is $REPLY not bar"
 	kill $pid
 	wait $pid 2> /dev/null
-	[[ $sleep_pid ]] && kill $sleep_pid
+	if	[[ $sleep_pid ]]
+	then	kill $sleep_pid
+		wait $sleep_pid 2> /dev/null
+	fi
 	trap - TERM
 
 done
