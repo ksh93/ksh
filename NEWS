@@ -11,6 +11,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     'third dec' were a year off due to double-counted year increments.
   - 'second' was not recognised as an ordinal when followed by the
     abbreviated month 'Jan'. (Bug introduced on 2023-05-18)
+  - 'next' and 'this' with month names added an extra year even when the
+    specified month had not yet passed.
 
 2026-12-15:
 
