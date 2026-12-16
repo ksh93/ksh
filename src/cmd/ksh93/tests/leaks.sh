@@ -958,6 +958,28 @@ then	cat > reinit_loop.sh <<-'EOF'
 fi
 
 # ======
+# Check that reinitialising the shell releases state owned by namerefs,
+# type definitions, functions and fixed-size arrays. This can only be
+# tested with LeakSanitizer.
+if	((SHELL_LSAN)) && ! has_gcov
+then	cat > reinit_leak.sh <<-'EOF'
+	:
+	EOF
+	chmod +x reinit_leak.sh
+	for src in \
+		"typeset -a a; nameref n=a[1]"
+	do	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+			"$SHELL" -c "$src; ./reinit_leak.sh" 2>&1) ||
+			err_exit "leak or crash on reinitialising shell: $(printf %q "$src")" \
+				"(got $(printf %q "$got"))"
+		[[ $got != *Sanitizer* ]] ||
+			err_exit "leak or crash on reinitialising shell: $(printf %q "$src")" \
+				"(got $(printf %q "$got"))"
+	done
+	rm -f reinit_leak.sh
+fi
+
+# ======
 # Trap actions that call exit make sh_trap() longjmp out of the subshell
 # exit code that runs them, which used to skip freeing the action.
 

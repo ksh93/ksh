@@ -3655,12 +3655,10 @@ void nv_unref(Namval_t *np)
 	if(!nrp)
 		return;
 	nq = nv_refnode(np);
+	if(nrp->sub)
+		free(nrp->sub);
 	if(Refdict)
-	{
-		if(nrp->sub)
-			free(nrp->sub);
 		dtremove(Refdict,nrp);
-	}
 	free(nrp);
 	np->nvalue = sh_strdup(nv_name(nq));
 	nv_optimize_clear(nq);
