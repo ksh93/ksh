@@ -1186,7 +1186,7 @@ done:
 				char **cp = (char**)fp->data;
 				while(n-->0)
 				{
-					if(cp && *cp!=Empty)
+					if(cp && *cp!=Empty && *cp!=AltEmpty)
 						free(*cp);
 					cp++;
 				}

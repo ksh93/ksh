@@ -968,7 +968,8 @@ then	cat > reinit_leak.sh <<-'EOF'
 	chmod +x reinit_leak.sh
 	for src in \
 		"typeset -a a; nameref n=a[1]" \
-		"function .sh.math.add x y { .sh.value=x+y; }"
+		"function .sh.math.add x y { .sh.value=x+y; }" \
+		"compound cx; typeset -a cx.ar[4][4]; print -v cx >/dev/null; print -v cx | read -C l"
 	do	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
 			"$SHELL" -c "$src; ./reinit_leak.sh" 2>&1) ||
 			err_exit "leak or crash on reinitialising shell: $(printf %q "$src")" \
