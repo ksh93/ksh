@@ -314,7 +314,8 @@ int	sh_isprint(int c)
 			c >= 0x205F && c <= 0x206F ||	/* various format characters */
 			c == 0x3000))			/* ideographic space */
 		return 0;
-	return iswgraph((wint_t)c);
+	/* Some systems' iswgraph(3) misses printable characters (e.g. DragonFly BSD) */
+	return iswgraph((wint_t)c) || mbwidth((wchar_t)c) > 0;
 }
 
 int	sh_isspace(int c)

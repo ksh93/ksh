@@ -18,6 +18,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   Also, overlong command names were reported incorrectly as "Bad address"
   on this system and this is now corrected to "Filename too long".
 
+- Shell quoting (printf %q, xtrace, etc.) now correctly treats printable
+  UTF-8 characters missing from the system locale data as printable instead
+  of escaping them.
+
 - Fixed in libast date parsing (printf %T and the /opt/ast/bin/date built-in):
   - 'Month day' date specs such as 'Dec 20' defaulted to the next year
     instead of the current year. (Bug introduced on 2023-05-18)
