@@ -105,14 +105,17 @@ static pid_t _spawnveg(const char *path, char* const argv[], char* const envp[],
 static unsigned arg_extra = _arg_extrabytes;
 
 /*
- * For some reason, DragonFly BSD returns EFAULT instead of E2BIG
- * when the argument and environment lists exceed ARG_MAX.
+ * For some reason, DragonFly BSD returns EFAULT instead of E2BIG or
+ * ENAMETOOLONG from execve(2) for oversized argument lists or overlong
+ * path names.
  */
-static inline int arglist_errno(int err)
+static inline int exec_errno(const char *path, int err)
 {
 #if __DragonFly__
 	if(err == EFAULT)
-		err = E2BIG;
+		err = strlen(path) >= PATH_MAX ? ENAMETOOLONG : E2BIG;
+#else
+	NOT_USED(path);
 #endif
 	return err;
 }
@@ -183,7 +186,7 @@ static pid_t command_xargs(const char *path, char *argv[],char *const envp[], in
 		{
 			if((pid=_spawnveg(path,argv,envp,0)) < 0)
 			{
-				errno = arglist_errno(errno);
+				errno = exec_errno(path, errno);
 				if(saveargs)
 				{
 					memcpy(av,saveargs,n);
@@ -212,7 +215,7 @@ static pid_t command_xargs(const char *path, char *argv[],char *const envp[], in
 		else
 		{
 			pid = execve(path,argv,envp);
-			errno = arglist_errno(errno);
+			errno = exec_errno(path, errno);
 			return pid;
 		}
 	}
@@ -1310,7 +1313,7 @@ pid_t path_spawn(const char *opath,char **argv, char **envp, Pathcomp_t *libpath
 #endif /* SHELLMAGIC */
 	if(pid>0)
 		return pid;
-	errno = arglist_errno(errno);
+	errno = exec_errno(opath, errno);
 	switch(sh.path_err = errno)
 	{
 	    case EISDIR:
