@@ -2624,6 +2624,8 @@ void nv_unset(Namval_t *np, nvflag_t flags)
 			sh_funstaks(slp->slchild,-2);
 			if(slp->slptr)
 				stkclose(slp->slptr);
+			free(rp->help);
+			rp->help = NULL;
 			free(np->nvalue);
 			np->nvalue = NULL;
 		}
