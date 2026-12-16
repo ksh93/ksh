@@ -15,6 +15,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   lists exceeding ARG_MAX from being handled correctly; this broke 'command -x'
   functionality and the error messages that external commands print when their
   argument is too long ("Bad address" instead of "Argument list too long").
+  Also, overlong command names were reported incorrectly as "Bad address"
+  on this system and this is now corrected to "Filename too long".
 
 - Fixed in libast date parsing (printf %T and the /opt/ast/bin/date built-in):
   - 'Month day' date specs such as 'Dec 20' defaulted to the next year
