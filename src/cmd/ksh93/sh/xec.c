@@ -2518,6 +2518,8 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				struct Ufunction *rp = np->nvalue;
 				slp = np->nvmeta;
 				/* release the old definition's references; the parse list frees its own */
+				free(rp->help);
+				rp->help = NULL;
 				sh_funstaks(slp->slchild,-2);
 				if(slp->slptr)
 					stkclose(slp->slptr);
