@@ -2355,6 +2355,12 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 						 */
 						if(sh.subshell && !sh.subshare && newarray && sh_issavednew(mp))
 							nv_offattr(mp,NV_NOFREE);
+						/*
+						 * A nested indexed array's own storage is not freed by
+						 * nv_delete(), so unset it first, with a full scan.
+						 */
+						if(nv_isarray(mp) && (dp=nv_arrayptr(mp)) && !array_assoc(dp) && !dp->scope)
+							array_scanprep(mp);
 						nv_unset(mp,NV_RDONLY);
 						free_vdisc(mp);
 						nv_freearray(mp);
