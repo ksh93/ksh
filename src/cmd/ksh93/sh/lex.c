@@ -1469,7 +1469,7 @@ breakloop:
 			return lp->token=0;
 		}
 	}
-	if(lp->lex.reservok /* && !lp->lex.incase*/ && n<=2)
+	if(lp->lex.reservok && n<=2)
 	{
 		/* check for {, }, ! */
 		c = state[0];
@@ -1479,12 +1479,16 @@ breakloop:
 				errormsg(SH_DICT,ERROR_warn(0),e_lexobsolete6,sh.inlineno);
 			if(lp->lex.incase==1 && c==RBRACE)
 				lp->lex.incase = 0;
+			if(lp->aliasok == 1)
+				lp->aliasok = 0;
 			return lp->token=c;
 		}
 		else if(!lp->lex.incase && c==LBRACT && state[1]==LBRACT)
 		{
 			lp->lex.intest = lp->lex.testop1 = 1;
 			lp->lex.testop2 = lp->lex.reservok = 0;
+			if(lp->aliasok == 1)
+				lp->aliasok = 0;
 			return lp->token=BTESTSYM;
 		}
 	}
@@ -1521,28 +1525,34 @@ breakloop:
 				if(n=='-')
 					c=0;
 			}
+			if(lp->aliasok == 1)
+				lp->aliasok = 0;
 			return lp->token=c;
 		}
-		if(!(wordflags&ARG_QUOTED) && (lp->lex.reservok||lp->aliasok))
-		{
-			/* check for aliases */
-			Namval_t* np;
-			if(!lp->lex.incase && !assignment && fcpeek(0)!=LPAREN &&
-				(np=nv_search(state,sh.alias_tree,0))
-				&& !nv_isattr(np,NV_NOEXPAND)
-				&& (lp->aliasok!=2 || nv_isattr(np,BLT_DCL))
-				&& (!sh_isstate(SH_NOALIAS) || nv_isattr(np,NV_NOFREE))
-				&& (state=nv_getval(np)))
-			{
-				setupalias(lp,state,np);
-				nv_onattr(np,NV_NOEXPAND);
-				lp->lex.reservok = 1;
-				lp->assignok |= lp->lex.reservok;
-				return sh_lex(lp);
-			}
-		}
-		lp->lex.reservok = 0;
 	}
+	/* an alias ending in a blank allows substitution on the next word even if skipword is set */
+	if(!(wordflags&ARG_QUOTED) && (lp->aliasok || (lp->lex.reservok && !lp->lex.skipword)))
+	{
+		/* check for aliases */
+		Namval_t* np;
+		if(!lp->lex.incase && !assignment && fcpeek(0)!=LPAREN
+		&& (np = nv_search(state,sh.alias_tree,0))
+		&& !nv_isattr(np,NV_NOEXPAND)
+		&& (lp->aliasok!=2 || nv_isattr(np,BLT_DCL))
+		&& (!sh_isstate(SH_NOALIAS) || nv_isattr(np,NV_NOFREE))
+		&& (state = nv_getval(np)))
+		{
+			setupalias(lp,state,np);
+			nv_onattr(np,NV_NOEXPAND);
+			lp->lex.reservok = 1;
+			lp->assignok |= lp->lex.reservok;
+			return sh_lex(lp);
+		}
+	}
+	if(!lp->lex.skipword)
+		lp->lex.reservok = 0;
+	if(lp->aliasok == 1)
+		lp->aliasok = 0;
 	lp->lex.skipword = lp->lexd.docword = 0;
 	return lp->token=c;
 }
