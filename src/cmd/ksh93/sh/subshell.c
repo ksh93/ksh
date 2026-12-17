@@ -519,15 +519,37 @@ static void free_saved(struct subshell *sp, struct Link *lp)
 	free(lp);
 }
 
+static int scope_owns(Dt_t*, Namval_t*);
+static int node_is_live(Namval_t*);
+static void free_orphan_node(Namval_t*);
+static int node_is_saved(Namval_t*);
+
+static void dead_add(Namval_t ***deadp, size_t *ndeadp, size_t *maxp, Namval_t *mp)
+{
+	if(*ndeadp >= *maxp)
+	{
+		*maxp = *maxp ? 2 * *maxp : 16;
+		*deadp = sh_realloc(*deadp, *maxp * sizeof(**deadp));
+	}
+	(*deadp)[(*ndeadp)++] = mp;
+}
+
 /*
  * Discard the state of a virtual subshell after it forks into a real one.
  * will never be restored, so release their saved variables, path list and
  * directory.
+ *
+ * If <free_orphans> is nonzero, also free live variable nodes that are no
+ * longer reachable from the variable tree and were kept alive only by a
+ * saved-variable link. This is needed when the fork is immediately followed
+ * by sh_reinit(), which only frees variables in the variable tree.
  */
-static void subshell_discard(void)
+static void subshell_discard(int free_orphans)
 {
 	struct subshell	*sp;
 	struct Link	*lp;
+	Namval_t	**dead = NULL;
+	size_t		ndead = 0, maxdead = 0, i;
 	for(sp = subshell_data; sp; sp = sp->prev)
 	{
 		if(sp->pathlist)
@@ -540,16 +562,227 @@ static void subshell_discard(void)
 		while((lp = sp->svar))
 		{
 			sp->svar = lp->next;
+			if(free_orphans)
+			{
+				Namval_t *mp, *mpnext;
+				dead_add(&dead, &ndead, &maxdead, lp->node);
+				for(mp = lp->child; mp; mp = mpnext)
+				{
+					mpnext = *((Namval_t**)mp);
+					dead_add(&dead, &ndead, &maxdead, mp);
+				}
+			}
 			free_saved(sp, lp);
 		}
 	}
 	subshell_data = NULL;
+	for(i = 0; i < ndead; i++)
+	{
+		Namval_t *mp = dead[i];
+		size_t j;
+		for(j = 0; j < i; j++)
+			if(dead[j] == mp)
+				break;
+		if(j < i || node_is_live(mp))
+			continue;
+		free_orphan_node(mp);
+	}
+	free(dead);
 }
 
 /* Discard inherited virtual subshell state before reinitialising for a script without #! */
 void sh_subdiscard(void)
 {
-	subshell_discard();
+	subshell_discard(1);
+}
+
+/*
+ * Return true if dictionary <root> or one of its views directly contains <np>.
+ */
+static int dict_chain_owns(Dt_t *root, Namval_t *np)
+{
+	Dt_t	*d;
+	for(d = root; d; d = d->view)
+		if((*d->meth->searchf)(d,np,DT_SEARCH)==np)
+			return 1;
+	return 0;
+}
+
+/*
+ * Return true if <np> belongs to an enclosing scope, either directly or as an
+ * array element or compound member of a variable in that scope.
+ */
+static int scope_owns(Dt_t *parent, Namval_t *np)
+{
+	Namval_t	*mp;
+	int		depth;
+	for(depth = 0; depth < 64; depth++)
+	{
+		if(nv_ispredef(np) || dict_chain_owns(parent,np))
+			return 1;
+		if(!(mp=(Namval_t*)np->nvmeta) || mp==np)
+			return 0;
+		if(!nv_isarray(mp) && !nv_isvtree(mp))
+			return 0;
+		np = mp;
+	}
+	return 0;
+}
+
+/*
+ * Return true if <target> is an entry in <root>, one of its view
+ * dictionaries, or a nested array/namespace table of an entry.
+ */
+static int dict_deep_owns(Dt_t *root, Namval_t *target, int depth)
+{
+	Dt_t		*d;
+	Namval_t	*np, *next, *mp;
+	Namarr_t	*ap;
+	if(depth > 32)
+		return 0;
+	for(d = root; d; d = d->view)
+	{
+		for(np = (Namval_t*)(*d->meth->searchf)(d,NULL,DT_FIRST); np; np = next)
+		{
+			next = (Namval_t*)(*d->meth->searchf)(d,np,DT_NEXT);
+			if(np == target)
+				return 1;
+			if(nv_istable(np) && dict_deep_owns(nv_dict(np),target,depth+1))
+				return 1;
+			if(nv_isarray(np) && (ap=nv_arrayptr(np)) && ap->table)
+				for(mp = (Namval_t*)dtfirst(ap->table); mp; mp = (Namval_t*)dtnext(ap->table,mp))
+					if(mp == target)
+						return 1;
+		}
+	}
+	return 0;
+}
+
+/*
+ * Return true if <np> is still reachable from any live variable tree, either
+ * directly or as an array element or compound member of a live variable.
+ */
+static int node_is_live(Namval_t *np)
+{
+	Namval_t		*mp;
+	struct sh_scoped	*sc;
+#if SHOPT_NAMESPACE
+	Dt_t			*ns = sh.namespace ? nv_dict(sh.namespace) : NULL;
+#endif
+	int			depth;
+	if(nv_isarray(np) || nv_isvtree(np) || nv_istable(np))
+		return 1;
+	for(depth = 0; depth < 64; depth++)
+	{
+		if(nv_ispredef(np) || np->nvmeta || dict_chain_owns(sh.var_tree,np) || dict_chain_owns(sh.var_base,np))
+			return 1;
+#if SHOPT_NAMESPACE
+		if(ns && dict_chain_owns(ns,np))
+			return 1;
+#endif
+		for(sc = &sh.st; sc; sc = sc->prevst)
+			if(sc->save_tree && dict_chain_owns((Dt_t*)sc->save_tree,np))
+				return 1;
+		if(dict_deep_owns(sh.var_tree,np,0) || dict_deep_owns(sh.var_base,np,0))
+			return 1;
+		if(!(mp=(Namval_t*)np->nvmeta) || mp==np)
+			return 0;
+		if(!nv_isarray(mp) && !nv_isvtree(mp))
+			return 0;
+		np = mp;
+	}
+	return 0;
+}
+
+/*
+ * Free a live variable node that was kept alive only by a saved-variable link.
+ */
+static void free_orphan_node(Namval_t *mp)
+{
+	char		nv_restore = sh.nv_restore;
+	if(nv_ispredef(mp))
+		return;
+	sh.nv_restore = 1;
+	sh_subclearref(mp);
+	nv_unset(mp,NV_RDONLY);
+	if(mp->nvfun)
+		nv_savedfree(mp);
+	if(!nv_ispredef(mp))
+		free(mp);
+	sh.nv_restore = nv_restore;
+}
+
+/*
+ * Return true if <np> is still the live node of any saved-variable link.
+ */
+static int node_is_saved(Namval_t *np)
+{
+	struct subshell	*sp;
+	struct Link	*lp;
+	for(sp = subshell_data; sp; sp = sp->prev)
+		for(lp = sp->svar; lp; lp = lp->next)
+			if(lp->node==np)
+				return 1;
+	return 0;
+}
+
+/*
+ * Called after the variable scope <root> has been emptied in a virtual
+ * subshell, with <parent> as its enclosing scope.
+ *
+ * Saved variables belonging to <root> were destroyed with that scope, so
+ * discard their saved copies instead of leaving links for nv_restore() to
+ * restore into a freed dictionary, and free any live nodes that were kept
+ * alive only by those links. Saved variables belonging to an enclosing scope
+ * are kept, but their link's destination dictionary is updated to <parent>.
+ */
+void sh_subscopeclose(Dt_t *root, Dt_t *parent)
+{
+	struct subshell	*sp;
+	struct Link	**lpp, *lp;
+	Namval_t	**dead = NULL;
+	size_t		ndead = 0, maxdead = 0, i;
+	for(sp = subshell_data; sp; sp = sp->prev)
+	{
+		for(lpp = &sp->svar; (lp = *lpp); )
+		{
+			if(lp->dict != root)
+			{
+				lpp = &lp->next;
+				continue;
+			}
+			if(scope_owns(parent,lp->node) && !lp->child)
+			{
+				lp->dict = parent;
+				lpp = &lp->next;
+				continue;
+			}
+			*lpp = lp->next;
+			dead_add(&dead, &ndead, &maxdead, lp->node);
+			if(lp->child)
+			{
+				Namval_t *mp, *mpnext;
+				for(mp = lp->child; mp; mp = mpnext)
+				{
+					mpnext = *((Namval_t**)mp);
+					dead_add(&dead, &ndead, &maxdead, mp);
+				}
+			}
+			free_saved(sp,lp);
+		}
+	}
+	for(i = 0; i < ndead; i++)
+	{
+		Namval_t *mp = dead[i];
+		size_t j;
+		for(j = 0; j < i; j++)
+			if(dead[j] == mp)
+				break;
+		if(j < i || node_is_saved(mp) || scope_owns(parent,mp))
+			continue;
+		free_orphan_node(mp);
+	}
+	free(dead);
 }
 
 /*
@@ -628,7 +861,7 @@ void sh_subfork(void)
 				}
 			}
 		}
-		subshell_discard();
+		subshell_discard(0);
 		sh.subshell = 0;
 		/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
 		sp->subpid=0;
@@ -788,29 +1021,42 @@ static int is_member(Namval_t *np, Namval_t *mp)
 }
 
 /*
- * This routine will make a copy of the given node in the
- * layer created by the most recent virtual subshell if the
- * node hasn't already been copied.
- *
- * add == 0:    Move the node pointer from the parent shell to the current virtual subshell.
- * add == 1:    Create a copy of the node pointer in the current virtual subshell.
+ * Return the dictionary in the current scope view chain that directly owns
+ * node <np>, or NULL if it is not a direct dictionary entry (e.g. an array
+ * element or compound member).
  */
-void sh_assignok(Namval_t *np,int add)
+static Dt_t *owning_dict(Dt_t *root, Namval_t *np)
+{
+	Dt_t			*d;
+	struct sh_scoped	*sc;
+	for(d = root; d; d = d->view)
+		if((*d->meth->searchf)(d,np,DT_SEARCH)==np)
+			return d;
+	/*
+	 * A nameref may refer to a variable in a caller's local scope, which
+	 * is not in the current scope's view chain.
+	 */
+	for(sc = &sh.st; sc; sc = sc->prevst)
+	{
+		for(d = sc->save_tree; d; d = d->view)
+			if((*d->meth->searchf)(d,np,DT_SEARCH)==np)
+				return d;
+	}
+	return NULL;
+}
+
+/*
+ * Low level implementation helper for sh_assignok()
+ */
+static void assignok_impl(Namval_t *np,int add,Dt_t *home)
 {
 	Namval_t		*mp;
 	struct Link		*lp;
 	struct subshell		*sp = subshell_data;
-	Dt_t			*dp= sh.var_tree;
+	Dt_t			*dp = home;
 	Namval_t		*mpnext;
 	Namarr_t		*ap;
 	unsigned int		save;
-	/*
-	 * Don't create a scope during virtual subshell cleanup (see nv_restore()) or if this is a subshare.
-	 * Also, ${.sh.level} (SH_LEVELNOD) is handled specially and is not scoped in virtual subshells.
-	 * Same for are element nodes of .sh.match: sh_setmatch() frees and reallocates their node block.
-	 */
-	if(sh.nv_restore || sh.subshare || np==SH_LEVELNOD || np->nvmeta==SH_MATCHNOD)
-		return;
 	/*
 	 * A type instance is not saved in a subshell scope if one of its members has
 	 * already been saved there; the member's value is then restored on its own.
@@ -828,7 +1074,7 @@ void sh_assignok(Namval_t *np,int add)
 		Dt_t	*last_root = sh.last_root;
 		Namval_t *last_table = sh.last_table;
 		sh.last_root = ap->table;
-		sh_assignok(mp,add);
+		assignok_impl(mp,add,home);
 		sh.last_root = last_root;
 		sh.last_table = last_table;
 		if(!add || array_assoc(ap))
@@ -877,6 +1123,38 @@ void sh_assignok(Namval_t *np,int add)
 		nv_onattr(mp,NV_IDENT);
 	nv_clone(np,mp,(add?(nv_isnull(np)?0:NV_NOFREE)|NV_ARRAY:NV_MOVE));
 	sh.subshell = save;
+}
+
+/*
+ * This routine will make a copy of the given node in the
+ * layer created by the most recent virtual subshell if the
+ * node hasn't already been copied.
+ *
+ * add == 0:    Move the node pointer from the parent shell to the current virtual subshell.
+ * add == 1:    Create a copy of the node pointer in the current virtual subshell.
+ */
+void sh_assignok(Namval_t *np,int add)
+{
+	Dt_t		*home;
+	Namval_t	*mp;
+	int		depth;
+	/*
+	 * Don't create a scope during virtual subshell cleanup (see nv_restore()) or if this is a subshare.
+	 * Also, ${.sh.level} (SH_LEVELNOD) is handled specially and is not scoped in virtual subshells.
+	 * Same for are element nodes of .sh.match: sh_setmatch() frees and reallocates their node block.
+	 */
+	if(sh.nv_restore || sh.subshare || np==SH_LEVELNOD || np->nvmeta==SH_MATCHNOD)
+		return;
+	home = owning_dict(sh.var_tree,np);
+	for(mp = np, depth = 0; !home && depth < 64; depth++)
+	{
+		if(!(mp = (Namval_t*)mp->nvmeta) || mp==np)
+			break;
+		if(!nv_isarray(mp) && !nv_isvtree(mp))
+			break;
+		home = owning_dict(sh.var_tree, mp);
+	}
+	assignok_impl(np, add, home ? home : sh.var_tree);
 }
 
 /*
@@ -1664,7 +1942,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	if(sh.subshell==0)	/* we must have forked with sh_subfork(); this is the child process */
 	{
-		subshell_discard();
+		subshell_discard(0);
 		sh_popcontext(&checkpoint);
 		/* disarm critical signal region */
 		sh.sigcritical = 0;

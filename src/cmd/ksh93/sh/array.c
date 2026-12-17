@@ -2342,22 +2342,18 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 					int		newarray = sh.subshell && !sh.subshare && sh_issavednewarray(np);
 					while((mp = (Namval_t*)dtfirst(ap->header.table)))
 					{
-						nvflag_t	delflags = 0;
 						/*
-						 * As in NV_ADELETE: an element created in this virtual
-						 * subshell has no parent copy to restore.
+						 * The whole array is being freed, so any saved copy of
+						 * an element is unnecessary: the parent array's own saved
+						 * copy (if any) restores it, and any element link would
+						 * otherwise keep the node alive after its table is gone.
 						 */
-						if(sh.subshell && !sh.subshare && sh_issavednew(mp))
-						{
-							delflags = NV_TABLE;
-							if(newarray)
-								nv_offattr(mp,NV_NOFREE);
-						}
+						if(sh.subshell && !sh.subshare && newarray && sh_issavednew(mp))
+							nv_offattr(mp,NV_NOFREE);
 						nv_unset(mp,NV_RDONLY);
 						free_vdisc(mp);
-						if(delflags)
-							nv_freearray(mp);
-						nv_delete(mp,ap->header.table,delflags);
+						nv_freearray(mp);
+						nv_delete(mp,ap->header.table,NV_TABLE);
 					}
 					ap->header.nelem = 0;
 					dtclose(ap->header.table);

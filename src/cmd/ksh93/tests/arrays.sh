@@ -1660,4 +1660,20 @@ ret=$?
 ((ret==0)) || err_exit "creating large indexed arrays doesn't work correctly (got exit status $ret, output $(printf %q "$got"))"
 
 # ======
+# Closing a function scope inside a virtual subshell must discard saved
+# variables belonging to that scope instead of restoring them into a freed
+# scope dictionary.
+(
+	function f_scopeclose
+	{
+		typeset -A a_scopeclose
+		a_scopeclose[one]=(colour=red)
+		nameref n_scopeclose=a_scopeclose[missing]
+		unset n_scopeclose
+		unset a_scopeclose
+	}
+	f_scopeclose
+) || err_exit 'closing function scope with saved associative array in virtual subshell failed'
+
+# ======
 test_exit

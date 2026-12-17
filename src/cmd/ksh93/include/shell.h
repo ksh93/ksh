@@ -442,6 +442,7 @@ extern Libcomp_t *liblist;
 
 extern void		sh_subfork(void);
 extern void		sh_subdiscard(void);
+extern void		sh_subscopeclose(Dt_t*,Dt_t*);
 extern Shell_t		*sh_init(int,char*[],Shinit_f);
 extern void		sh_reinit(void);
 extern int 		sh_eval(Sfio_t*,int);
