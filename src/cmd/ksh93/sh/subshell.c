@@ -819,8 +819,12 @@ void sh_assignok(Namval_t *np,int add)
 	 */
 	if((ap=nv_arrayptr(np)) && (add || array_assoc(ap)) && (mp=nv_opensub(np)))
 	{
+		Dt_t	*last_root = sh.last_root;
+		Namval_t *last_table = sh.last_table;
 		sh.last_root = ap->table;
 		sh_assignok(mp,add);
+		sh.last_root = last_root;
+		sh.last_table = last_table;
 		if(!add || array_assoc(ap))
 			return;
 	}

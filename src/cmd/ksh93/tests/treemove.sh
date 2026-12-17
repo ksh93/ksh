@@ -166,4 +166,23 @@ function f1
 }
 f1
 
+# ======
+# Unsetting a local compound tree in a virtual subshell must not leave
+# sh.last_root pointing at the freed associative array table of a child.
+function tree_cleanup_test
+{
+	typeset -C tree3
+	function tree_cleanup_fn
+	{
+		nameref tr=$1
+		typeset -A tr.subtree
+		typeset -C node
+		node.one="hello"
+		typeset -m tr.subtree["a_node"]=node
+	}
+	tree_cleanup_fn tree3
+}
+( tree_cleanup_test ) || err_exit 'unsetting local compound tree in subshell failed'
+
+# ======
 test_exit
