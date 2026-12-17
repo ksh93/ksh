@@ -1028,6 +1028,20 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 	nvflag_t	flag = mp->nvflag;
 	size_t		size = mp->nvsize;
 	/*
+	 * Remember whether the destination owns its old scalar value. Cloning
+	 * may replace it below, in which case the old allocation must be freed.
+	 */
+	void		*oldval = mp->nvalue;
+	int		old_owned = oldval && oldval!=Empty && oldval!=AltEmpty
+			&& !nv_isattr(mp,NV_NOFREE) && !nv_isarray(mp)
+			&& !nv_isvtree(mp) && !nv_isref(mp);
+#define FREE_OLDVAL() \
+	do { \
+		if(old_owned && oldval && oldval!=np->nvalue && oldval!=mp->nvalue) \
+			free(oldval); \
+		old_owned = 0; \
+	} while(0)
+	/*
 	 * Find a trailing discipline that must be kept for a compound variable.
 	 */
 	if(flags&NV_COMVAR)
@@ -1088,15 +1102,24 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 				mp->nvalue = sh_memdup(np->nvalue,size);
 			else
 			        mp->nvalue = sh_strdup(np->nvalue);
+			FREE_OLDVAL();
 			nv_offattr(mp,NV_NOFREE);
 		}
-		else if((np->nvfun || !nv_isattr(np,NV_ARRAY)) && !(mp->nvalue = np->nvalue))
-			nv_offattr(mp,NV_NOFREE);
+		else if(np->nvfun || !nv_isattr(np,NV_ARRAY))
+		{
+			mp->nvalue = np->nvalue;
+			FREE_OLDVAL();
+			if(!mp->nvalue)
+				nv_offattr(mp,NV_NOFREE);
+		}
 	}
 	if(flags&NV_MOVE)
 	{
 		if(nv_isattr(np,NV_INTEGER))
+		{
 			mp->nvalue = np->nvalue;
+			FREE_OLDVAL();
+		}
 		np->nvfun = NULL; /* This will remove the discipline function, if there is one */
 		np->nvalue = NULL;
 		if(!nv_isattr(np,NV_MINIMAL) || nv_isattr(mp,NV_EXPORT))
@@ -1120,10 +1143,12 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 	if(nv_isattr(np,NV_INTEGER) && !nv_isarray(np) && mp->nvalue!=np->nvalue && np->nvalue!=Empty)
 	{
 		mp->nvalue = num_clone(np,np->nvalue);
+		FREE_OLDVAL();
 		nv_offattr(mp,NV_NOFREE);
 	}
 	else if((flags&NV_NOFREE) && np->nvalue && np->nvalue!=Empty && np->nvalue!=AltEmpty && !nv_arrayptr(np))
 	        nv_onattr(np,NV_NOFREE);
+#undef FREE_OLDVAL
 	return 1;
 }
 
