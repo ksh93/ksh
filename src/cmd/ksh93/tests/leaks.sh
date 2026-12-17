@@ -1178,6 +1178,16 @@ DO
 	unset a
 DONE
 
+TEST	title='closing a scope with associative array containing a nested array of compounds'
+	function leak_nested_arr
+	{
+		typeset -A a
+		a[x]=((n=1) (n=2))
+	}
+DO
+	leak_nested_arr
+DONE
+
 TEST	title='compound array element lookup in a command substitution'
 DO
 	compound -a tarr

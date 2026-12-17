@@ -768,8 +768,8 @@ static void outval(char *name, const char *vname, struct Walk *wp)
 		 */
 		if(!sh_isstate(SH_INIT))
 		{
-			Dt_t *delroot = sh.subshell || wp->flags!=NV_RDONLY || nv_isattr(np,NV_MINIMAL|NV_NOFREE) ? NULL : wp->root;
-			nv_delete(np, delroot, nv_isattr(np,NV_MINIMAL) ? NV_NOFREE : 0);
+			int keeproot = sh.subshell || sh.nv_restore || wp->flags!=NV_RDONLY || nv_isattr(np,NV_MINIMAL|NV_NOFREE);
+			nv_delete(np, keeproot ? NULL : wp->root, nv_isattr(np,NV_MINIMAL) ? NV_NOFREE : 0);
 		}
 		return;
 	}
