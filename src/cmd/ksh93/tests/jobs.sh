@@ -25,7 +25,7 @@
 function ps { UNIX95=1 command ps "$@"; }
 enum bool=(false true)
 bool compliant_ps=false
-(ps -o pid= -o pgid= -p ${.sh.pid} | read pid pgid) && compliant_ps=true
+(ps -o pid= -o pgid= -p ${.sh.pid} | read pid pgid) 2>/dev/null && compliant_ps=true
 
 # All the tests here should run with job control on
 set -o monitor
