@@ -901,7 +901,12 @@ static Namfun_t *array_clone(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_
 			array_setbit(ar->bits,ar->cur,ARRAY_CHILD);
 			array_setbit(aq->bits,aq->cur,ARRAY_NOFREE);
 			if(ap->table)
+			{
+				/* a node can only be linked into one dictionary at a time */
+				if(otable && dtsearch(otable,nq)==nq)
+					dtdelete(otable,nq);
 				dtinsert(ap->table,nq);
+			}
 		}
 		else
 		{

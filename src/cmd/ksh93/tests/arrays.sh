@@ -1676,4 +1676,15 @@ ret=$?
 ) || err_exit 'closing function scope with saved associative array in virtual subshell failed'
 
 # ======
+# Replacing a compound indexed array element in a nested virtual subshell
+# must not corrupt the shared element node's dictionary link.
+(
+	z=()
+	z.bar[0]=hello
+	z.bar[1]=(x=4 y=5)
+	( z.bar[1]=yes )
+	[[ ${z.bar[0]} == hello && ${z.bar[1].x} == 4 && ${z.bar[1].y} == 5 ]]
+) || err_exit 'compound indexed array element corrupted in nested virtual subshell'
+
+# ======
 test_exit
