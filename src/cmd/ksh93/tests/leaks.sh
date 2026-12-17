@@ -1035,6 +1035,22 @@ then	cat > reinit_leak.sh <<-'EOF'
 fi
 
 # ======
+# Discarding a namespace table must release all indexed array elements,
+# not just the current element.
+if	((SHELL_LSAN && SHOPT_NAMESPACE)) && ! has_gcov
+then	cat > reinit_leak.sh <<-'EOF'
+	:
+	EOF
+	chmod +x reinit_leak.sh
+	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" -c "( namespace LeakNS { typeset -a a=(AAAA BBBB); }; ./reinit_leak.sh )" 2>&1) ||
+		err_exit "leak discarding a namespace indexed array: $(printf %q "$got")"
+	[[ $got != *Sanitizer* ]] ||
+		err_exit "leak discarding a namespace indexed array: $(printf %q "$got")"
+	rm -f reinit_leak.sh
+fi
+
+# ======
 # Trap actions that call exit make sh_trap() longjmp out of the subshell
 # exit code that runs them, which used to skip freeing the action.
 
