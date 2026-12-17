@@ -127,6 +127,7 @@ const char e_unknowntype[]	= "%.*s: unknown type";
 const char e_unknownmap[]	= "%s: unknown mapping name";
 const char e_mapchararg[]	= "-M requires argument when operands are specified";
 const char e_subcomvar[]	= "%s: compound assignment requires sub-variable name";
+const char e_notcompound[]	= "%s: not a compound variable";
 const char e_badtypedef[]	= "%s: type definition requires compound assignment";
 const char e_typecompat[]	= "%s: array instance incompatible with type assignment";
 const char e_nosupport[]	= "not supported";

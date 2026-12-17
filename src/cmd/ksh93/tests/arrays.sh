@@ -1505,4 +1505,23 @@ got=$( ( unset n; print ${#a[@]} ) )
 unset a
 
 # ======
+# Assigning a subvariable to an array-valued array element must fail.
+# It used to attach a compound value discipline to the array element,
+# leaving it both an array and a compound variable whose value could not
+# be represented by 'typeset -p'.
+# https://github.com/ksh93/ksh/issues/148
+unset a
+exp=': a[1]: not a compound variable'
+got=$(set +x; { "$SHELL" -c 'a=((a b) (c)); a[1].x=y; print reached' ;} 2>&1)
+[[ e=$? -eq 1 && $got == *"$exp" && $got != *reached* ]] || err_exit \
+	"assigning a subvariable to an array-valued indexed array element was not rejected" \
+	"(expected status 1 and *$(printf %q "$exp") without 'reached', got status $e and $(printf %q "$got"))"
+exp=': a[k]: not a compound variable'
+got=$(set +x; { "$SHELL" -c 'typeset -A a=([k]=(1 2)); a[k].x=y; print reached' ;} 2>&1)
+[[ e=$? -eq 1 && $got == *"$exp" && $got != *reached* ]] || err_exit \
+	"assigning a subvariable to an array-valued associative array element was not rejected" \
+	"(expected status 1 and *$(printf %q "$exp") without 'reached', got status $e and $(printf %q "$got"))"
+unset a
+
+# ======
 test_exit

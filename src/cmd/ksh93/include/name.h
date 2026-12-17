@@ -252,6 +252,7 @@ extern const char	e_unknowntype[];
 extern const char	e_unknownmap[];
 extern const char	e_mapchararg[];
 extern const char	e_subcomvar[];
+extern const char	e_notcompound[];
 extern const char	e_badtypedef[];
 extern const char	e_typecompat[];
 extern const char	e_globalref[];
