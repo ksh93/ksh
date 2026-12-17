@@ -1419,13 +1419,37 @@ static Namarr_t *nv_changearray(Namval_t *np, void *(*fun)(Namval_t*,const char*
 				digit /= 10;
 				*--string_index = (char)('0' + (n-10*digit));
 			}
-			nv_putsub(np, string_index, 0, ARRAY_ADD);
-			vpp = (void**)((*ap->fun)(np,NULL,0));
-			*vpp = save_ap->val[dot];
+			if(array_isbit(save_ap->bits,dot,ARRAY_CHILD))
+			{
+				/*
+				 * Move a nested array or compound element node to the
+				 * associative array's table instead of copying its node
+				 * pointer into the element's scalar value.
+				 */
+				Namval_t *mp = (Namval_t*)save_ap->val[dot];
+				if(save_ap->header.table)
+					dtdelete(save_ap->header.table, mp);
+				mp->nvmeta = np;
+				dtinsert(ap->table, mp);
+				ap->nelem++;
+			}
+			else
+			{
+				nv_putsub(np, string_index, 0, ARRAY_ADD);
+				vpp = (void**)((*ap->fun)(np,NULL,0));
+				*vpp = save_ap->val[dot];
+				if(array_isbit(save_ap->bits,dot,ARRAY_NOFREE))
+				{
+					Namval_t *mp = (Namval_t*)((*ap->fun)(np,NULL,NV_ACURRENT));
+					nv_onattr(mp,NV_NOFREE);
+				}
+			}
 			save_ap->val[dot] = NULL;
 		}
 		string_index = &numbuff[NUMSIZE];
 	}
+	if(save_ap->header.table)
+		dtclose(save_ap->header.table);
 	free(save_ap);
 	return ap;
 }

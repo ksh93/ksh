@@ -23,6 +23,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   whichever array element was last accessed. The old behaviour could
   corrupt the array and make 'typeset -p' loop forever.
 
+- Converting an indexed array to an associative array using 'typeset -A'
+  now preserves array and compound values of its elements instead of
+  replacing them with empty strings.
+
 2026-12-16:
 
 - Function autoloading now works when a directory in $FPATH is also present
