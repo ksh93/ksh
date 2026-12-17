@@ -3655,7 +3655,11 @@ void sh_unscope(void)
 	Dt_t *dp = dtview(root,NULL);
 	if(dp)
 	{
+		char nv_restore = sh.nv_restore;
+		sh.nv_restore = 1;	/* do not create new saved variables while closing this scope */
 		table_unset(root,NV_RDONLY|NV_NOSCOPE,dp);
+		sh_subscopeclose(root,dp);
+		sh.nv_restore = nv_restore;
 		if(sh.st.real_fun && dp==sh.st.real_fun->sdict)
 		{
 			dp = dtview(dp,NULL);
