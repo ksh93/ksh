@@ -951,16 +951,16 @@ int nv_subsaved(Namval_t *np, nvflag_t flags)
 }
 
 /*
- * Return true if <np> was created in a virtual subshell: its saved copy then
- * has the Empty value marker that sh_assignok() sets for a new node and no
- * value discipline. Such a node does not exist in the parent, so its saved
- * copy does not need to be restored and may be discarded.
+ * Return true if <np> was created in the current virtual subshell: its saved
+ * copy there then has the Empty value marker that sh_assignok() sets for a
+ * new node and no value discipline. Such a node does not exist in the parent,
+ * so its saved copy does not need to be restored and may be discarded.
  */
 int sh_issavednew(Namval_t *np)
 {
-	struct subshell	*sp;
+	struct subshell	*sp = subshell_data;
 	struct Link	*lp;
-	for(sp = subshell_data; sp; sp = sp->prev)
+	if(sp)
 		for(lp = sp->svar; lp; lp = lp->next)
 			if(lp->node==np)
 				return ((Namval_t*)&lp->dict)->nvalue==Empty && !((Namval_t*)&lp->dict)->nvfun;
@@ -968,15 +968,16 @@ int sh_issavednew(Namval_t *np)
 }
 
 /*
- * Return true if the array node <np> was created in a virtual subshell: its
- * saved copy then has the Empty value marker. Unlike sh_issavednew(), this
- * ignores value disciplines, as an array node carries an array discipline.
+ * Return true if the array node <np> was created in the current virtual
+ * subshell: its saved copy there then has the Empty value marker. Unlike
+ * sh_issavednew(), this ignores value disciplines, as an array node carries
+ * an array discipline.
  */
 int sh_issavednewarray(Namval_t *np)
 {
-	struct subshell	*sp;
+	struct subshell	*sp = subshell_data;
 	struct Link	*lp;
-	for(sp = subshell_data; sp; sp = sp->prev)
+	if(sp)
 		for(lp = sp->svar; lp; lp = lp->next)
 			if(lp->node==np)
 				return ((Namval_t*)&lp->dict)->nvalue==Empty;

@@ -2286,12 +2286,11 @@ void *nv_associative(Namval_t *np,const char *sp,nvflag_t mode)
 			if(nv_isarray(ap->cur) && (dp=nv_arrayptr(ap->cur)) && !array_assoc(dp) && !dp->scope)
 				array_scanprep(ap->cur);
 			/*
-			 * An element created in a virtual subshell does not exist in
-			 * the parent, so its saved copy does not need to be restored.
-			 * Discard it and free the live node. Clear NV_NOFREE too so the
-			 * element's scalar value is freed, but only if the array itself
-			 * is also new in this subshell; otherwise a saved copy may share
-			 * the value and free it again later.
+			 * An element created in the current virtual subshell does not
+			 * exist in the parent, so its saved copy does not need to be
+			 * restored. Discard it and free the live node. Clear NV_NOFREE
+			 * too so the element's scalar value is freed; an empty saved
+			 * copy cannot own that value.
 			 */
 			if(sh.subshell && !sh.subshare && sh_issavednew(ap->cur))
 			{

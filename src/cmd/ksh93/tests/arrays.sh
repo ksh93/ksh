@@ -1687,4 +1687,20 @@ ret=$?
 ) || err_exit 'compound indexed array element corrupted in nested virtual subshell'
 
 # ======
+# Unsetting an associative array element created in an enclosing virtual
+# subshell must not treat its saved copy as belonging to the current one.
+got=$(
+	typeset -A a_nested_scope
+	a_nested_scope[u]=( [x]=( [p]=one ) )
+	(
+		unset 'a_nested_scope[u]'
+		print "inner=${a_nested_scope[u]+set}"
+	)
+	print "outer=${a_nested_scope[u]+set}"
+)
+exp=$'inner=\nouter='
+[[ $got == "$exp" ]] || err_exit 'nested associative array element unset in nested virtual subshell failed' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 test_exit
