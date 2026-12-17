@@ -327,4 +327,20 @@ got=$(set +x; { "$SHELL" -c $'alias foo="alias foo=false\ntrue"\nfoo ' ;} 2>&1)
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got")"
 
 # ======
+# An alias ending in a blank must allow alias expansion on the next word even
+# when it follows a keyword such as 'function' or 'for'.
+# https://github.com/ksh93/ksh/issues/666
+alias 'x=function ' y=f
+x y { echo :\); }
+got=$(f)
+[[ $got == ':)' ]] || err_exit "alias expansion after 'function ' keyword failed (got $(printf %q "$got"))"
+alias 'x=for ' y='i ' a=echo
+got=
+x y in a b
+do	got="$got$i"
+done
+[[ $got == ab ]] || err_exit "alias expansion after 'for ' keyword failed (got $(printf %q "$got"))"
+unalias x y a
+
+# ======
 test_exit
