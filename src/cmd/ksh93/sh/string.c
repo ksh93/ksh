@@ -307,15 +307,23 @@ int	sh_isprint(int c)
 	if ((ast.locale.set & AST_LC_utf8) &&
 			(c == 0x00A0 ||			/* non-breaking space */
 			c == 0x061C ||			/* arabic letter mark */
+			c == 0x06DD ||			/* arabic end of ayah */
+			c == 0x070F ||			/* syriac abbreviation mark */
 			c == 0x1680 ||			/* ogham space mark */
 			c == 0x180E ||			/* mongolian vowel separator */
 			c >= 0x2000 && c <= 0x200F ||	/* spaces and format characters */
 			c >= 0x2028 && c <= 0x202F ||	/* separators and format characters */
 			c >= 0x205F && c <= 0x206F ||	/* various format characters */
-			c == 0x3000))			/* ideographic space */
+			c == 0x3000 ||			/* ideographic space */
+			c == 0xFEFF ||			/* zero-width no-break space */
+			c >= 0xFFF9 && c <= 0xFFFB))	/* interlinear annotation characters */
 		return 0;
-	/* Some systems' iswgraph(3) misses printable characters (e.g. DragonFly BSD) */
-	return iswgraph((wint_t)c) || mbwidth((wchar_t)c) > 0;
+	/*
+	 * Some systems' iswgraph(3) misses printable characters (e.g. DragonFly
+	 * BSD, AIX). Zero-width characters are combining marks or conjoining
+	 * jamo here; invisible space and format characters are excluded above.
+	 */
+	return iswgraph((wint_t)c) || mbwidth((wchar_t)c) >= 0;
 }
 
 int	sh_isspace(int c)
