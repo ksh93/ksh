@@ -239,6 +239,10 @@ case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
 	actual=$(printf %q $'\x86\u86\xF0\x96\x76\xA7\xB5')
 	[[ $actual == "$expect" ]] || err_exit 'shell-quoting: invalid UTF-8 characters not encoded with \xNN' \
 				"(expected $expect; got $actual)"
+	expect=$'$\'\\u[200b]\\u[200d]\\u[feff]\''
+	actual=$(printf %q $'\u200b\u200d\ufeff')
+	[[ $actual == "$expect" ]] || err_exit 'shell-quoting: zero-width format characters not encoded with \u' \
+				"(expected $expect; got $actual)"
 	;;
 esac
 
