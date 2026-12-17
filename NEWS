@@ -41,6 +41,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   'for') when that keyword came from an alias ending in a blank. For example,
   'alias x="function " y=f; x y { ...; }' now correctly defines function f.
 
+- Invalid nested parameter expansions such as '${${v}}' and '${{v}}' now
+  produce a 'bad substitution' error instead of a bogus syntax error, and
+  an unclosed '${{' now reports an unmatched '{' instead of an unexpected '}'.
+
 2026-12-16:
 
 - Function autoloading now works when a directory in $FPATH is also present
