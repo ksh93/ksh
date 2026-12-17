@@ -968,6 +968,7 @@ then	cat > reinit_leak.sh <<-'EOF'
 	chmod +x reinit_leak.sh
 	for src in \
 		"( typeset -A a; a[3]=AAAA; a[3]=BB ); :" \
+		"function f { typeset -A a; a=([1]=1 [3]=4 [xyz]=xyz); a+=([2]=2 [3]=3 [foo]=bar); ./reinit_leak.sh; }; ( f )" \
 		"typeset -a a; nameref n=a[1]" \
 		"function .sh.math.add x y { .sh.value=x+y; }" \
 		"compound cx; typeset -a cx.ar[4][4]; print -v cx >/dev/null; print -v cx | read -C l" \

@@ -1399,6 +1399,7 @@ static noreturn void exscript(char *path,char *argv[])
 {
 	Sfio_t *sp;
 	path = path_relative(path);
+	sh_subdiscard();	/* inherited virtual subshell state will never be restored */
 	sh.comdiv = NULL;
 	sh.bckpid = 0;
 	sh.st.ioset=0;
