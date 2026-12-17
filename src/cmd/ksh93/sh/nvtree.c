@@ -761,11 +761,16 @@ static void outval(char *name, const char *vname, struct Walk *wp)
 			return;
 		}
 		nv_unset(np,NV_RDONLY);
-		if(sh.subshell || (wp->flags!=NV_RDONLY) || nv_isattr(np,NV_MINIMAL|NV_NOFREE))
-			wp->root = NULL;
-		/* Delete the node from the tree and free np, unless we're unsetting variables in sh_reinit() */
+		/*
+		 * Delete the node from the tree and free np, unless we're unsetting
+		 * variables in sh_reinit(). Do not clear wp->root: walk_tree() may
+		 * still need it to resolve the remaining compound members.
+		 */
 		if(!sh_isstate(SH_INIT))
-			nv_delete(np,wp->root,nv_isattr(np,NV_MINIMAL)?NV_NOFREE:0);
+		{
+			Dt_t *delroot = sh.subshell || wp->flags!=NV_RDONLY || nv_isattr(np,NV_MINIMAL|NV_NOFREE) ? NULL : wp->root;
+			nv_delete(np, delroot, nv_isattr(np,NV_MINIMAL) ? NV_NOFREE : 0);
+		}
 		return;
 	}
 	if(isarray==1 && !nq)
