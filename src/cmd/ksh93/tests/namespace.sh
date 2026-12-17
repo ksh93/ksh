@@ -286,4 +286,19 @@ got=$("$SHELL" -c 'namespace foo { export "_dEfInItElY_NoNeXiStEnT_VaR_=1"; }' 2
 	err_exit "export with quoted assignment-argument fails in namespace (got $(printf %q "$got"))"
 
 # ======
+# Unsetting a dot-named function in a subshell must not error with "no parent"
+# and abort the subshell cleanup when its parent variable is gone.
+(
+	namespace ns_func_test
+	{
+		function f
+		{
+			eval $'b=(typeset x=0; typeset y=0 )\nfunction b.x.set\n{ print ${.sh.name}=${.sh.value}; }'
+		}
+		f
+	}
+	:
+) || err_exit 'unsetting dot-named function during subshell cleanup failed'
+
+# ======
 test_exit

@@ -2552,7 +2552,7 @@ void nv_unset(Namval_t *np, nvflag_t flags)
 			{
 				Namval_t *npv;
 				*cp = 0;
-				 npv = nv_open(name,sh.var_tree,NV_NOARRAY|NV_VARNAME|NV_NOADD);
+				npv = nv_open(name,sh.var_tree,NV_NOARRAY|NV_VARNAME|NV_NOADD|NV_NOFAIL);
 				*cp++ = '.';
 				if(npv && npv!=sh.namespace)
 				{
