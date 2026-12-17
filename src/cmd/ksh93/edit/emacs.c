@@ -1455,6 +1455,7 @@ static void draw(Emacs_t *ep,Draw_t option)
 	{
 		ep->overflow = NORMAL;
 		ep->cursor = ep->screen;
+		ep->ed->e_pcur = 0;
 		ep->offset = 0;
 		ep->cr_ok = crallowed;
 		if (option == FIRST)
@@ -1522,6 +1523,7 @@ static void draw(Emacs_t *ep,Draw_t option)
 		putchar(ep->ed,i);
 		*ep->cursor++ = (genchar)i;
 		*ep->cursor = '\0';
+		ep->ed->e_pcur = ep->ed->e_peol = (int)(ep->cursor - ep->screen);
 		return;
 	}
 
@@ -1652,6 +1654,7 @@ static void setcursor(Emacs_t *ep,int newp,int c)
 		newp++;
 	}
 	ep->cursor = ep->screen+newp;
+	ep->ed->e_pcur = newp;
 	return;
 }
 
