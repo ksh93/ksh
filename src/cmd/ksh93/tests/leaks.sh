@@ -989,6 +989,52 @@ then	cat > reinit_leak.sh <<-'EOF'
 fi
 
 # ======
+# An error while walking a compound variable tree must restore the variable
+# tree state before propagating the error, or the enclosing function scope
+# leaks when the shell is reinitialised for a script without a #! path.
+if	((SHELL_LSAN && SHOPT_NAMESPACE)) && ! has_gcov
+then	cat > reinit_leak.sh <<-'EOF'
+	:
+	EOF
+	cat > walk_tree_leak.sh <<-'EOF'
+	(
+	namespace LeakWalkNS
+	{
+		function g
+		{
+			nameref d=$1
+			typeset -A d.l1
+			a=-
+			typeset -A d.l1["$a"].l2
+			typeset -A d.l1["$a"].l2["$a"].l3
+			typeset -A d.l1["$a"].l2["$a"].l3["$a"].entries
+			d.l1["$a"].l2["$a"].l3["$a"].entries[abcd]=(
+				name=abcd
+				typeset -a xlfd=(AAAA BBBB)
+			)
+			print -r -- "${d.l1["$a"]}"
+		}
+		function f
+		{
+			mytree_local=()
+			g mytree_local
+		}
+		f
+		./reinit_leak.sh
+	}
+	)
+	:
+	EOF
+	chmod +x reinit_leak.sh
+	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" ./walk_tree_leak.sh 2>&1) ||
+		err_exit "leak on error while walking a compound variable tree: $(printf %q "$got")"
+	[[ $got != *Sanitizer* ]] ||
+		err_exit "leak on error while walking a compound variable tree: $(printf %q "$got")"
+	rm -f reinit_leak.sh walk_tree_leak.sh
+fi
+
+# ======
 # Trap actions that call exit make sh_trap() longjmp out of the subshell
 # exit code that runs them, which used to skip freeing the action.
 

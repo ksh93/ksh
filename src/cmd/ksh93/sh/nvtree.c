@@ -988,17 +988,38 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	size_t len;
 	ptrdiff_t savtop = stktell(sh.stk);
 	void *savptr = stkfreeze(sh.stk,0);
+	struct checkpt chk;
+	int jmpval;
 	struct argnod *ap = NULL;
 	struct argnod *arglist = NULL;
 	char *name,*cp, **argv;
 	char *subscript = NULL;
-	void *dir;
+	void *volatile dir = NULL;
 	int n = 0;
 	nvflag_t noscope=(flags&NV_NOSCOPE);
 	Namarr_t *arp = nv_arrayptr(np);
-	Dt_t	*save_tree = sh.var_tree;
-	Namval_t	*mp = NULL;
-	char		*xpname = xp?stkcopy(sh.stk,nv_name(xp)):NULL;
+	Dt_t *save_tree = sh.var_tree;
+	Dt_t *save_root = sh.last_root;
+	Namval_t *save_table = sh.last_table;
+	Namval_t *mp = NULL;
+	char *xpname = xp?stkcopy(sh.stk,nv_name(xp)):NULL;
+	/*
+	 * genvalue() may throw a shell error and longjmp. Catch it to restore
+	 * the variable tree and stack state before propagating the error.
+	 */
+	sh_pushcontext(&chk,1);
+	jmpval = sigsetjmp(chk.buff,0);
+	if(jmpval)
+	{
+		if(dir)
+			nv_dirclose(dir);
+		sh.var_tree = save_tree;
+		sh.last_root = save_root;
+		sh.last_table = save_table;
+		stkset(sh.stk,savptr,savtop);
+		sh_popcontext(&chk);
+		siglongjmp(*sh.jmplist,jmpval);
+	}
 	if(xp)
 	{
 		sh.last_root = sh.prev_root;
@@ -1059,9 +1080,11 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 		arglist = ap;
 	}
 	nv_dirclose(dir);
+	dir = NULL;
 	if(xp)
 	{
 		sh.var_tree = save_tree;
+		sh_popcontext(&chk);
 		return NULL;
 	}
 	argv = stkalloc(sh.stk,(size_t)(n+1)*sizeof(char*));
@@ -1086,6 +1109,7 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	genvalue(argv,name,0,&walk);
 	stkset(sh.stk,savptr,savtop);
 	sh.var_tree = save_tree;
+	sh_popcontext(&chk);
 	if(!outfile)
 		return NULL;
 	sfputc(out,0);
