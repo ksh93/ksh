@@ -234,8 +234,9 @@ static void block_done(struct blocked *bp)
 
 /*
  * free discipline if no more discipline functions
+ * Return 1 if the discipline was popped from <np>'s discipline stack.
  */
-static void chktfree(Namval_t *np, struct vardisc *vp)
+static int chktfree(Namval_t *np, struct vardisc *vp)
 {
 	size_t n;
 	for(n=0; n< sizeof(vp->disc)/sizeof(*vp->disc); n++)
@@ -247,9 +248,14 @@ static void chktfree(Namval_t *np, struct vardisc *vp)
 	{
 		/* no disc left so pop */
 		Namfun_t *fp;
-		if((fp=nv_stack(np, NULL)) && !(fp->namflags & NAMFUN_NOFREE))
-			free(fp);
+		if((fp=nv_stack(np, NULL)))
+		{
+			if(!(fp->namflags & NAMFUN_NOFREE))
+				free(fp);
+			return 1;
+		}
 	}
+	return 0;
 }
 
 /*
@@ -508,8 +514,8 @@ static char*	lookup(Namval_t *np, int type, Sfdouble_t *dp,Namfun_t *handle)
 			sh_iorestore(checkpoint.topfd, jmpval);
 		unblock(bp,UNASSIGN);
 		unblock(bp,type);
-		if(!vp->disc[type])
-			chktfree(np,vp);
+		if(!vp->disc[type] && chktfree(np,vp))
+			handle = NULL;
 		if(type==LOOKUPN)
 		{
 			cp = SH_VALNOD->nvalue;
