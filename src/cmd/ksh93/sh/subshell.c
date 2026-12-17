@@ -519,6 +519,7 @@ static void free_saved(struct subshell *sp, struct Link *lp)
 	free(lp);
 }
 
+static Namval_t *node_parent(Namval_t*);
 static int scope_owns(Dt_t*, Namval_t*);
 static int node_is_live(Namval_t*);
 static void free_orphan_node(Namval_t*);
@@ -620,9 +621,7 @@ static int scope_owns(Dt_t *parent, Namval_t *np)
 	{
 		if(nv_ispredef(np) || dict_chain_owns(parent,np))
 			return 1;
-		if(!(mp=(Namval_t*)np->nvmeta) || mp==np)
-			return 0;
-		if(!nv_isarray(mp) && !nv_isvtree(mp))
+		if(!(mp=node_parent(np)))
 			return 0;
 		np = mp;
 	}
@@ -686,9 +685,7 @@ static int node_is_live(Namval_t *np)
 				return 1;
 		if(dict_deep_owns(sh.var_tree,np,0) || dict_deep_owns(sh.var_base,np,0))
 			return 1;
-		if(!(mp=(Namval_t*)np->nvmeta) || mp==np)
-			return 0;
-		if(!nv_isarray(mp) && !nv_isvtree(mp))
+		if(!(mp=node_parent(np)))
 			return 0;
 		np = mp;
 	}
@@ -1005,6 +1002,21 @@ void sh_save_rand_seed(struct rand *rp, int reseed)
 }
 
 /*
+ * Return the node containing <np> as an array element, compound member or
+ * type instance member, or NULL if <np> is a top-level variable.
+ */
+static Namval_t *node_parent(Namval_t *np)
+{
+	Namval_t	*mp = (Namval_t*)np->nvmeta;
+	if(mp && mp!=np && (nv_isarray(mp) || nv_isvtree(mp)))
+		return mp;
+	mp = nv_typeparent(np);
+	if(mp && mp!=np)
+		return mp;
+	return NULL;
+}
+
+/*
  * Return 1 if <np> is a member of the type instance <mp>, possibly via one or
  * more nested compound members; that is, if <np> is stored in the value data
  * that <mp> owns.
@@ -1137,7 +1149,7 @@ static void assignok_impl(Namval_t *np,int add,Dt_t *home)
 void sh_assignok(Namval_t *np,int add)
 {
 	Dt_t		*home;
-	Namval_t	*mp;
+	Namval_t	*mp, *parent;
 	int		depth;
 	/*
 	 * Don't create a scope during virtual subshell cleanup (see nv_restore()) or if this is a subshare.
@@ -1149,11 +1161,10 @@ void sh_assignok(Namval_t *np,int add)
 	home = owning_dict(sh.var_tree,np);
 	for(mp = np, depth = 0; !home && depth < 64; depth++)
 	{
-		if(!(mp = (Namval_t*)mp->nvmeta) || mp==np)
+		if(!(parent=node_parent(mp)) || parent==np)
 			break;
-		if(!nv_isarray(mp) && !nv_isvtree(mp))
-			break;
-		home = owning_dict(sh.var_tree, mp);
+		home = owning_dict(sh.var_tree,parent);
+		mp = parent;
 	}
 	assignok_impl(np, add, home ? home : sh.var_tree);
 }
