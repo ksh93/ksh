@@ -1524,4 +1524,59 @@ got=$(set +x; { "$SHELL" -c 'typeset -A a=([k]=(1 2)); a[k].x=y; print reached' 
 unset a
 
 # ======
+# Assigning a subvariable to a scalar array element must convert the
+# element into a compound variable cleanly, discarding the old scalar
+# value. It used to output a bogus ".=value" member or corrupt neighbours.
+# https://github.com/ksh93/ksh/issues/148
+unset a
+a=(x y)
+a[0].foo=bar
+exp='typeset -a a=((foo=bar) y)'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'assigning subvariable to scalar array element produced wrong compound value' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+[[ ${a[0].foo} == bar && ${a[1]} == y ]] || err_exit 'assigning subvariable to scalar array element lost surrounding values' \
+	"(got foo=${a[0].foo}, a[1]=${a[1]})"
+unset a
+eval "$exp"
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'typeset -p output after converting scalar array element is not re-enterable' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset 'a[0]'
+[[ -z ${a[0].foo-} && $(typeset -p | grep -F 'a[0].foo') == '' ]] || err_exit 'unsetting converted scalar array element left its subvariable behind'
+unset a
+a=(x y)
+a.foo=bar
+exp='typeset -a a=((foo=bar) y)'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'assigning subvariable to bare array did not convert element 0 cleanly' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# A dot without an explicit subscript on an array must always refer to
+# element 0, even if another element was the last one assigned. It used to
+# use the current subscript, corrupting the array and making 'typeset -p'
+# output the same subscript in an infinite loop.
+unset a
+typeset -a a
+a[1]=hi
+a.bar=baz
+exp='typeset -a a=((bar=baz) hi)'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'subvariable assignment on array did not target element 0' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+(( ${#a[@]} == 2 )) || err_exit "subvariable assignment on array gave ${#a[@]} elements, expected 2"
+[[ ${a[0].bar} == baz && ${a[1]} == hi ]] || err_exit 'subvariable assignment on array corrupted elements' \
+	"(got a[0].bar=${a[0].bar}, a[1]=${a[1]})"
+unset a
+typeset -A a
+a[x]=1
+a.bar=baz
+exp='typeset -A a=([0]=(bar=baz) [x]=1)'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'subvariable assignment on associative array did not target subscript 0' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# ======
 test_exit

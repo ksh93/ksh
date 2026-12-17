@@ -12,6 +12,17 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   fails with an error instead of silently creating a value that cannot be
   represented by 'typeset -p'.
 
+- Assigning a subvariable to a scalar array element now converts the
+  element into a compound variable cleanly, discarding the old scalar
+  value. It used to retain the scalar value in the compound variable,
+  producing output such as "(.=x)" that could not be re-entered, and in
+  some cases corrupting a neighbouring array element.
+
+- A subvariable assignment on an array without an explicit subscript (such
+  as 'a.x=y') now always targets element 0 as documented, instead of
+  whichever array element was last accessed. The old behaviour could
+  corrupt the array and make 'typeset -p' loop forever.
+
 2026-12-16:
 
 - Function autoloading now works when a directory in $FPATH is also present

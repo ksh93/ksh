@@ -1231,7 +1231,14 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 #endif /* SHOPT_FIXEDARRAY */
 					}
 					else
+					{
 						cp = sp;
+						/* a dot on an array is equivalent to subscript 0 */
+						if(flags&NV_ASSIGN)
+							nv_putsub(np, "0", 0, ARRAY_ADD|ARRAY_FILL);
+						else
+							nv_putsub(np, "0", 0, 0);
+					}
 
 					if((c = *cp)=='.'
 					|| (c=='[' && nv_isarray(np))
