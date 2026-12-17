@@ -470,7 +470,8 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 						nv_unset(np,NV_EXPORT);
 					if(array&NV_ARRAY)
 					{
-						nv_setarray(np,nv_associative);
+						if(!((arg->argflag&ARG_APPEND) && nv_isarray(np)))
+							nv_setarray(np,nv_associative);
 						if(typ)
 							nv_settype(np,typ,0);
 					}
@@ -577,7 +578,8 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 						sh.prefix = cp;
 						if(comset->argval[1]=='[')
 						{
-							if(!(array&NV_IARRAY) && !(comset->argflag&ARG_MESSAGE))
+							if(!(array&NV_IARRAY) && !(comset->argflag&ARG_MESSAGE)
+							&& !((arg->argflag&ARG_APPEND) && nv_isarray(np)))
 								nv_setarray(np,nv_associative);
 						}
 						/* When appending, assign the values to the
