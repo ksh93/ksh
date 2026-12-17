@@ -1952,6 +1952,30 @@ done
 unset -f disc_test.get
 unset disc_test _long
 
+# ======
+# Invalid nested ${...} in parameter names used to cause bogus syntax errors
+# such as "`!' unexpected" or "`}' unexpected".
+# https://github.com/ksh93/ksh/issues/920
+got=$( set +x; eval 'echo ${${v}}' 2>&1 )
+e=$?
+exp='*: ${${v}}: bad substitution'
+[[ e -eq 1 && $got == $exp ]] || err_exit 'invalid nested parameter expansion' \
+	"(expected status 1 and match of $(printf %q "$exp"), got status $e and $(printf %q "$got"))"
+
+for s in '${{}' '${{}}' '${{v}}'
+do	got=$( set +x; eval "echo $s" 2>&1 )
+	e=$?
+	exp="*: $s: bad substitution"
+	[[ e -eq 1 && $got == $exp ]] || err_exit "invalid parameter expansion $s" \
+		"(expected status 1 and match of $(printf %q "$exp"), got status $e and $(printf %q "$got"))"
+done
+
+got=$( set +x; eval 'echo ${{' 2>&1 )
+e=$?
+exp='*: syntax error at line *: `{'\'' unmatched'
+[[ e -eq 3 && $got == $exp ]] || err_exit 'unmatched brace in parameter expansion' \
+	"(expected status 3 and match of $(printf %q "$exp"), got status $e and $(printf %q "$got"))"
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # checks for tests run in parallel (see top)
 wait "$parallel_1" || err_exit 'setting TMOUT in a virtual subshell removes its special meaning'

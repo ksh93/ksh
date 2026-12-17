@@ -954,6 +954,12 @@ int sh_lex(Lex_t* lp)
 						}
 						else
 						{
+							if(c=='$' && fcpeek(0)==LBRACE)
+							{
+								/* nested ${...}: skip; runtime reports bad substitution */
+								pushlevel(lp,'$',mode);
+								continue;
+							}
 							if((c = fcgetc()) > 0)
 								fcseek(-LEN);
 							if(state[c]==S_ALP)
@@ -1031,6 +1037,12 @@ int sh_lex(Lex_t* lp)
 						c = LBRACE;
 						goto do_comsub;
 					}
+				}
+				else if(c == RBRACE)
+				{
+					/* stray '{' in ${...}: skip it; runtime reports bad substitution */
+					wordflags |= ARG_MAC;
+					continue;
 				}
 			err:
 				if(mbisalpha(c))
