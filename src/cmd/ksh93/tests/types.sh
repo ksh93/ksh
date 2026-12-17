@@ -982,4 +982,22 @@ Createmem2_t createmem
 unset createmem
 
 # ======
+# Unsetting a compound type instance containing nested compound arrays must
+# not leave stale last-table state that corrupts member tree walking
+typeset -T NestedTree_t=(
+	compound -a context
+)
+function nested_tree_scope
+{
+	NestedTree_t xd
+	xd.context[0].attrs[0].name=x
+	xd.context[0].attrs[1].name=y
+	xd.context[1].attrs[0].name=a
+}
+if ! ( nested_tree_scope ) 2>/dev/null; then
+	err_exit 'unsetting a compound type instance with nested compound arrays failed'
+fi
+unset -f nested_tree_scope
+
+# ======
 test_exit
