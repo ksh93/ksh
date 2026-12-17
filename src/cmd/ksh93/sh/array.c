@@ -463,7 +463,7 @@ void nv_arrayclrfree(Namval_t *np)
 	Namarr_t	*ap = nv_arrayptr(np);
 	struct index_array *aq = (struct index_array*)ap;
 	ssize_t		i;
-	if(ap && !is_associative(ap))
+	if(ap && !is_associative(ap) && !ap->fixed)
 		for(i=0; i<aq->maxi; i++)
 			array_clrbit(aq->bits,i,ARRAY_NOFREE);
 }
@@ -800,6 +800,46 @@ static Namfun_t *array_clone(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_
 		ap = array_scope(ap,flags);
 		return &ap->hdr;
 	}
+#if SHOPT_FIXEDARRAY
+	if(ap->fixed)
+	{
+		struct fixed_array	*ofp = (struct fixed_array*)ap->fixed;
+		struct fixed_array	*nfp;
+		Namarr_t		*nap;
+		ssize_t			i;
+		size_t			nbytes;
+		nap = (Namarr_t*)nv_clone_disc(fp,0);
+		nfp = (struct fixed_array*)(nap+1);
+		nap->fixed = nfp;
+		nfp->max = (ssize_t*)(nfp+1);
+		nfp->incr = nfp->max + ofp->ndim;
+		nfp->cur = nfp->incr + ofp->ndim;
+		memcpy(nfp->max, ofp->max, ofp->ndim * sizeof(ssize_t));
+		memcpy(nfp->incr, ofp->incr, ofp->ndim * sizeof(ssize_t));
+		memcpy(nfp->cur, ofp->cur, ofp->ndim * sizeof(ssize_t));
+		nfp->data = NULL;
+		if(ofp->data && (nbytes = (size_t)ofp->nelem * ofp->size))
+		{
+			nfp->data = sh_malloc(nbytes);
+			if(ofp->ptr)
+			{
+				char **src = (char**)ofp->data, **dst = (char**)nfp->data;
+				for(i = 0; i < ofp->nelem; i++)
+				{
+					if(src[i] && src[i]!=Empty && src[i]!=AltEmpty)
+						dst[i] = sh_strdup(src[i]);
+					else
+						dst[i] = src[i];
+				}
+			}
+			else
+				memcpy(nfp->data, ofp->data, nbytes);
+		}
+		mp->nvflag &= NV_MINIMAL;
+		mp->nvflag |= (np->nvflag&~(NV_MINIMAL|NV_NOFREE));
+		return &nap->hdr;
+	}
+#endif /* SHOPT_FIXEDARRAY */
 	/* the discipline list belongs to clone_all_disc(); see the comment there */
 	save_mp_nvfun = mp->nvfun;
 	ap = (Namarr_t*)nv_clone_disc(fp,0);
@@ -2142,6 +2182,20 @@ char	*nv_getsub(Namval_t* np)
 		return NULL;
 	if(is_associative(ap))
 		return (char*)((*ap->header.fun)(np,NULL,NV_ANAME));
+#if SHOPT_FIXEDARRAY
+	if(ap->header.fixed)
+	{
+		ssize_t sub = ((struct fixed_array*)ap->header.fixed)->curi;
+		if(sub==0)
+			*--cp = '0';
+		else while(n=sub)
+		{
+			sub /= 10;
+			*--cp = (char)('0' + (n-10*sub));
+		}
+		return cp;
+	}
+#endif /* SHOPT_FIXEDARRAY */
 	if(ap->xp)
 	{	/* enum subscript */
 		np = nv_namptr(ap->xp,0);

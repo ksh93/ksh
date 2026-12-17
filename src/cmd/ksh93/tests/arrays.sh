@@ -1641,4 +1641,23 @@ got=$(typeset -p a)
 unset a
 
 # ======
+# Ksh should handle large indexed arrays without crashing
+got=$(	set +x
+	ulimit -c 0 2>/dev/null  # Fork to avoid crashing the parent test script
+	typeset -a fire[400]
+	typeset -a fire=($(awk -v ORS= 'BEGIN { for(i=0;i<398;i++) print "Example_Sentence_Made_Elongated_For_Arbitrary_Benchmarking "; }'))
+	fire_new=$(awk -v ORS= 'BEGIN { for(i=0;i<398;i++) print "Secondary_Sentence_Made_Elongated_For_Arbitrary_Benchmarking "; }')
+	quux()
+	(
+		typeset -a fire=($fire_new)
+		echo ${fire[*]}
+	)
+	for ((i=0; i!=10000; i++))
+	do	quux
+	done
+)
+ret=$?
+((ret==0)) || err_exit "creating large indexed arrays doesn't work correctly (got exit status $ret, output $(printf %q "$got"))"
+
+# ======
 test_exit
