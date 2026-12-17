@@ -1336,11 +1336,21 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 						}
 						if(nq)
 						{
-							if(c=='.' && !nv_isvtree(nq))
+							if(c=='.')
 							{
-								if(flags&NV_NOADD)
-									return NULL;
-								nv_setvtree(nq);
+								if(nv_arrayptr(nq))
+								{
+									if(flags&NV_NOADD)
+										return NULL;
+									errormsg(SH_DICT,ERROR_exit(1),e_notcompound,nv_name(nq));
+									UNREACHABLE();
+								}
+								if(!nv_isvtree(nq))
+								{
+									if(flags&NV_NOADD)
+										return NULL;
+									nv_setvtree(nq);
+								}
 							}
 							nv_onattr(np,nofree);
 							nofree = 0;

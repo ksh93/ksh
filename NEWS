@@ -8,6 +8,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   UTF-8 characters on systems without native UTF-8 locale data, and now
   consistently escapes invisible zero-width format characters.
 
+- Assigning a subvariable to an array element that is itself an array now
+  fails with an error instead of silently creating a value that cannot be
+  represented by 'typeset -p'.
+
 2026-12-16:
 
 - Function autoloading now works when a directory in $FPATH is also present
