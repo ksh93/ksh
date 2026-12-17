@@ -306,7 +306,8 @@ struct Shell_s
 	char		*shname;	/* shell name */
 	char		*comdiv;	/* points to sh -c argument */
 	char		*prefix;	/* prefix for compound assignment */
-	sigjmp_buf	*jmplist;	/* longjmp return stack */
+	struct checkpt	*jmplist;	/* longjmp return stack */
+	struct checkpt	*jmpbuffer;
 	pid_t		bckpid;		/* background process id */
 	pid_t		cpid;
 	pid_t		spid; 		/* ID of foreground process spawned by virtual comsub */
@@ -374,7 +375,6 @@ struct Shell_s
 	Sfio_t		**sftable;
 	uint8_t		*fdstatus;
 	char		*pwd;
-	void		*jmpbuffer;
 	void		*mktype;
 	Sfio_t		*strbuf;
 	Sfio_t		*strbuf2;

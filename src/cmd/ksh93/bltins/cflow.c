@@ -81,7 +81,7 @@ done:
 		n = sh.savexit;			/* no argument: pass down $? */
 	if(do_exit)
 		n &= SH_EXITMASK;		/* exit: apply bitmask before conversion to avoid undefined int overflow */
-	((struct checkpt*)sh.jmplist)->mode = do_exit ? SH_JMPEXIT : SH_JMPFUN;
+	sh.jmplist->mode = do_exit ? SH_JMPEXIT : SH_JMPFUN;
 	sh_exit(sh.savexit = n);
 	UNREACHABLE();
 }

@@ -568,7 +568,7 @@ int sh_debug(const char *trap, const char *name, const char *subscript, char *co
 	else
 		stkseek(sh.stk,offset);
 	if(jmpval)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return n;
 }
 
@@ -580,7 +580,7 @@ int sh_eval(Sfio_t *iop, int mode)
 	Shnode_t *t;
 	struct slnod *saveslp = sh.st.staklist;
 	int jmpval;
-	struct checkpt *pp = (struct checkpt*)sh.jmplist;
+	struct checkpt *pp = sh.jmplist;
 	struct checkpt *buffp = stkalloc(sh.stk,sizeof(struct checkpt));
 	static Sfio_t *io_save;
 	int traceon=0, lineno=0;
@@ -641,7 +641,7 @@ int sh_eval(Sfio_t *iop, int mode)
 	sh_freeup();
 	sh.st.staklist = saveslp;
 	if(jmpval>SH_JMPEVAL)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return sh.exitval;
 }
 
@@ -828,7 +828,7 @@ static int check_exec_optimization(int type, int execflg, int execflg2, struct i
 	|| !(execflg && sh.fn_depth==0 || execflg2)
 	|| sh.st.trapdontexec
 	|| sh.subshell
-	|| ((struct checkpt*)sh.jmplist)->mode==SH_JMPEVAL
+	|| sh.jmplist->mode==SH_JMPEVAL
 	|| sh_isstate(SH_XARG)
 	|| (sh_isstate(SH_MONITOR) && !sh_isstate(SH_FORKED))
 	|| (pipejob && (sh_isstate(SH_MONITOR) || sh_isoption(SH_PIPEFAIL) || sh_isstate(SH_TIMING))))
@@ -1086,7 +1086,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 						if(jmpval)	/* error occurred */
 						{
 							if(jmpval>SH_JMPCMD)
-								siglongjmp(*sh.jmplist,jmpval);
+								siglongjmp(sh.jmplist->buff,jmpval);
 							goto setexit;
 						}
 					}
@@ -1363,7 +1363,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					bp->data = (void*)save_data;
 					sh.redir0 = 0;
 					if(jmpval)
-						siglongjmp(*sh.jmplist,jmpval);
+						siglongjmp(sh.jmplist->buff,jmpval);
 					goto setexit;
 				}
 				/* check for functions */
@@ -1460,7 +1460,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					if(nq)
 						unset_instance(nodep,nrp,mode);
 					if(jmpval > SH_JMPFUN || (io && jmpval > SH_JMPIO))
-						siglongjmp(*sh.jmplist,jmpval);
+						siglongjmp(sh.jmplist->buff,jmpval);
 					goto setexit;
 				}
 				/* not a built-in or function: external command, fall through to TFORK */
@@ -1725,7 +1725,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				}
 				sh_popcontext(buffp);
 				if(jmpval>SH_JMPEXIT)
-					siglongjmp(*sh.jmplist,jmpval);
+					siglongjmp(sh.jmplist->buff,jmpval);
 				sh_done(0);
 			}
 		    }
@@ -1820,7 +1820,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				sh.st.ioset = 0;
 			}
 			if(jmpval>SH_JMPIO)
-				siglongjmp(*sh.jmplist,jmpval);
+				siglongjmp(sh.jmplist->buff,jmpval);
 			break;
 		    }
 
@@ -1853,7 +1853,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					sh_exec(t->par.partre,flags);
 				sh_popcontext(buffp);
 				if(jmpval > SH_JMPEXIT)
-					siglongjmp(*sh.jmplist,jmpval);
+					siglongjmp(sh.jmplist->buff,jmpval);
 				sh_done(0);
 			}
 			sh_subshell(t->par.partre,flags,0);
@@ -2020,7 +2020,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			int nargs, nameref;
 			char *av[5];
 #if SHOPT_OPTIMIZE
-			int  jmpval = ((struct checkpt*)sh.jmplist)->mode;
+			int  jmpval = sh.jmplist->mode;
 			struct checkpt *buffp = stkalloc(sh.stk,sizeof(struct checkpt));
 			void *optlist = sh.optlist;
 			sh.optlist = NULL;
@@ -2140,7 +2140,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			sh_tclear(t->for_.fortre);
 			sh_optclear(optlist);
 			if(jmpval)
-				siglongjmp(*sh.jmplist,jmpval);
+				siglongjmp(sh.jmplist->buff,jmpval);
 #endif /* SHOPT_OPTIMIZE */
 			/* decrease 'break' level */
 			if(sh.st.breakcnt>0)
@@ -2161,7 +2161,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			char always_true;
 			Namval_t *np;
 			Shbltin_f fp;
-			int  jmpval = ((struct checkpt*)sh.jmplist)->mode;
+			int  jmpval = sh.jmplist->mode;
 #if SHOPT_FILESCAN
 			Sfio_t *volatile iop = NULL;
 			volatile int savein = -1;
@@ -2235,7 +2235,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			sh_tclear(t->wh.dotre);
 			sh_optclear(optlist);
 			if(jmpval)
-				siglongjmp(*sh.jmplist,jmpval);
+				siglongjmp(sh.jmplist->buff,jmpval);
 #endif /* SHOPT_OPTIMIZE */
 			/* decrease 'break' level */
 			if(sh.st.breakcnt>0)
@@ -2453,7 +2453,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				sh_popcontext(chkp);
 				enter_namespace(oldnspace);
 				if(jmpval)	/* error occurred */
-					siglongjmp(*sh.jmplist,jmpval);
+					siglongjmp(sh.jmplist->buff,jmpval);
 				break;
 			}
 #endif /* SHOPT_NAMESPACE */
@@ -3159,7 +3159,7 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 			if(sh.fn_depth >= MAXDEPTH)
 			{
 				sh.toomany = 1;
-				siglongjmp(*sh.jmplist,SH_JMPERRFN);
+				siglongjmp(sh.jmplist->buff,SH_JMPERRFN);
 			}
 			sh.fn_depth++;
 		}
@@ -3252,7 +3252,7 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 		sh.topscope = (Shscope_t*)prevscope;
 		nv_putval(SH_PATHNAMENOD,sh.st.filename,NV_NOFREE);
 		if(jmpval && jmpval!=SH_JMPFUN)
-			siglongjmp(*sh.jmplist,jmpval);
+			siglongjmp(sh.jmplist->buff,jmpval);
 		if(jmpval==SH_JMPFUN && sh.lastsig)
 			kill(sh.current_pid, sh.lastsig);  /* pass down unhandled signal that interrupted the function */
 		sh.funtrap = save_funtrap;
@@ -3284,7 +3284,7 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 		/* The subshell is being abandoned, so its EXIT trap action will never be run */
 		if(trap)
 			free(trap);
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	}
 	if(trap)
 	{
@@ -3308,7 +3308,7 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 	if(jmpval > SH_JMPFUN)
 	{
 		sh_chktrap();
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	}
 	return r;
 }
@@ -3369,7 +3369,7 @@ static void sh_funct(Namval_t *np,int argn, char *argv[],struct argnod *envlist,
 	fifo_cleanup();
 	sh.fifo_tree = save_fifo_tree;
 	if(jmpval)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 }
 
 /*
@@ -3434,7 +3434,7 @@ int sh_fun(Namval_t *np, Namval_t *nq, char *argv[])
 		stkset(sh.stk,base,offset);
 	sh.prefix = prefix;
 	if(jmpval >= jmpthresh)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return sh.exitval;
 }
 
@@ -3665,7 +3665,7 @@ static pid_t sh_ntfork(const Shnode_t *t,char *argv[],int *jobid,int topfd,int c
 	if((t->com.comio || spawnpid < 0) && jmpval && sh.topfd > topfd)
 		sh_iorestore(topfd,jmpval);
 	if(jmpval>SH_JMPCMD)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	if(spawnpid>0)
 	{
 		_sh_fork(spawnpid,0,jobid);
