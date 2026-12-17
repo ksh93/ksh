@@ -676,7 +676,8 @@ static int node_is_live(Namval_t *np)
 		return 1;
 	for(depth = 0; depth < 64; depth++)
 	{
-		if(nv_ispredef(np) || np->nvmeta || dict_chain_owns(sh.var_tree,np) || dict_chain_owns(sh.var_base,np))
+		if(nv_ispredef(np) || np->nvmeta || dict_chain_owns(sh.var_tree,np) || dict_chain_owns(sh.var_base,np)
+		|| dict_chain_owns(sh.alias_tree,np) || dict_chain_owns(sh.fun_tree,np) || dict_chain_owns(sh.track_tree,np))
 			return 1;
 #if SHOPT_NAMESPACE
 		if(ns && dict_chain_owns(ns,np))
