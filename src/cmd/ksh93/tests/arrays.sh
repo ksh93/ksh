@@ -1579,4 +1579,35 @@ got=$(typeset -p a)
 unset a
 
 # ======
+# Converting an indexed array to an associative array must preserve
+# nested array and compound element values.
+# https://github.com/ksh93/ksh/issues/148
+unset a
+a=((a b) (c))
+typeset -A a
+exp='typeset -A a=([0]=(a b) [1]=(c) )'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'typeset -A conversion lost nested array element values' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+[[ ${a[0][1]} == b && ${a[1][0]} == c ]] || err_exit 'typeset -A conversion lost nested array elements' \
+	"(got a[0][1]=${a[0][1]}, a[1][0]=${a[1][0]})"
+unset a
+a=((x=1) (y=2))
+typeset -A a
+exp='typeset -A a=([0]=(x=1) [1]=(y=2))'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'typeset -A conversion lost compound element values' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+[[ ${a[0].x} == 1 && ${a[1].y} == 2 ]] || err_exit 'typeset -A conversion lost compound element fields' \
+	"(got a[0].x=${a[0].x}, a[1].y=${a[1].y})"
+unset a
+a=(( (x=1) (y=2) ) ( (z=3) ))
+typeset -A a
+exp='typeset -A a=([0]=((x=1) (y=2)) [1]=((z=3)) )'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'typeset -A conversion lost deeply nested element values' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# ======
 test_exit
