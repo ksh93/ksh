@@ -863,7 +863,7 @@ void sh_subfork(void)
 				}
 			}
 		}
-		subshell_discard(0);
+		subshell_discard(1);
 		sh.subshell = 0;
 		/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
 		sp->subpid=0;
