@@ -318,9 +318,10 @@ static void get_tput(char *tp, char **cpp)
 /*	ED_SETUP( max_prompt_size )
  *
  *	This routine sets up the prompt string
+ *	Non-printing characters and escape sequences in the prompt are excluded
+ *	from the calculated prompt length.
  *	The following is an unadvertised feature.
- *	  Escape sequences in the prompt can be excluded from the calculated
- *	  prompt length.  This is accomplished as follows:
+ *	  Additional strings in the prompt can be excluded by quoting them:
  *	  - if the prompt string starts with "%\r, or contains \r%\r", where %
  *	    represents any char, then % is taken to be the quote character.
  *	  - strings enclosed by this quote character, and the quote character,
@@ -362,6 +363,9 @@ void	ed_setup(Edit_t *ep, int fd, int reedit)
 	ep->e_winsz = ep->e_wsize+2;
 	ep->e_crlf = 1;
 	ep->e_plen = 0;
+	ep->e_pcur = 0;
+	ep->e_peol = 0;
+	ep->e_curpos.line = ep->e_curpos.col = 0;
 	/*
 	 * Prepare e_prompt buffer for use when redrawing the command line.
 	 * Use only the last line of the potentially multi-line prompt.
@@ -375,7 +379,6 @@ void	ed_setup(Edit_t *ep, int fd, int reedit)
 		{
 			case ESC:
 			{
-				int skip=0;
 				if(*last == ']')
 				{
 					/*
@@ -416,19 +419,13 @@ void	ed_setup(Edit_t *ep, int fd, int reedit)
 						*pp++ = (char)c;
 					if(c=='\a' || c==ESC || c=='\r')
 						break;
-					if(skip || (c>='0' && c<='9'))
-					{
-						skip = 0;
-						continue;
-					}
 					if(n>1 && c>=0x20 && c<=0x2f)	/* CSI intermediate bytes */
 						continue;
-					if(n==3 && (c=='?' || c=='!' || c==':'))
+					if(n>1 && c>=0x30 && c<=0x3f)	/* CSI parameter bytes */
 						continue;
-					else if(n>1 && c==';')
-						skip = 1;
-					else if(n>2 || (c!='[' && c!=']' && c!='('))
-						break;
+					if(n==1 && (c=='[' || c==']' || c=='('))
+						continue;
+					break;
 				}
 				if(c==0 || c==ESC || c=='\r')
 					last--;
@@ -467,21 +464,24 @@ void	ed_setup(Edit_t *ep, int fd, int reedit)
 				break;
 
 			default:
-				if(c==myquote)
 				{
-					qlen += inquote;
-					inquote ^= 1;
-				}
-				if(pp < ppmax)
-				{
-					if(inquote)
-						qlen++;
-					else if(!is_print(c))
-						ep->e_crlf = 0;
-					if((qwid = (int)(last - prev)) > 1)
-						qlen += qwid - mbwidth(c);
-					while(prev < last && pp < ppmax)
-						*pp++ = *prev++;
+					int hidden = (c == myquote);
+					if(hidden)
+						inquote ^= 1;
+					if(pp < ppmax)
+					{
+						if(inquote || hidden)
+							qlen++;
+						else if(!is_print(c))
+						{
+							qlen++;
+							ep->e_crlf = 0;
+						}
+						if((qwid = (int)(last - prev)) > 1)
+							qlen += qwid - mbwidth(c);
+						while(prev < last && pp < ppmax)
+							*pp++ = *prev++;
+					}
 				}
 				break;
 		}
@@ -630,18 +630,23 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 				goto skipwinch;
 			}
 			ed_putchar(ep,'\r');
+			ep->e_winsz = ed_window();
 			/*
-			 * Try to move cursor to start of first line and pray it works... it's very
-			 * failure-prone if the window size changed, especially on modern terminals
-			 * that break the whole terminal abstraction by rewrapping lines themselves :(
+			 * Move cursor to the start of the last prompt line, using the new window
+			 * width as modern terminals rewrap lines on resize, then erase the old
+			 * command line.
 			 */
 			if(ep->e_multiline)
 			{
-				n = (ep->e_plen + ep->e_peol) / ep->e_winsz;
+				int total = ep->e_plen + ep->e_pcur;
+				int width = ep->e_winsz + 1;
+				n = total > 0 ? (total - 1) / width : 0;
 				while(n-- > 0)
 					ed_putstring(ep,cursor_up);
 				/* clear the current command line */
 				ed_putstring(ep,erase_eos);
+				ep->e_curpos.line = total / width;
+				ep->e_curpos.col = total % width;
 			}
 			else
 			{
@@ -651,9 +656,6 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 			ed_flush(ep);
 			flush_notifybuf();
 			/* update window size */
-			ep->e_winsz = sh.columns - 1;
-			if(ep->e_winsz < MINWINDOW)
-				ep->e_winsz = MINWINDOW;
 			if(!ep->e_multiline)
 			{
 				if(ep->e_wsize < MAXLINE)

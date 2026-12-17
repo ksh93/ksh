@@ -4,6 +4,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-17:
 
+- Fixed command line display corruption in the interactive line editor when
+  the prompt includes colour/ANSI escape sequences with subparameters (such as
+  colon-separated SGR codes) or non-printing control characters, and when the
+  terminal is resized while editing a wrapped command line.
+
 - Shell quoting (printf %q, xtrace, etc.) no longer escapes combining
   UTF-8 characters on systems without native UTF-8 locale data, and now
   consistently escapes invisible zero-width format characters.

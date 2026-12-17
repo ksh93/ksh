@@ -2170,6 +2170,19 @@ r SCRIPT_DONE\r?\n$
 p :test-3:
 !
 
+((SHOPT_ESH)) && VISUAL=emacs TERM=vt100 tst $LINENO <<"!"
+L prompt width with escape sequences and non-printing control characters
+# https://github.com/ksh93/ksh/issues/1075
+
+p :test-1:
+w COLUMNS=40 PS1=$':x: \\001\\001\\E[38:2::111:0:254m\\001foo\\E[0m\\001' "$SHELL" +o multiline
+p :x:
+w echo 1234567890123456789012345678901234567890
+r ^:x: ...\[38:2::111:0:254m.foo.\[0m.*5678901234567890\r?\n$
+r ^1234567890123456789012345678901234567890\r?\n$
+p :x:
+!
+
 # ^^^^^^ ADD NEW TESTS ABOVE THIS LINE ^^^^^^
 
 # Check results of parallel tests
