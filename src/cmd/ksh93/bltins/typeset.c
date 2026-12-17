@@ -1503,10 +1503,17 @@ static int unall(int argc, char **argv, Dt_t *troot)
 			}
 			else if(isfun)
 			{
-				if(troot!=sh.fun_base)
-					np->nvflag = 0;	/* invalidate */
-				else if(!(np->nvalue && ((struct Ufunction*)np->nvalue)->running))
-					nv_delete(np,troot,0);
+				/*
+				 * A running function is unset by its own return cleanup,
+				 * which must still see its function attributes.
+				 */
+				if(!(np->nvalue && ((struct Ufunction*)np->nvalue)->running))
+				{
+					if(troot!=sh.fun_base)
+						np->nvflag = 0;	/* invalidate */
+					else
+						nv_delete(np,troot,0);
+				}
 			}
 			/* The alias has been unset by call to nv_unset, remove it from the tree */
 			else if(troot==sh.alias_tree)

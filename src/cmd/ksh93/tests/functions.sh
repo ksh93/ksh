@@ -1645,4 +1645,19 @@ got=$(FPATH=$PWD; set +x; . ./test_program 2>&1)
 unset crasharr
 
 # ======
+# A get discipline function that unsets itself in a subshell must still be
+# removed from the variable when it returns.
+(
+	unset -n foo
+	foo=junk
+	function foo.get
+	{
+		.sh.value=stuff
+		unset -f foo.get
+	}
+	[[ $foo == stuff ]] || exit 1
+	[[ $foo == junk ]] || exit 2
+) || err_exit 'self-unsetting get discipline function fails in subshell'
+
+# ======
 test_exit
