@@ -1084,6 +1084,8 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	if(xp)
 	{
 		sh.var_tree = save_tree;
+		sh.last_root = save_root;
+		sh.last_table = save_table;
 		sh_popcontext(&chk);
 		return NULL;
 	}
@@ -1109,6 +1111,8 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	genvalue(argv,name,0,&walk);
 	stkset(sh.stk,savptr,savtop);
 	sh.var_tree = save_tree;
+	sh.last_root = save_root;
+	sh.last_table = save_table;
 	sh_popcontext(&chk);
 	if(!outfile)
 		return NULL;
