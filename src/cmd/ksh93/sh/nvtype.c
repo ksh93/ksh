@@ -1386,7 +1386,7 @@ int nv_settype(Namval_t* np, Namval_t *tp, nvflag_t flags)
 			flags &= ~NV_APPEND;
 		else if(!nv_isvtree(np))
 		{
-			val = sh_strdup(nv_getval(np));
+			val = stkcopy(sh.stk, nv_getval(np));
 			if(!(flags&NV_APPEND))
 				nv_unset(np, NV_RDONLY);
 		}
@@ -1426,10 +1426,7 @@ int nv_settype(Namval_t* np, Namval_t *tp, nvflag_t flags)
 	if(!rdonly)
 		nv_offattr(np,NV_RDONLY);
 	if(val)
-	{
 		nv_putval(np,val,NV_RDONLY);
-		free(val);
-	}
 	return 0;
 }
 

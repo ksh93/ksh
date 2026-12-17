@@ -1188,5 +1188,10 @@ DO
 	(set -u; printf %B nonexistent) 2>/dev/null
 DONE
 
+TEST	title='initializing an enum with an invalid value'  # Requires LSan
+DO
+	(Test1_t invalid_enumval_test=notvalid) 2>/dev/null
+DONE
+
 # ======
 test_exit
