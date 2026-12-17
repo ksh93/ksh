@@ -803,8 +803,9 @@ void sh_assignok(Namval_t *np,int add)
 	/*
 	 * Don't create a scope during virtual subshell cleanup (see nv_restore()) or if this is a subshare.
 	 * Also, ${.sh.level} (SH_LEVELNOD) is handled specially and is not scoped in virtual subshells.
+	 * Same for are element nodes of .sh.match: sh_setmatch() frees and reallocates their node block.
 	 */
-	if(sh.nv_restore || sh.subshare || np==SH_LEVELNOD)
+	if(sh.nv_restore || sh.subshare || np==SH_LEVELNOD || np->nvmeta==SH_MATCHNOD)
 		return;
 	/*
 	 * A type instance is not saved in a subshell scope if one of its members has
