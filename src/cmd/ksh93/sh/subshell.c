@@ -546,6 +546,12 @@ static void subshell_discard(void)
 	subshell_data = NULL;
 }
 
+/* Discard inherited virtual subshell state before reinitialising for a script without #! */
+void sh_subdiscard(void)
+{
+	subshell_discard();
+}
+
 /*
  * This routine creates a temp file if necessary, then forks a virtual subshell into a real subshell.
  * The parent routine longjmps back to sh_subshell()
