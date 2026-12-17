@@ -1033,8 +1033,8 @@ int nv_clone(Namval_t *np, Namval_t *mp, nvflag_t flags)
 	 */
 	void		*oldval = mp->nvalue;
 	int		old_owned = oldval && oldval!=Empty && oldval!=AltEmpty
-			&& !nv_isattr(mp,NV_NOFREE) && !nv_isarray(mp)
-			&& !nv_isvtree(mp) && !nv_isref(mp);
+			&& !(flags&NV_NOFREE) && !nv_isattr(mp,NV_NOFREE)
+			&& !nv_isarray(mp) && !nv_isvtree(mp) && !nv_isref(mp);
 #define FREE_OLDVAL() \
 	do { \
 		if(old_owned && oldval && oldval!=np->nvalue && oldval!=mp->nvalue) \
