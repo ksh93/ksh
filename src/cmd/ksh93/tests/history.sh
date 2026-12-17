@@ -116,11 +116,11 @@ chmod a-w hist_trim				# verify that trimming works with a non-writable parent d
 chmod +w hist_trim				# avoid interfering with cleanup (rm -rf)
 size2=$(wc -c <$histfile)
 ((size2 < size1)) || err_exit "history file did not reduce in size ($size2 >= $size1)"
-grep -q trimtest_cmd_999 "$histfile" || err_exit "most recent entry lost after trim"
-grep -q trimtest_cmd_0 "$histfile" && err_exit "oldest entry not trimmed"
-grep -q trimtest_cmd_949 "$histfile" && err_exit "last old entry not trimmed"
-grep -q trimtest_cmd_950 "$histfile" || err_exit "first kept entry trimmed"
-grep -q extra1001 "$histfile" || err_exit "extra entry not added"
+LC_ALL=C grep -q trimtest_cmd_999 "$histfile" || err_exit "most recent entry lost after trim"
+LC_ALL=C grep -q trimtest_cmd_0 "$histfile" && err_exit "oldest entry not trimmed"
+LC_ALL=C grep -q trimtest_cmd_949 "$histfile" && err_exit "last old entry not trimmed"
+LC_ALL=C grep -q trimtest_cmd_950 "$histfile" || err_exit "first kept entry trimmed"
+LC_ALL=C grep -q extra1001 "$histfile" || err_exit "extra entry not added"
 unset size1 size2
 
 # Rapidly alternating sessions: open, write one entry, close; repeat
@@ -229,7 +229,7 @@ do	histfile=$tmp/hist_multiline/$variant/history
 	# Wait until the session has started and written to its history file.
 	print -u9 "print WARMUP"
 	for ((i = 0; i < 100; i++))
-	do	grep -q WARMUP "$histfile" && break
+	do	LC_ALL=C grep -q WARMUP "$histfile" && break
 		sleep .01
 	done
 	if	[[ $variant == large ]]
