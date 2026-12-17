@@ -27,6 +27,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   now preserves array and compound values of its elements instead of
   replacing them with empty strings.
 
+- Appending a compound or array value list containing subscripts to an
+  indexed array using += now preserves the indexed array and its existing
+  elements instead of converting it to an associative array and losing
+  nested values.
+
 2026-12-16:
 
 - Function autoloading now works when a directory in $FPATH is also present

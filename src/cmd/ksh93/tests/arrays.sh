@@ -1610,4 +1610,35 @@ got=$(typeset -p a)
 unset a
 
 # ======
+# Appending a compound or array value list with explicit subscripts to
+# an indexed array must preserve the array type and its existing elements.
+# https://github.com/ksh93/ksh/issues/148
+unset a
+a=((a b) (c))
+a+=([1]=([blah]=x))
+exp='typeset -a a=((a b) (c) ([blah]=x) )'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'appending subscripted compound value converted indexed array' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+[[ ${a[0][1]} == b && ${a[1][0]} == c && ${a[2][blah]} == x ]] ||
+	err_exit 'appending subscripted compound value lost indexed array elements' \
+	"(got a[0][1]=${a[0][1]}, a[1][0]=${a[1][0]}, a[2][blah]=${a[2][blah]})"
+(( ${#a[@]} == 3 )) || err_exit "appending subscripted compound value gave ${#a[@]} elements, expected 3"
+unset a
+a=(0 1 2)
+a+=([1]=([blah]=x))
+exp='typeset -a a=(0 1 2 ([blah]=x) )'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'appending subscripted compound value to flat indexed array failed' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+typeset -A a=([x]=1)
+a+=([1]=([blah]=x))
+exp='typeset -A a=([1]=([blah]=x) [x]=1)'
+got=$(typeset -p a)
+[[ $got == "$exp" ]] || err_exit 'appending subscripted compound value to associative array failed' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset a
+
+# ======
 test_exit
