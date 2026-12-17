@@ -1835,6 +1835,16 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 		*vpp = NULL;
 	if(nv_isattr(np,NV_INTEGER))
 	{
+		if(!sp)
+		{
+			/* Clearing the value must release numeric storage, not allocate zeroed storage */
+			if(*vpp && *vpp!=Empty && *vpp!=AltEmpty && !nv_isattr(np,NV_NOFREE))
+				free(*vpp);
+			*vpp = NULL;
+			if(!was_local && ((flags&NV_EXPORT) || nv_isattr(np,NV_EXPORT)))
+				env_change();
+			return;
+		}
 		/*
 		 * A new numeric value may be allocated below. NV_NOFREE only
 		 * applies to the old value, so clear it before allocating.
