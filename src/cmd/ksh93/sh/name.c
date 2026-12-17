@@ -789,8 +789,6 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 			free(shtp.nodes);
 			sh.mktype = shtp.previous;
 			maketype = 0;
-			if(sh.namespace)
-				free(sh.prefix);
 			sh.prefix = NULL;
 			if(nr.np == np)
 			{
