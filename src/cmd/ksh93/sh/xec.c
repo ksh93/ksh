@@ -1048,9 +1048,9 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 #if SHOPT_NAMESPACE
 							if(sh.namespace)
 							{
-								sfputr(sh.strbuf,NV_CLASS,-1);
-								sfputr(sh.strbuf,nv_name(sh.namespace),-1);
-								sh.prefix = sh_strdup(sh_struse(sh.strbuf));
+								sfputr(sh.stk,NV_CLASS,-1);
+								sfputr(sh.stk,nv_name(sh.namespace),-1);
+								sh.prefix = stkfreeze(sh.stk,1);
 								nv_open(sh.prefix,sh.var_base,NV_VARNAME);
 							}
 							else
