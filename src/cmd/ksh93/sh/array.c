@@ -1535,6 +1535,8 @@ Namval_t *nv_arraychild(Namval_t *np, Namval_t *nq, int c)
 		if(c=='.' && !nq->nvalue)
 			ap->nelem++;
 		*vpp = nq;
+		if(c=='.' && nq->nvalue == scalar)
+			nq->nvalue = NULL;
 		/* a scalar value replaced by an array or compound child is no longer needed */
 		if((drop || c=='.') && !waschild && scalar && scalar!=Empty && scalar!=AltEmpty && scalar!=nq->nvalue)
 			free(scalar);
