@@ -1573,4 +1573,10 @@ unset -f _checkmatch
 unalias checkmatch
 
 # ======
+# Accessing a .sh.match element range subscript in a virtual subshell must not
+# save the element node, which sh_setmatch() later frees and reallocates.
+( x=1234; : "${x//~(X)([012])|([345])/}"; [[ ${.sh.match[1][600..602]} ]]; [[ y == y* ]] ) \
+|| err_exit 'accessing .sh.match element range in subshell failed'
+
+# ======
 test_exit
