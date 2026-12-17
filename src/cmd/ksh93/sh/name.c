@@ -1851,7 +1851,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 					else
 						ld = *((double*)sp);
 				}
-				else
+				else if(sp)
 					ld = sh_arith(sp);
 				if(!*vpp)
 					*vpp = sh_malloc(sizeof(Sfdouble_t));
@@ -1871,7 +1871,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 					else
 						d = *(double*)sp;
 				}
-				else
+				else if(sp)
 					d = sh_arith(sp);
 				if(!*vpp)
 					*vpp = sh_malloc(sizeof(double));
