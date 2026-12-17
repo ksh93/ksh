@@ -1562,6 +1562,12 @@ static void put_table(Namval_t* np, const char* val, nvflag_t flags, Namfun_t* f
 	dtview(root,NULL);
 	for(mp=(Namval_t*)dtfirst(root);mp;mp=nq)
 	{
+		/*
+		 * Ensure indexed array elements are all released; a full unset only
+		 * scans them if ARRAY_SCAN (or ARRAY_UNDEF) is set.
+		 */
+		if(nv_arrayptr(mp))
+			nv_putsub(mp,NULL,0,ARRAY_SCAN);
 		nv_unset(mp,flags);
 		nq = (Namval_t*)dtnext(root,mp);
 		nv_freearray(mp);
