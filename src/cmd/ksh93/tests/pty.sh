@@ -2128,6 +2128,33 @@ r ^1234567890123456789012345678901234567890\r?\n$
 p :x:
 !
 
+if	UNIX95=1 ps -o tpgid= -o pgid= -p $$ >/dev/null 2>&1
+then	tst $LINENO <<"!"
+L foreground pipeline keeps terminal control until all its processes finish
+# https://github.com/ksh93/ksh/issues/672
+# A command in a pipeline that is not the last element must still be in control
+# of the terminal when it finishes after the last element has exited; otherwise
+# (e.g.) 'sudo' cannot restore terminal settings such as ECHO.
+
+p :test-1:
+w f() { sleep .2;ps -o tpgid= -o pgid= -p ${.sh.pid}>t;}
+r f\(\) \{ sleep .2;ps -o tpgid= -o pgid= -p \$\{\.sh\.pid\}>t;\}
+p :test-2:
+w { echo hi; f; } | head -1
+r \{ echo hi; f; \} \| head -1\r?\n$
+r hi\r?\n$
+p :test-3:
+w read a b <t; (( a == b )) && echo OK || echo BAD
+r read a b <t; \(\( a == b \)\) && echo OK \|\| echo BAD\r?\n$
+r OK\r?\n$
+p :test-4:
+w unset -f f; rm -f t
+r unset -f f; rm -f t\r?\n$
+p :test-5:
+!
+else	warning "'ps' does not support required -o tpgid/-o pgid options -- test skipped"
+fi
+
 # ^^^^^^ ADD NEW TESTS ABOVE THIS LINE ^^^^^^
 
 # Check results of parallel tests

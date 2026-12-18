@@ -1353,9 +1353,10 @@ int job_isdone(pid_t pid)
  */
 int	job_wait(pid_t pid)
 {
-	struct process	*pw = NULL, *px;
+	struct process	*pw = NULL, *px, *pwtop = NULL;
 	int		jobid = 0;
 	int		nochild = 1;
+	int		jobleft = 0, jobdone = 0;
 	char		intr = 0;
 	if(pid < 0)
 	{
@@ -1378,6 +1379,7 @@ int	job_wait(pid_t pid)
 			goto done;
 		}
 		jobid = pw->p_job;
+		pwtop = pw;
 		job.curjobid = 0;
 		if(!(pw->p_flag&(P_DONE|P_STOPPED)))
 			job_reap(job.savesig);
@@ -1489,8 +1491,23 @@ int	job_wait(pid_t pid)
 					}
 				}
 				px = job_unpost(pw,1);
-				if(!px || !job.waitall)
+				if(!px)
+				{
+					jobdone = 1;
 					break;
+				}
+				if(!job.waitall)
+				{
+					/*
+					 * A foreground pipeline's last element has finished,
+					 * but other processes in the job are still running.
+					 * Leave the terminal under the job's control until
+					 * the whole job is done, so those processes can still
+					 * use it (e.g., to restore terminal settings).
+					 */
+					jobleft = !intr;
+					break;
+				}
 				pw = px;
 				continue;
 			}
@@ -1515,10 +1532,16 @@ int	job_wait(pid_t pid)
 		return nochild;
 	exitset();
 	if(pid==0)
+	{
+		/* Now that the foreground pipeline is done, reset terminal job control. */
+		if(jobdone && job.jobcontrol)
+			job_reset(pwtop);
 		goto done;
+	}
 	if(pw->p_pgrp)
 	{
-		job_reset(pw);
+		if(!jobleft)
+			job_reset(pw);
 		/* propagate keyboard interrupts to parent */
 		if((pw->p_flag&P_SIGNALLED) && pw->p_exit==SIGINT && !(sh.sigflag[SIGINT]&SH_SIGOFF))
 			kill(sh.current_pid,SIGINT);
