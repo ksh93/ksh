@@ -1579,4 +1579,17 @@ unalias checkmatch
 || err_exit 'accessing .sh.match element range in subshell failed'
 
 # ======
+# Changing an attribute of .sh.match in a virtual subshell must not save
+# its element nodes, which sh_setmatch() later frees and reallocates.
+"$SHELL" -c '
+	(
+		x=1234
+		: "${x//~(X)([012])|([345])/ }"
+		readonly .sh.match
+		y=xx
+		: "${y//~(X)(.)/}"
+	) || exit 1
+' || err_exit 'changing .sh.match attribute in virtual subshell failed'
+
+# ======
 test_exit
