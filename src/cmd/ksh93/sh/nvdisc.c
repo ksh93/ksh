@@ -341,6 +341,9 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 		int		savexit = sh.savexit;
 		Lex_t		*lexp = (Lex_t*)sh.lex_context, savelex;
 		int		bflag;
+		Dt_t		*last_root = sh.last_root;
+		Namval_t	*last_table = sh.last_table;
+		int		saveindent = nv_indent;
 		/* disciplines like PS2 may run at parse time; save, reinit and restore the lexer state */
 		savelex = *lexp;
 		sh_lexopen(lexp, 0);   /* needs full init (0), not what it calls reinit (1) */
@@ -351,10 +354,14 @@ static void	assign(Namval_t *np,const char* val,nvflag_t flags,Namfun_t *handle)
 		jv = sigsetjmp(checkpoint.buff, 0);
 		if(!jv)
 		{
+			nv_indent = 0;
 			sh_fun(nq,np,NULL);
 			sh.savexit = savexit;	/* avoid influencing $? */
 		}
 		sh_popcontext(&checkpoint);
+		sh.last_root = last_root;
+		sh.last_table = last_table;
+		nv_indent = saveindent;
 		if(sh.topfd != checkpoint.topfd)
 			sh_iorestore(checkpoint.topfd, jv);
 		unblock(bp,type);
@@ -489,6 +496,9 @@ static char*	lookup(Namval_t *np, int type, Sfdouble_t *dp,Namfun_t *handle)
 		struct checkpt	checkpoint;
 		int		savexit = sh.savexit;
 		Lex_t		*lexp = (Lex_t*)sh.lex_context, savelex;
+		Dt_t		*last_root = sh.last_root;
+		Namval_t	*last_table = sh.last_table;
+		int		saveindent = nv_indent;
 		/* disciplines like PS2 may run at parse time; save, reinit and restore the lexer state */
 		savelex = *lexp;
 		node = *SH_VALNOD;
@@ -508,8 +518,14 @@ static char*	lookup(Namval_t *np, int type, Sfdouble_t *dp,Namfun_t *handle)
 		sh_pushcontext(&checkpoint, SH_JMPFUN);
 		jmpval = sigsetjmp(checkpoint.buff, 0);
 		if(!jmpval)
+		{
+			nv_indent = 0;
 			sh_fun(nq,np,NULL);
+		}
 		sh_popcontext(&checkpoint);
+		sh.last_root = last_root;
+		sh.last_table = last_table;
+		nv_indent = saveindent;
 		if(sh.topfd != checkpoint.topfd)
 			sh_iorestore(checkpoint.topfd, jmpval);
 		unblock(bp,UNASSIGN);

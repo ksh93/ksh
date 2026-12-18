@@ -759,4 +759,28 @@ got=$(set +x; eval "$exp" 2>&1; typeset -p ecv)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# 'typeset -p' must not lose the value of a compound variable that has
+# discipline functions, and must not leave a spurious -x attribute.
+# https://github.com/ksh93/ksh/issues/729
+got=$("$SHELL" -c '
+c=(a=b; function get { :; })
+typeset -p c
+d=(a=b)
+function d.get { :; }
+typeset -p d
+' 2>&1)
+exp=$'typeset -C c=(a=b)\ntypeset -C d=(a=b)'
+[[ $got == "$exp" ]] || err_exit "typeset -p on compounds with disciplines fails" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+got=$("$SHELL" -c '
+a=(typeset -A a=([a]=b); function get { typeset -p a; })
+: $a
+typeset -p a
+' 2>&1)
+exp=$'typeset -C a=(typeset -A a=([a]=b);)\ntypeset -C a=(typeset -A a=([a]=b);)\ntypeset -C a=(typeset -A a=([a]=b);)'
+[[ $got == "$exp" ]] || err_exit "reentrant typeset -p on compound with get discipline fails" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS

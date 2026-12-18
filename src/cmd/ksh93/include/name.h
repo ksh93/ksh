@@ -216,6 +216,7 @@ extern const Namdisc_t	ENUM_disc;
 extern const Namdisc_t	OPTIMIZE_disc;
 #endif /* SHOPT_OPTIMIZE */
 extern char		nv_local;
+extern int		nv_indent;
 extern Dtdisc_t		_Nvdisc;
 extern const char	*nv_discnames[];
 extern const char	e_optincompat1[];
