@@ -614,11 +614,13 @@ then	set 1 2 3 4 5 6 7 8 9 10 11 12
 else	err_exit '${##[0-9]} give syntax error'
 fi
 
-{
-  $SHELL -c 'x="a123 456 789z"; : ${x//{3}(\d)/ }' &
-  sleep .5; kill $!; wait $!
-} 2> /dev/null || err_exit $'tokenizer can\'t handle ${var op {..} }'
-
+( sleep 5; kill -s KILL "$pid" ) & guard=$!
+$SHELL -c 'x="a123 456 789z"; : ${x//{3}(\d)/ }' &
+pid=$!
+wait "$pid"
+e=$?
+kill "$guard"
+((e==0)) || err_exit "tokenizer can't handle \${var op {..} }"
 
 function foo
 {

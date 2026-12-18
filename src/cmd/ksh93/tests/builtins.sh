@@ -672,7 +672,7 @@ $SHELL 2> /dev/null -c 'cd ""' && err_exit 'cd "" not producing an error'
 if builtin cat 2> /dev/null; then
 	out=$tmp/seq.out
 	for ((i=1; i<=11; i++)); do print "$i"; done >$out
-	cmp -s <(print -- "$($bincat<( $bincat $out ) )") <(print -- "$(cat <( cat $out ) )") || err_exit "builtin cat differs from $bincat"
+	cmp -s <(print -- "$($bincat <( $bincat $out ) )") <(print -- "$(cat <( cat $out ) )") || err_exit "builtin cat differs from $bincat"
 fi
 
 [[ $($SHELL -c '{ printf %R "["; print ok;}' 2> /dev/null) == ok ]] || err_exit $'\'printf %R "["\' causes shell to abort'

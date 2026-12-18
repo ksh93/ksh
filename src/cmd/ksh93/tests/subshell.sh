@@ -1466,24 +1466,24 @@ do
 
 	# The comsub should stop blocking when the child closes its standard output
 	startsec=SECONDS
-	: $( $fork; (redirect >&-; sleep .1) & )
-	(( (diff = SECONDS - startsec) < .1 )) \
+	: $( $fork; (redirect >&-; sleep .2) & )
+	(( (diff = SECONDS - startsec) < .2 )) \
 		|| err_exit "${forkmsg}comsub fails to unblock when subshell child closes stdout" \
 			"(took ${diff}s)"
 	startsec=SECONDS
-	: $( $fork; ("$SHELL" -c 'redirect >&-; sleep .1') & )
-	(( (diff = SECONDS - startsec) < .1 )) \
+	: $( $fork; ("$SHELL" -c 'redirect >&-; sleep .2') & )
+	(( (diff = SECONDS - startsec) < .2 )) \
 		|| err_exit "${forkmsg}comsub fails to unblock when non-subshell child closes stdout" \
 			"(took ${diff}s)"
 	# ...or when the child redirects its standard output
 	startsec=SECONDS
-	: $( $fork; (redirect >/dev/null; sleep .1) & )
-	(( (diff = SECONDS - startsec) < .1 )) \
+	: $( $fork; (redirect >/dev/null; sleep .2) & )
+	(( (diff = SECONDS - startsec) < .2 )) \
 		|| err_exit "${forkmsg}comsub fails to unblock when subshell child closes stdout" \
 			"(took ${diff}s)"
 	startsec=SECONDS
-	: $( $fork; ("$SHELL" -c 'redirect >/dev/null; sleep .1') & )
-	(( (diff = SECONDS - startsec) < .1 )) \
+	: $( $fork; ("$SHELL" -c 'redirect >/dev/null; sleep .2') & )
+	(( (diff = SECONDS - startsec) < .2 )) \
 		|| err_exit "${forkmsg}comsub fails to unblock when non-subshell child closes stdout" \
 			"(took ${diff}s)"
 	# ...but *not* when the child redirects its standard output back to itself

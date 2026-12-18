@@ -154,7 +154,7 @@ static const char usage[] =
 #define ftello		ftell
 #endif
 
-#define delimiter(c)	(isspace((unsigned char)c)||(c)==';'||(c)=='('||(c)==')'||(c)=='`'||(c)=='|'||(c)=='&'||(c)=='=')
+#define delimiter(c)	(isspace((unsigned char)(c))||(c)==';'||(c)=='('||(c)==')'||(c)=='`'||(c)=='|'||(c)=='&'||(c)=='=')
 
 #define add(b,c)	(((b)->nxt >= (b)->end) ? append(b, "") : NULL, *(b)->nxt++ = (c))
 #define unadd(b)	(--(b)->nxt)

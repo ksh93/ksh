@@ -1658,7 +1658,7 @@ static void free_shallowtype(Namtype_t *tp)
  * another type. This must run for all type definitions before any definition
  * block is freed, as the shallow blocks refer to their template blocks.
  */
-void nv_freeshallow(Namval_t *np)
+static void free_shallow(Namval_t *np)
 {
 	Namfun_t	*fp;
 	Namtype_t	*tp;
@@ -1697,7 +1697,7 @@ void nv_freeshallow(Namval_t *np)
  * free values that are part of the block allocation or that are shared with
  * another type definition block.
  */
-void nv_freetype(Namval_t *np)
+static void free_type(Namval_t *np)
 {
 	Namfun_t	*fp, *next, *dp;
 	Namtype_t	*tp;
@@ -1718,7 +1718,7 @@ void nv_freetype(Namval_t *np)
 			Namarr_t	*ap;
 			if((td=nv_hasdisc(nq,&TYPE_disc)) && (td->namflags & NAMFUN_NOFREE))
 			{
-				/* shallow clone; released by nv_freeshallow() beforehand */
+				/* shallow clone; released by free_shallow() beforehand */
 				nv_savedfree(nq);
 				continue;
 			}
@@ -1756,7 +1756,7 @@ void nv_freetype(Namval_t *np)
  * definition and its member nodes, so that the function values are freed
  * when the function nodes are deleted.
  */
-void nv_clearmethodfree(Namval_t *np)
+void clear_method_free(Namval_t *np)
 {
 	Namtype_t	*tp;
 	size_t		i;
@@ -1815,9 +1815,9 @@ void nv_preparetypes(void)
 	for(np=(Namval_t*)dtfirst(dp); np; np=(Namval_t*)dtnext(dp,np))
 		collect_type(np, 1);
 	for(i=0; i < typefree_num; i++)
-		nv_freeshallow(typefree_list[i]);
+		free_shallow(typefree_list[i]);
 	for(i=0; i < typefree_num; i++)
-		nv_clearmethodfree(typefree_list[i]);
+		clear_method_free(typefree_list[i]);
 }
 
 /*
@@ -1859,14 +1859,14 @@ void nv_freetypes(void)
 		{
 			typefree_list[idx] = NULL;
 			left--;
-			nv_freetype(np);
+			free_type(np);
 			nv_delete(np, sh.typedict, 0);
 		}
 		else
 		{
 			typefree_list[idx] = NULL;
 			left--;
-			nv_freetype(np);
+			free_type(np);
 			if(!nv_ispredef(np))
 				free(np);
 		}
