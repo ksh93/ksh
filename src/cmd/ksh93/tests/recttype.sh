@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 typeset -T Pt_t=(
 	float x=1
@@ -56,4 +57,5 @@ r[one]=(ur=(x=4 y=4))
 [[ ${r[one].area} == 16 ]] || err_exit '${r[one].area} should be 16'
 unset r
 
-test_exit
+# ======
+END_TESTS

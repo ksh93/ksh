@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 function fun
 {
@@ -1687,6 +1688,7 @@ ret=$?
 ) || err_exit 'compound indexed array element corrupted in nested virtual subshell'
 
 # ======
+END_TESTS
 # Unsetting an associative array element created in an enclosing virtual
 # subshell must not treat its saved copy as belonging to the current one.
 got=$(
@@ -1703,4 +1705,4 @@ exp=$'inner=\nouter='
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

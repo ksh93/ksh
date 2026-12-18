@@ -28,7 +28,7 @@ valgrindflags='--xml=yes --log-file=/dev/null --track-origins=yes --read-var-inf
 
 USAGE=$'
 [-s8?
-@(#)$Id: shtests (ksh 93u+m) 2026-12-13 $
+@(#)$Id: shtests (ksh 93u+m) 2026-12-18 $
 ]
 [-author?David Korn <dgk@research.att.com>]
 [-author?Glenn Fowler <gsf@research.att.com>]
@@ -50,6 +50,8 @@ USAGE=$'
     }
 [c:compile?Run test scripts using \bshcomp\b(1).]
 [d:debug?Enable \bshtests\b execution trace.]
+[F:function-enclosure?Define the \bSETUP_TESTS\b and \bEND_TESTS\b aliases
+    to enclose the regression tests in a top level KornShell function.]
 [k:keep?Keep temporary files after test run; shtests will report the location.]
 [L:lsan|leaksanitizer?Allow AddressSanitizer (ASan)-enabled builds (i.e.,
     those compiled with \b-fsanitize=address\b in \bCCFLAGS\b) to run with
@@ -63,7 +65,11 @@ USAGE=$'
     tests, if enabled, in the locale of the caller. However, for locales
     where \b.\b is not the radix point, \bLC_NUMERIC\b is set to \bC\b
     to avoid invalid regressions.]
+[N:namespace-enclosure?Define the \bSETUP_TESTS\b and \bEND_TESTS\b aliases
+    to enclose the regression tests in a top level namespace.]
 [p:posix?Run the test scripts in the posix/C locale.]
+[S:subshell-enclosure?Define the \bSETUP_TESTS\b and \bEND_TESTS\b aliases
+    to enclose the regression tests in a top level subshell.]
 [t!:time?Include the current date/time in the test identification
     messages.]
 [u:utf8?Run the test scripts in the ast-specific C.UTF-8 locale.]
@@ -194,7 +200,7 @@ function valxml
 }
 
 command set +o posix 2>/dev/null
-unset DISPLAY FIGNORE HISTFILE POSIXLY_CORRECT _AST_FEATURES
+unset DISPLAY FIGNORE HISTFILE POSIXLY_CORRECT _AST_FEATURES _FUNCTION_ENCLOSE _SUBSHELL_ENCLOSE _SETUP_TESTS _END_TESTS
 export ENV=/./dev/null SHTESTS_COMMON=$PWD/_common
 trap + $(kill -l)	# unadvertised -- set all signals to SIG_DFL
 redirect 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-  # in case of unwanted inherited open files
@@ -212,13 +218,19 @@ do	case $OPT in
 		;;
 	d)	debug=$OPTARG
 		;;
+	F)	export _FUNCTION_ENCLOSE=1
+		;;
 	k)	keep=$OPTARG
 		;;
 	L)	leaksan=$OPTARG
 		;;
 	l)	locale=$OPTARG
 		;;
+	N)	export _NAMESPACE_ENCLOSE=1
+		;;
 	p)	posix=$OPTARG
+		;;
+	S)	export _SUBSHELL_ENCLOSE=1
 		;;
 	t)	time=$OPTARG
 		;;

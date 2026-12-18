@@ -20,7 +20,9 @@
 #                                                                      #
 ########################################################################
 
+unset _FUNCTION_ENCLOSE
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # These are tests for the interactive shell, run in a pseudoterminal utility
 # called 'pty', which allows for scripting interactive sessions and which is
@@ -2136,4 +2138,4 @@ do	chk < pty_$i.out
 done
 
 # ======
-test_exit
+END_TESTS

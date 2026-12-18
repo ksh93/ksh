@@ -22,6 +22,7 @@
 #
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # "built_tree1" and "built_tree2" are identical except the way how they test
 # whether a variable exists:
@@ -322,4 +323,5 @@ function main
 
 main
 
-test_exit
+# ======
+END_TESTS

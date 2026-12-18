@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 binecho=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p echo)
 
@@ -399,4 +400,4 @@ do	[[ $e == [0-9]* ]] && i=$e && continue
 done
 
 # ======
-test_exit
+END_TESTS

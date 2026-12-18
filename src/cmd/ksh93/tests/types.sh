@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 integer n=2
 
@@ -973,4 +974,4 @@ fi
 unset -f nested_tree_scope
 
 # ======
-test_exit
+END_TESTS

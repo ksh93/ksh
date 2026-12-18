@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # flag Android/Termux execve(3) breakage killing 'exec -a'
 typeset -i execve_ignores_argv0
@@ -264,4 +265,4 @@ exp=$': nounset: parameter not set\n1\nExit code 1'
 [[ $got == *"$exp" ]] || err_exit "value of \$ in EXIT trap (expected match of *$(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

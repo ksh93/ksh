@@ -16,7 +16,9 @@
 #                                                                      #
 ########################################################################
 
+unset _NAMESPACE_ENCLOSE _FUNCTION_ENCLOSE
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 if((!SHOPT_NAMESPACE))
 then	warning 'shell compiled without SHOPT_NAMESPACE; skipping tests'
@@ -275,6 +277,7 @@ got=$("$SHELL" -c 'namespace foo { export "_dEfInItElY_NoNeXiStEnT_VaR_=1"; }' 2
 	err_exit "export with quoted assignment-argument fails in namespace (got $(printf %q "$got"))"
 
 # ======
+END_TESTS
 # Unsetting a dot-named function in a subshell must not error with "no parent"
 # and abort the subshell cleanup when its parent variable is gone.
 (
@@ -290,4 +293,4 @@ got=$("$SHELL" -c 'namespace foo { export "_dEfInItElY_NoNeXiStEnT_VaR_=1"; }' 2
 ) || err_exit 'unsetting dot-named function during subshell cleanup failed'
 
 # ======
-test_exit
+END_TESTS

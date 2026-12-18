@@ -22,6 +22,7 @@
 #
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 function build_tree
 {
@@ -202,4 +203,5 @@ function main
 
 main
 
-test_exit
+# ======
+END_TESTS

@@ -18,6 +18,7 @@
 # test the behavior of co-processes
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 if	[[ -d /cygdrive ]]
 then	warning 'Cygwin detected - coprocess tests disabled - enable at the risk of wedging your system'
@@ -391,4 +392,4 @@ x=$?
 [[ $x == 0 ]] || err_exit "coprocess exitval should be 0, not $x"
 
 # ======
-test_exit
+END_TESTS

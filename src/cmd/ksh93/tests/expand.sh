@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # {...} expansion tests -- ignore if not supported
 
@@ -115,4 +116,5 @@ for i in ""~(N)/dev/non_existent_file
 do	[[ ! $i ]] || err_exit '""~(N)/dev/non_existent_file not null'
 done
 
-test_exit
+# ======
+END_TESTS

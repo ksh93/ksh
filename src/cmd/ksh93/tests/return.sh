@@ -18,6 +18,7 @@
 # test the behavior of return and exit with functions
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 unset HISTFILE
 
@@ -290,4 +291,4 @@ PATH=${PATH%"$PWD:"}
 unset -f foo
 
 # ======
-test_exit
+END_TESTS

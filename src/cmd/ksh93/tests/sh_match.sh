@@ -24,6 +24,7 @@
 #
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # =====
 # Start with basic character class matching tests backported from ksh2020. This
@@ -1592,4 +1593,4 @@ unalias checkmatch
 ' || err_exit 'changing .sh.match attribute in virtual subshell failed'
 
 # ======
-test_exit
+END_TESTS

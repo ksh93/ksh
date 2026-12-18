@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 integer n=2
 
@@ -200,4 +201,5 @@ cc[two].count=0
 unset cc
 done
 
-test_exit
+# ======
+END_TESTS

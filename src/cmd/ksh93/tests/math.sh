@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 set -o nounset
 
@@ -259,4 +260,4 @@ got="$(typeset -s foo=30000; echo $foo)"
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

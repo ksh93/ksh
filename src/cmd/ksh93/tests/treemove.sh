@@ -42,6 +42,7 @@
 #
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 #
 # This test checks whether "typeset -m" correctly moves local variables
@@ -185,4 +186,4 @@ function tree_cleanup_test
 ( tree_cleanup_test ) || err_exit 'unsetting local compound tree in subshell failed'
 
 # ======
-test_exit
+END_TESTS

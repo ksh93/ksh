@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # to avoid spurious test failures with 'whence -a' tests, we need
 # to remove any duplicate paths to the same directory from $PATH.
@@ -1112,4 +1113,4 @@ exp="f1:typeset -x -A PATH=([one]=1 [three]=3 [two]=2)${CCn}f2:typeset -x PATH=$
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

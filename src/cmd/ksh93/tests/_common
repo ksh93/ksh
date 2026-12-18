@@ -27,17 +27,22 @@ function err_exit
 alias err_exit='err_exit $LINENO'  # inaccurate err_exit name kept for historical integrity :)
 alias warning='_message "$LINENO" "warning:"'
 
+unset _reinit_script
+if	((SHELL_LSAN))
+then	typeset -x _reinit_script=$tmp/reinit.$$.ksh
+	echo ':' > "${_reinit_script}"
+	chmod +x "${_reinit_script}"
+fi
+
 # Exit a regression tests script, setting the exit status to the number of failed tests
+# Called via the END_TESTS alias
 function test_exit
 {
 	# The shell forks and reinits before running a script without a #!
 	# path. For the LeakSanitizer, test the sh_reinit routine for memory
 	# leaks before closing the test script itself.
 	if	((SHELL_LSAN))
-	then	typeset reinit_script=$tmp/reinit.$$.ksh
-		echo ':' > "$reinit_script"
-		chmod +x "$reinit_script"
-		"$reinit_script"
+	then	"${_reinit_script}"
 	fi
 	exit "$((Errors < 125 ? Errors : 125))"
 }
@@ -54,3 +59,36 @@ if	! [[ -d $tmp && -w $tmp && $tmp == "$PWD" ]]
 then	print -r "$Command: \$tmp not set; run this from shtests. Aborting." >&2
 	exit 1
 fi
+
+# Setup optional test enclosures for further coverage when
+# using the Sanitizers. Options include a top level KornShell
+# function, a subshell, and a namespace. These require aliases
+# which currently aren't usable with --compile (shcomp), so
+# dummy functions are used while the enclosures remain disabled
+# for shcomp testing.
+SETUP_TESTS() { :;}
+END_TESTS() { :;}
+if	[[ ${_SUBSHELL_ENCLOSE} == 1 ]]
+then	_SETUP_TESTS+="("
+fi
+if	[[ ${_NAMESPACE_ENCLOSE} == 1 ]]
+then	_SETUP_TESTS+=$'\nnamespace _namespace_enclosure {'
+fi
+if	[[ ${_FUNCTION_ENCLOSE} == 1 ]]
+then	_SETUP_TESTS+=$'\nfunction _test_enclosure {'
+fi
+if	((SHELL_LSAN)) && [[ -v _SETUP_TESTS ]]
+then	_END_TESTS=$'\n"${_reinit_script}"'  # Additionally run the dummy script inside the enclosure
+fi
+if	[[ ${_FUNCTION_ENCLOSE} == 1 ]]
+then	_END_TESTS+=$'\n}\n_test_enclosure'
+fi
+if	[[ ${_NAMESPACE_ENCLOSE} == 1 ]]
+then	_END_TESTS+=$'\n}'
+fi
+if	[[ ${_SUBSHELL_ENCLOSE} == 1 ]]
+then	_END_TESTS+=$'\n)'
+fi
+_END_TESTS+=$'\ntest_exit'
+alias SETUP_TESTS="${_SETUP_TESTS}"
+alias END_TESTS="${_END_TESTS}"

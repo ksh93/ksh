@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 set -o noglob
 if	[[ 'hi there' != "hi there" ]]
@@ -375,4 +376,4 @@ exp=abc
 IFS=$' \t\n'
 
 # ======
-test_exit
+END_TESTS

@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 rtests=(
 	(
@@ -353,4 +354,4 @@ unset v
 (readonly v=1; v=2 true) 2>/dev/null && err_exit 'readonly not verified for command environment list'
 
 # ======
-test_exit
+END_TESTS

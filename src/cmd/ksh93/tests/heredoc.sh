@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 bincat=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p cat)
 
@@ -619,4 +620,4 @@ exp=$'abc \\\ndef \\\\\nghi \\\\\\\njkl \\\\\\\\\nend'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 unset LANG LANGUAGE "${!LC_@}"
 
@@ -517,4 +518,4 @@ got=$(cd "$tmp/fakeloc" && LC_ALL=C LC_TIME=C "$SHELL" -c 'printf "%(%B|%b|%a)T"
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

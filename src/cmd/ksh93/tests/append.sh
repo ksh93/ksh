@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 {
 x=abc
@@ -217,4 +218,4 @@ exp='typeset -a foo=(1 2 (3 (4 5) 6) 7)'
 [[ ${foo[2][1][*]} == '4 5' ]] || err_exit 'multidimensional array value in += not appended intact'
 
 # ======
-test_exit
+END_TESTS

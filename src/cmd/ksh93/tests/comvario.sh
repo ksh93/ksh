@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 enum bool=(false true)
 bool HAVE_signbit=false
@@ -647,5 +648,5 @@ test_read_type_crash
 test_read_C_into_array
 test_read_C_special_shell_keywords
 
-# tests done
-test_exit
+# ======
+END_TESTS

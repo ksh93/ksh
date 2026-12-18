@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # ======
 # The following tests are run in parallel because they are slow; they are checked at the end
@@ -183,4 +184,5 @@ for pid in "${parallel[@]}"
 do	wait "$pid" || ((Errors += $?))
 done
 
-test_exit
+# ======
+END_TESTS

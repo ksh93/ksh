@@ -19,6 +19,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 bincat=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p cat)
 binecho=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p echo)
@@ -1325,4 +1326,5 @@ for pid in "${parallel[@]}"
 do	wait "$pid" || ((Errors += $?))
 done
 
-test_exit
+# ======
+END_TESTS
