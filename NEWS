@@ -16,6 +16,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   after running a command that restores terminal settings (such as 'sudo'
   with 'Defaults use_pty') as part of a pipeline.
 
+- In interactive shells with the emacs/gmacs or vi line editor turned off, a
+  backslash no longer escapes the erase and kill characters on systems whose
+  terminal driver supports that feature (such as AIX); line editing now
+  behaves consistently in all locales.
+
 2026-12-17:
 
 - Fixed command line display corruption in the interactive line editor when

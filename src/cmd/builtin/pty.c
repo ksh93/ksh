@@ -18,7 +18,7 @@
 ***********************************************************************/
 
 static const char usage[] =
-"[-?\n@(#)pty (ksh 93u+m) 2026-11-20\n]"
+"[-?\n@(#)pty (ksh 93u+m) 2026-12-18\n]"
 "[-author?Glenn Fowler <gsf@research.att.com>]"
 "[-author?David Korn <dgk@research.att.com>]"
 "[-author?Martijn Dekker <martijn@inlv.org>]"
@@ -131,10 +131,6 @@ static const char usage[] =
 
 #define MODE_666	(S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH)
 #define MAXNAME		64
-
-#ifndef CMIN
-#define CMIN		1
-#endif
 
 static COLD noreturn void outofmemory(size_t size)
 {
@@ -308,7 +304,10 @@ mkpty(int* master, int* minion)
 	 * The pseudoterminal must be suitable for interactive shell use: line editing
 	 * in canonical mode, echoing of typed input, and signals from the keyboard.
 	 */
-	tty.c_lflag |= ICANON | IEXTEN | ISIG | ECHO | ECHOE | ECHOK;
+	tty.c_lflag |= ICANON | IEXTEN | ISIG | ECHO | ECHOE | ECHOK | NOFLSH;
+#ifdef ECHOCTL
+	tty.c_lflag |= ECHOCTL;
+#endif
 #ifdef ECHOKE
 	tty.c_lflag |= ECHOKE;
 #endif
@@ -321,8 +320,6 @@ mkpty(int* master, int* minion)
 #endif
 	tty.c_iflag |= BRKINT;
 	tty.c_iflag &= (tcflag_t)~IGNBRK;
-	tty.c_cc[VTIME] = 0;
-	tty.c_cc[VMIN] = CMIN;
 #ifdef B115200
 	cfsetispeed(&tty, B115200);
 	cfsetospeed(&tty, B115200);
@@ -348,6 +345,55 @@ mkpty(int* master, int* minion)
 #endif
 	alarm(0);
 	return 0;
+}
+
+/*
+ * Close the minion side of the pty. On AIX, closing the last minion descriptor
+ * blocks while unread output is pending on the master side. If the command
+ * has already written output and exited before we close our minion descriptor,
+ * closing it here would deadlock before we start reading the master. Prevent
+ * that by letting a helper child hold the minion open while we close our
+ * descriptor, then close the last minion reference from the helper.
+ */
+static pid_t
+closeminion(int minion, int master)
+{
+#ifdef _AIX
+	int	pfd[2];
+	pid_t	pid;
+	char	c;
+	int	n;
+
+	if (pipe(pfd) < 0)
+	{
+		ast_close(minion);
+		return 0;
+	}
+	if ((pid = fork()) < 0)
+	{
+		ast_close(pfd[0]);
+		ast_close(pfd[1]);
+		ast_close(minion);
+		return 0;
+	}
+	if (pid == 0)
+	{
+		ast_close(pfd[1]);
+		ast_close(master);
+		while ((n = read(pfd[0], &c, 1)) > 0 || (n < 0 && errno == EINTR));
+		ast_close(pfd[0]);
+		ast_close(minion);
+		_exit(0);
+	}
+	ast_close(pfd[0]);
+	ast_close(minion);
+	ast_close(pfd[1]);
+	return pid;
+#else
+	NOT_USED(master);
+	ast_close(minion);
+	return 0;
+#endif
 }
 
 static Proc_t*
@@ -1165,7 +1211,7 @@ waitminion(pid_t pid, char *cmd)
 	int	i;
 	char	*cp;
 
-	for (i = 0; i < 5; i++)
+	for (i = 0; i < 20; i++)
 	{
 		if (waitpid(pid, NULL, WNOHANG) == pid)
 			return;
@@ -1176,7 +1222,7 @@ waitminion(pid_t pid, char *cmd)
 		cmd = cp;
 	error(2, "%s ignored terminal hangup; issuing SIGTERM", cmd);
 	kill(pid, SIGTERM);
-	for (i = 0; i < 5; i++)
+	for (i = 0; i < 20; i++)
 	{
 		if (waitpid(pid, NULL, WNOHANG) == pid)
 			return;
@@ -1454,6 +1500,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	int		fd;
 	int		drop;
 	int		n;
+	pid_t		helper = 0;
 	char*		s;
 	Proc_t*		proc;
 	Sfio_t*		mp;
@@ -1574,7 +1621,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 		error(ERROR_system(1), "unable to run %s", argv[0]);
 		UNREACHABLE();
 	}
-	ast_close(minion);
+	helper = closeminion(minion, master);
 	if (messages)
 	{
 		drop = 1;
@@ -1599,6 +1646,9 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	else
 		minion_status = process(mp, lp, delay, timeout);
 	master_status = procclose(proc);
+	if (helper > 0)
+		while (waitpid(helper, NULL, 0) < 0 && errno == EINTR)
+			;
 	if (lp && sfclose(lp))
 	{
 		error(ERROR_system(1), "%s: write error", log);

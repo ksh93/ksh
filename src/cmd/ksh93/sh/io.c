@@ -2518,12 +2518,11 @@ static ssize_t slowread(Sfio_t *iop,void *buff,size_t size,Sfdisc_t *handle)
 	else
 #endif	/* SHOPT_ESH */
 #if SHOPT_VSH
-	/* In multibyte locales, vi handles the no-editor mode as well. */
-	if(sh_isoption(SH_VI) || mbwide())
-		readf = ed_viread;
-	else
+	/* vi handles the no-editor mode as well */
+	readf = ed_viread;
+#else
+	readf = ed_read;
 #endif	/* SHOPT_VSH */
-		readf = ed_read;
 	if(sh.trapnote & SH_SIGPENDING)
 		sh_sigprocess();
 	if(sh.trapnote & SH_SIGTRAPBITS)
@@ -2541,8 +2540,22 @@ static ssize_t slowread(Sfio_t *iop,void *buff,size_t size,Sfdisc_t *handle)
 #endif /* O_NONBLOCK */
 	while(1)
 	{
+#if SHOPT_ESH || SHOPT_VSH
+		/*
+		 * Switch to raw mode before displaying the prompt so that input
+		 * typed immediately after the prompt is not processed and echoed
+		 * by the terminal driver in canonical mode.
+		 */
+		if(readf != ed_read)
+			tty_raw(ERRIO,0);
+#endif
 		if(io_prompt(iop,sh.nextprompt)<0 && errno==EIO)
+		{
+#if SHOPT_ESH || SHOPT_VSH
+			tty_cooked(ERRIO);
+#endif
 			return 0;
+		}
 		if(sh.timeout)
 			timeout = sh_timeradd((Sfulong_t)(sh_isstate(SH_GRACE)?1000UL*TGRACE:1000UL*(unsigned)sh.timeout),0,time_grace,&sh);
 		rsize = (*readf)(sh.ed_context, fno, (char*)buff, (int)size, (int)reedit);

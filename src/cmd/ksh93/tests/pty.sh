@@ -82,7 +82,7 @@ JOBMAX=32  # max number of parallel tests
 ((!SHOPT_SCRIPTONLY)) || { warning "interactive shell was compiled out -- tests skipped"; exit 0; }
 whence -q pty || { warning "pty command not found -- tests skipped"; exit 0; }
 case $(uname -s) in
-Darwin | DragonFly | FreeBSD | Linux | NetBSD | MidnightBSD | OpenBSD )
+AIX | Darwin | DragonFly | FreeBSD | Linux | NetBSD | MidnightBSD | OpenBSD )
 	;;
 * )	warning "pty not confirmed to work correctly on this system -- tests skipped"
 	exit 0 ;;
@@ -680,11 +680,10 @@ fi # SHOPT_VSH
 VISUAL='' tst $LINENO <<"!"
 L raw Bourne mode literal tab characters
 
-# With wide characters (e.g. UTF-8) disabled, raw mode is handled by ed_read()
-# in edit.c; it does not expand tab characters on the command line.
-# With wide characters enabled, and if vi mode is compiled in, raw mode is
-# handled by ed_viread() in vi.c (even though vi mode is off); it expands tab
-# characters to spaces on the command line. See slowread() in io.c.
+# If vi mode is compiled in, raw mode is handled by ed_viread() in vi.c (even
+# though vi mode is off); it expands tab characters to spaces on the command
+# line. Otherwise, it is handled by ed_read() in edit.c, which does not expand
+# tab characters. See slowread() in io.c.
 
 p :test-1:
 w set +o emacs 2>/dev/null
