@@ -1466,6 +1466,44 @@ got=$(set -- <(print x)bar; print -r -- "$#" "$@")
 [[ $got == '1 /'*'bar' ]] || err_exit 'process substitution before text split into separate arguments' \
 	"(got $(printf %q "$got"))"
 
+# Process substitutions must be re-expanded on every loop iteration, not
+# cached as loop invariants
+got=$(for ((i=1; i<3; i++)); do cat <(echo "$i") || exit 1; done)
+[[ $got == $'1\n2' ]] || err_exit 'process substitution not re-expanded in for loop' \
+	"(got $(printf %q "$got"))"
+got=$(i=0; while ((i++ < 2)); do cat <(echo "$i"); done)
+[[ $got == $'1\n2' ]] || err_exit 'process substitution not re-expanded in while loop' \
+	"(got $(printf %q "$got"))"
+got=$(i=0; until ((i++ >= 2)); do cat <(echo "$i"); done)
+[[ $got == $'1\n2' ]] || err_exit 'process substitution not re-expanded in until loop' \
+	"(got $(printf %q "$got"))"
+got=$(for ((i=1; i<3; i++)); do for ((j=1; j<3; j++)); do cat <(echo "$i$j"); done; done)
+[[ $got == $'11\n12\n21\n22' ]] || err_exit 'process substitution not re-expanded in nested loop' \
+	"(got $(printf %q "$got"))"
+got=$(for ((i=1; i<3; i++)); do cat <(echo "a$i") <(echo "b$i"); done)
+[[ $got == $'a1\nb1\na2\nb2' ]] || err_exit 'multiple process substitutions not re-expanded in loop' \
+	"(got $(printf %q "$got"))"
+process_sub_loop_fn() { cat <(echo "$1"); }
+got=$(for i in a b c; do process_sub_loop_fn "$i"; done)
+unset -f process_sub_loop_fn
+[[ $got == $'a\nb\nc' ]] || err_exit 'process substitution not re-expanded in function called from loop' \
+	"(got $(printf %q "$got"))"
+got=$(for ((i=1; i<3; i++)); do cat < <(echo "r$i"); done)
+[[ $got == $'r1\nr2' ]] || err_exit 'redirection process substitution not re-expanded in loop' \
+	"(got $(printf %q "$got"))"
+got=$(for ((i=1; i<3; i++)); do exec 3< <(echo "e$i"); cat <&3; exec 3<&-; done)
+[[ $got == $'e1\ne2' ]] || err_exit 'exec process substitution not re-expanded in loop' \
+	"(got $(printf %q "$got"))"
+got=$(for ((i=1; i<3; i++)); do print -r -- "$(cat <(echo "n$i"))"; done)
+[[ $got == $'n1\nn2' ]] || err_exit 'process substitution in command substitution not re-expanded in loop' \
+	"(got $(printf %q "$got"))"
+out=$tmp/procsub-loop.out
+for ((i=1; i<4; i++)); do print "$i" > >(cat >> "$out"); done
+wait
+got=$(sort "$out")
+[[ $got == $'1\n2\n3' ]] || err_exit 'output process substitution not re-expanded in loop' \
+	"(got $(printf %q "$got"))"
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # check tests run in parallel (see top)
 for pid in "${parallel[@]}"

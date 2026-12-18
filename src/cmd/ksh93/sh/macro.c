@@ -2329,6 +2329,7 @@ static void procssubst(Mac_t *mp, int mode)
 	struct forknod	*fp;
 	int		*pf;
 	char		*str;
+	nv_setoptimize(NULL);	/* process substitution output is not a loop invariant */
 	t = sh_dolparen((Lex_t*)sh.lex_context);
 	fcsave(&save);
 	fp = stkalloc(stkp,sizeof(struct forknod));
