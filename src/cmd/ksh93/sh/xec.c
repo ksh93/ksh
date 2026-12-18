@@ -3094,15 +3094,15 @@ int sh_funscope(int argn, char *argv[],int(*fun)(void*),void *arg,int execflg)
 	if(!posix_fun)
 	{
 		/* create a local scope for the KornShell function */
-		int dtret = dtvnext(prevscope->save_tree) != (sh.namespace?sh.var_base:NULL);
+		Dt_t *root = sh.namespace && nv_dict(sh.namespace)->view == sh.var_base ? sh.var_base : NULL;
+		int dtret = dtvnext(prevscope->save_tree) != root;
 		sh_scope(envlist,1);
 		if(dtret)
 		{
 			/*
-			 * Clone exported variables from the previous scope into
-			 * the new static local scope. The NV_NOSCOPE flag will
-			 * cause nv_scan() to eliminate the viewpath to the parent
-			 * function's static scope.
+			 * Clone exported variables from the previous scope into the new
+			 * static local scope. The NV_NOSCOPE flag will cause nv_scan() to
+			 * eliminate the viewpath to the parent function's static scope.
 			 */
 			nv_scan(prevscope->save_tree, local_exports, NULL, NV_EXPORT, NV_EXPORT|NV_NOSCOPE);
 		}

@@ -195,4 +195,33 @@ exp=~okay
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Printing the .sh namespace must not crash the shell or hide global
+# variables when a KornShell-style .sh.tilde.get function is defined.
+got=$(
+	ulimit -c 0 2>/dev/null
+	x=works
+	function .sh.tilde.get
+	{
+		print -u2 -r -- "x=$x"
+		: ${.sh.value} ${.sh.tilde} * $(print hi)
+	}
+	typeset +p .sh 2>&1 >/dev/null
+)
+e=$?
+((e == 0)) || err_exit "'typeset +p .sh' crashes with a .sh.tilde.get() function" \
+	"(expected status 0, got status $e and output $(printf %q "$got"))"
+[[ $got == x=works ]] || err_exit ".sh get discipline function loses global scope" \
+	"(expected x=works, got $(printf %q "$got"))"
+
+got=$(
+	ulimit -c 0 2>/dev/null
+	function .sh.tilde.get { : ${.sh.value}; }
+	typeset -p .sh 2>&1 >/dev/null
+)
+e=$?
+((e == 0)) || err_exit "'typeset -p .sh' crashes with a .sh.tilde.get() function" \
+	"(expected status 0, got status $e and output $(printf %q "$got"))"
+unset .sh.tilde
+
+# ======
 END_TESTS

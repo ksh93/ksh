@@ -14,6 +14,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   spurious -x attribute) or losing its value when the get discipline runs
   'typeset -p' re-entrantly.
 
+- Invoking 'typeset -p' or 'typeset +p' on the .sh namespace no longer crashes
+  the shell if a KornShell-style .sh.tilde.get discipline function is defined.
+
 - In interactive shells, the shell no longer takes back control of the
   terminal before all processes in a foreground pipeline have finished. This
   could leave the terminal in a state where input is no longer echoed, e.g.
