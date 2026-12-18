@@ -195,4 +195,13 @@ exp=~okay
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# 'typeset +p .sh' shouldn't crash the shell when a .sh.tilde.get
+# function is defined with KornShell syntax and it accesses .sh.tilde
+# inside the function.
+got=$(ulimit -c 0 2>/dev/null; function .sh.tilde.get { : ${.sh.tilde}; }; typeset +p .sh)
+e=$?
+((e == 0)) || err_exit "'typeset +p .sh' doesn't work when a .sh.tilde.get() function exists" \
+	"(expected status 0, got status $e and output $(printf %q "$got"))"
+
+# ======
 END_TESTS
