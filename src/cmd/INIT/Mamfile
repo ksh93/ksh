@@ -66,6 +66,8 @@ make install virtual
 	note * which must be done after probe initialization is complete
 	note *
 
+	prev %{INSTALLROOT}/bin/mamprobe
+	prev %{INSTALLROOT}/lib/probe/C/make/probe
 	setv CC cc
 
 	make req_files virtual
