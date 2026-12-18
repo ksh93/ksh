@@ -2498,7 +2498,7 @@ void sh_scope(struct argnod *envlist, int fun)
 	Dt_t		*newscope, *newroot=sh.var_base;
 	struct Ufunction	*rp;
 #if SHOPT_NAMESPACE
-	if(sh.namespace)
+	if(sh.namespace && nv_dict(sh.namespace)->view == sh.var_base)
 		newroot = nv_dict(sh.namespace);
 #endif /* SHOPT_NAMESPACE */
 	newscope = dtopen(&_Nvdisc,Dtoset);

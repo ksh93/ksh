@@ -154,7 +154,9 @@ char *sh_mactry(char *string)
  */
 static void setup_ifs(Mac_t *mp)
 {
-	if(mp->ifsp = nv_getval(sh_scoped(IFSNOD)))
+	Namval_t *ifs_np = sh_scoped(IFSNOD);
+	mp->ifsp = ifs_np ? nv_getval(ifs_np) : NULL;
+	if(mp->ifsp)
 		mp->ifs = (unsigned char)*mp->ifsp;
 	else
 		mp->ifs = ' ';
