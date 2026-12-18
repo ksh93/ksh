@@ -276,5 +276,25 @@ do	histfile=$tmp/hist_multiline/$variant/history
 done
 unset i long variant histfile fifo hpid got marker size
 
+# A large history file must not cause an out-of-bounds read in hist_nearend()
+# when a command boundary coincides with the end of the history buffer.
+# https://github.com/ksh93/ksh/issues/1089
+histfile=$tmp/hist_nearend
+{
+	printf '\201\001\000\000'
+	for ((i=0; i<17025; i++))
+	do	printf 'x\n\000\000'
+	done
+} >$histfile
+got=$(
+	HISTSIZE=2000
+	HISTFILE=$histfile
+	print -s hist_nearend_test
+	fc -l -N 1
+)
+[[ $got == *hist_nearend_test* ]] || err_exit "history file overrun in hist_nearend" \
+	"(got $(printf %q "$got"))"
+unset i histfile got
+
 # ======
 END_TESTS
