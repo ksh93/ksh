@@ -1074,6 +1074,13 @@ static void assignok_impl(Namval_t *np,int add,Dt_t *home)
 	Namarr_t		*ap;
 	unsigned int		save;
 	/*
+	 * Recursive calls for array elements bypass the check in sh_assignok().
+	 * Element nodes of .sh.match have nvmeta pointing to SH_MATCHNOD, whose
+	 * node block sh_setmatch() frees and reallocates.
+	 */
+	if(np->nvmeta==SH_MATCHNOD)
+		return;
+	/*
 	 * A type instance is not saved in a subshell scope if one of its members has
 	 * already been saved there; the member's value is then restored on its own.
 	 */
@@ -1157,7 +1164,7 @@ void sh_assignok(Namval_t *np,int add)
 	/*
 	 * Don't create a scope during virtual subshell cleanup (see nv_restore()) or if this is a subshare.
 	 * Also, ${.sh.level} (SH_LEVELNOD) is handled specially and is not scoped in virtual subshells.
-	 * Same for are element nodes of .sh.match: sh_setmatch() frees and reallocates their node block.
+	 * The element nodes of .sh.match are also excluded: sh_setmatch() frees and reallocates their node block.
 	 */
 	if(sh.nv_restore || sh.subshare || np==SH_LEVELNOD || np->nvmeta==SH_MATCHNOD)
 		return;
