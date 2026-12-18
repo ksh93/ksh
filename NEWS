@@ -21,6 +21,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   terminal driver supports that feature (such as AIX); line editing now
   behaves consistently in all locales.
 
+- The shell no longer reads out of bounds when initialising a large history
+  file if a command boundary coincides with the end of the history buffer.
+
 2026-12-17:
 
 - Fixed command line display corruption in the interactive line editor when

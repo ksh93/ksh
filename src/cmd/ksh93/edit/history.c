@@ -585,8 +585,10 @@ static int hist_nearend(History_t *hp, Sfio_t *iop, off_t size)
 		*(endbuff=cp+n) = 0;
 		while(1)
 		{
+			if(cp >= endbuff)
+				break;
 			/* check for marker */
-			if(!incmd && *cp++==HIST_CMDNO && *cp==0)
+			if(!incmd && cp+1 < endbuff && *cp++==HIST_CMDNO && *cp==0)
 			{
 				n = cp+1 - buff;
 				incmd = -1;
