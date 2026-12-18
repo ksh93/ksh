@@ -43,7 +43,7 @@ struct nvdir
 	char		*data;
 };
 
-static int	Indent;
+int		nv_indent;
 char *nv_getvtree(Namval_t*, Namfun_t *);
 static void put_tree(Namval_t*, const char*, nvflag_t,Namfun_t*);
 static char *walk_tree(Namval_t*, Namval_t*, nvflag_t);
@@ -555,8 +555,8 @@ void nv_outnode(Namval_t *np, Sfio_t* out, int indent, int special)
 	Namval_t	*mp;
 	Namarr_t	*ap = nv_arrayptr(np);
 	int		scan=0,tabs=0,c,more,associative = 0;
-	int		saveI = Indent;
-	Indent = indent;
+	int		saveI = nv_indent;
+	nv_indent = indent;
 	if(ap)
 	{
 		sfputc(out,'(');
@@ -587,8 +587,8 @@ void nv_outnode(Namval_t *np, Sfio_t* out, int indent, int special)
 		}
 		if(tabs)
 		{
-			Indent = ++indent;
-			sfnputc(out,'\t',(size_t)Indent);
+			nv_indent = ++indent;
+			sfnputc(out,'\t',(size_t)nv_indent);
 		}
 		tabs=0;
 		if(associative||special)
@@ -623,11 +623,7 @@ void nv_outnode(Namval_t *np, Sfio_t* out, int indent, int special)
 			goto skip;
 		}
 		if(mp && nv_isvtree(mp))
-		{
-			if(indent<0)
-				nv_onattr(mp,NV_EXPORT);
 			nv_onattr(mp,NV_TABLE);
-		}
 		ep = nv_getval(mp?mp:np);
 		if(ep==Empty && !(ap && ap->fixed))
 			ep = NULL;
@@ -677,7 +673,7 @@ void nv_outnode(Namval_t *np, Sfio_t* out, int indent, int special)
 		if(indent>0 && !(mp && special && nv_isvtree(mp)))
 			sfnputc(out,'\t',(size_t)indent);
 	}
-	Indent = saveI;
+	nv_indent = saveI;
 }
 
 static void outval(char *name, const char *vname, struct Walk *wp)
@@ -1103,7 +1099,7 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	else
 		sfseek(outfile,0L,SEEK_SET);
 	walk.out = outfile;
-	walk.indent = (flags&NV_EXPORT)?-1:Indent;
+	walk.indent = (flags&NV_EXPORT)?-1:nv_indent;
 	walk.nofollow = 0;
 	walk.noscope = noscope;
 	walk.array = 0;

@@ -2,6 +2,14 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-18:
+
+- 'typeset -p' on a compound variable with a discipline function, such as a
+  get discipline that does not assign .sh.value, now prints the compound value
+  correctly instead of producing bogus output (such as an empty value or a
+  spurious -x attribute) or losing its value when the get discipline runs
+  'typeset -p' re-entrantly.
+
 2026-12-17:
 
 - Fixed command line display corruption in the interactive line editor when

@@ -575,6 +575,7 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	int		aflag=tp->aflag;
 	Namval_t	*table, *savedarr;
 	int		useSaved;
+	int		saveindent = 0;
 	savedarr = nv_isarray(np) ? sh_subsavedarray(np) : np;
 	useSaved = savedarr!=np && nv_arrayptr(savedarr) && array_elem(nv_arrayptr(savedarr))>0
 		&& (!nv_arrayptr(np) || array_elem(nv_arrayptr(np))==0);
@@ -679,9 +680,14 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 	else
 	{
 		if(nv_isvtree(np))
-			nv_onattr(np,NV_EXPORT);
+		{
+			saveindent = nv_indent;
+			nv_indent = -1;
+		}
 		if(!(name = nv_getval(np)))
 			name = Empty;
+		if(nv_isvtree(np))
+			nv_indent = saveindent;
 		if(!nv_isvtree(np))
 			name = sh_fmtq(name);
 		sfputr(iop,name,'\n');
@@ -865,9 +871,28 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 				nv_unset(np,NV_EXPORT);
 			if(tp->pflag)
 			{
-				if(!nv_istable(np))
-					nv_attribute(np,sfstdout,tp->prefix,1);
-				print_value(sfstdout,np,tp);
+				/* Buffer the declaration so discipline functions cannot split its output line. */
+				Sfio_t		*out;
+				Sfio_t		*saveout = tp->outfile;
+				char		*cp;
+				struct checkpt	chk;
+				int		jv;
+				out = sfstropen();
+				sh_pushcontext(&chk, SH_JMPFUN);
+				jv = sigsetjmp(chk.buff, 0);
+				if(!jv)
+				{
+					if(!nv_istable(np))
+						nv_attribute(np,out,tp->prefix,1);
+					print_value(out,np,tp);
+					if((cp = sfstruse(out)))
+						sfputr(sfstdout,cp,-1);
+				}
+				sh_popcontext(&chk);
+				tp->outfile = saveout;
+				sfstrclose(out);
+				if(jv)
+					siglongjmp(*sh.jmplist,jv);
 				continue;
 			}
 			if(flag==NV_ASSIGN && !ref && tp->aflag!='-' && !strchr(name,'='))
@@ -1564,7 +1589,7 @@ static int print_namval(Sfio_t *file,Namval_t *np,int flag, struct tdata *tp)
 	char	*cp;
 	size_t	indent=tp->indent;
 	int	outname=0, isfun;
-	char	tempexport=0;
+	int	saveindent=0;
 	sh_sigcheck();
 	if(flag)
 		flag = '\n';
@@ -1654,18 +1679,14 @@ static int print_namval(Sfio_t *file,Namval_t *np,int flag, struct tdata *tp)
 		print_value(file,np,tp);
 		return 0;
 	}
-	if(nv_isvtree(np) && !nv_isattr(np,NV_EXPORT))
+	if(nv_isvtree(np))
 	{
-		/*
-		 * Compound variable. Repurpose NV_EXPORT to tell walk_tree() in nvdisc.c not
-		 * to indent the nv_getval() output. Also turn it back off, or bugs will happen.
-		 */
-		nv_onattr(np,NV_EXPORT);
-		tempexport++;
+		saveindent = nv_indent;
+		nv_indent = -1;
 	}
 	cp = nv_getval(np);
-	if(tempexport)
-		nv_offattr(np,NV_EXPORT);
+	if(nv_isvtree(np))
+		nv_indent = saveindent;
 	if(cp)
 	{
 		if(indent)
@@ -1766,7 +1787,29 @@ static void print_scan(Sfio_t *file, nvflag_t flag, Dt_t *root, int option,struc
 			}
 			tp->scanmask = flag&~NV_NOSCOPE;
 			sh.last_root = tp->scanroot = root;
-			print_namval(file,np,option,tp);
+			{
+				/* Buffer the declaration so discipline functions cannot split its output line. */
+				Sfio_t		*out;
+				Sfio_t		*saveout = tp->outfile;
+				char		*cp;
+				struct checkpt	chk;
+				int		jv;
+				out = sfstropen();
+				sh_pushcontext(&chk, SH_JMPFUN);
+				jv = sigsetjmp(chk.buff, 0);
+				if(!jv)
+				{
+					tp->outfile = out;
+					print_namval(out,np,option,tp);
+					if((cp = sfstruse(out)))
+						sfputr(file,cp,-1);
+				}
+				sh_popcontext(&chk);
+				tp->outfile = saveout;
+				sfstrclose(out);
+				if(jv)
+					siglongjmp(*sh.jmplist,jv);
+			}
 			if(!is_abuiltin(np) && nv_isvtree(np))
 			{
 				name = nv_name(np);

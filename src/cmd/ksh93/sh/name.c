@@ -2850,6 +2850,9 @@ char *nv_getval(Namval_t *np)
 			return nv_getv(np, np->nvfun);
 		}
 		nv_local=0;
+		/* A compound variable has no scalar value to fall back on; walk its tree. */
+		if(nv_isvtree(np) && !nv_isarray(np) && !nv_isattr(np,NV_BINARY))
+			return nv_getvtree(np,NULL);
 	}
 	if(nv_isattr(np,NV_INTEGER))
 	{
