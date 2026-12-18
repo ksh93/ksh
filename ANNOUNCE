@@ -29,6 +29,10 @@ New command line editor features:
 
 New shell language features:
 
+- A process substitution is now expanded as part of its word. For example,
+  'tar --file=<(some command)' now passes a single argument to tar and no
+  longer splits --file= and the resulting /dev/fd path into two arguments.
+
 - The 'case' compound command now supports the ;;& control operator as on
   bash 4.0+. The ;;& operator falls through like ;& but executes the next
   matching list instead of simply executing the next list.

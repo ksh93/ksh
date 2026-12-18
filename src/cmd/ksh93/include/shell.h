@@ -350,6 +350,7 @@ struct Shell_s
 	int		coutpipe;
 	char		*fifo;		/* FIFO name for current process substitution */
 	Dt_t		*fifo_tree;	/* for cleaning up process substitution FIFOs */
+	int		*procssub_pfd;	/* where to store redirection process substitution FD */
 	struct argnod	*envlist;
 	struct dolnod	*arglist;
 	void		*funtrap;	/* caller trap tables for current ksh function */

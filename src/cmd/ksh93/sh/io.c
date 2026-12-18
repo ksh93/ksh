@@ -1625,7 +1625,13 @@ int	sh_redirect(struct ionod *iop, int flag)
 				fname=sh_macpat(ap,(iof&IOARITH)?ARG_ARITH:ARG_EXP);
 			}
 			else if(!(iof&IOPROCSUB))
+			{
+				/* a process substitution in a redirection filename must hand
+				 * its pipe descriptor to the caller instead of deferring the close */
+				sh.procssub_pfd = flag==SH_SHOWME ? NULL : &pfd;
 				fname=sh_mactrim(fname,(!sh_isoption(SH_NOGLOB)&&sh_isoption(SH_INTERACTIVE))?2:0);
+				sh.procssub_pfd = NULL;
+			}
 		}
 		if((iof&IOPROCSUB) && !(iof&IOLSEEK))
 		{

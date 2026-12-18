@@ -133,7 +133,7 @@ static const char sh_lexstate1[256] =
 	0,	0,	0,	0,	0,	0,	0,	0,
 
   /*	8	9	:	;	<	=	>	?	*/
-	0,	0,	S_REG,	S_BREAK,S_BREAK,S_EQ,	S_BREAK,S_PAT,
+	0,	0,	S_REG,	S_BREAK,S_PROC,	S_EQ,	S_PROC,	S_PAT,
 
   /*	@	A	B	C	D	E	F	G	*/
 	S_EPAT,	0,	0,	0,	0,	0,	0,	0,
@@ -208,7 +208,7 @@ static const char sh_lexstate2[256] =
 	0,	0,	0,	0,	0,	0,	0,	0,
 
   /*	8	9	:	;	<	=	>	?	*/
-	0,	0,	S_COLON,S_BREAK,S_BREAK,0,	S_BREAK,S_PAT,
+	0,	0,	S_COLON,S_BREAK,S_PROC,	0,	S_PROC,	S_PAT,
 
   /*	@	A	B	C	D	E	F	G	*/
 	S_EPAT,	0,	0,	0,	0,	0,	0,	0,
@@ -632,7 +632,7 @@ static const char sh_lexstate9[256] =
 	S_DIG,	S_DIG,	S_DIG,	S_DIG,	S_DIG,	S_DIG,	S_DIG,	S_DIG,
 
   /*	8	9	:	;	<	=	>	?	*/
-	S_DIG,	S_DIG,	S_COLON,0,	0,	S_EQ,	0,	S_PAT,
+	S_DIG,	S_DIG,	S_COLON,0,	S_PROC,	S_EQ,	S_PROC,	S_PAT,
 
   /*	@	A	B	C	D	E	F	G	*/
 	0,	0,	0,	0,	0,	0,	0,	0,

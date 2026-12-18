@@ -126,7 +126,6 @@ typedef struct  _shlex_
 
 #define SYMMASK		0170000
 #define SYMPIPE		010000	/* trailing '|' */
-#define SYMLPAR		020000	/* trailing LPAREN */
 #define SYMAMP		040000	/* trailing '&' */
 #define SYMGT		0100000	/* trailing '>' */
 #define SYMSEMI		0110000	/* trailing ';' */
@@ -140,8 +139,6 @@ typedef struct  _shlex_
 #define IORDWRSYM	(SYMGT|'<')
 #define IORDWRSYMT	(SYMSEMI|'<')
 #define IOCLOBSYM	(SYMPIPE|'>')
-#define IPROCSYM	(SYMLPAR|'<')
-#define OPROCSYM	(SYMLPAR|'>')
 #define EOFSYM		04000	/* end-of-file */
 #define TESTUNOP	04001
 #define TESTBINOP	04002

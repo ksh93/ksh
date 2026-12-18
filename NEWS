@@ -4,6 +4,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-18:
 
+- [v1.1] A process substitution is now expanded as part of its word. For
+  example, 'tar --file=<(some command)' now passes a single argument to tar
+  and no longer splits --file= and the /dev/fd path into two arguments.
+
 - 'typeset -p' on a compound variable with a discipline function, such as a
   get discipline that does not assign .sh.value, now prints the compound value
   correctly instead of producing bogus output (such as an empty value or a

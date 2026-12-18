@@ -579,9 +579,18 @@ int sh_lex(Lex_t* lp)
 					else if(n==LPAREN)
 					{
 						/* process substitution <(...) or >(...) */
-						c  |= SYMLPAR;
 						lp->lex.reservok = 1;
 						lp->lex.skipword = 0;
+						if(!lp->lexd.dolparen)
+						{
+							wordflags |= ARG_MAC|ARG_EXP;
+							if(!lp->lexd.first)
+								lp->lexd.first = fcseek(0)-LEN;
+							comsub(lp,LPAREN);
+						}
+						/* else: comsub() scans this token by token and counts the ( and ) */
+						mode = ST_NORM;
+						continue;
 					}
 					else if(n=='|')
 						c  |= SYMPIPE;
@@ -629,6 +638,22 @@ int sh_lex(Lex_t* lp)
 				else
 					lp->comp_assign = 0;
 				return lp->token=c;
+			case S_PROC:
+				/* process substitution <(...) or >(...) */
+				if(fcpeek(0)!=LPAREN)
+				{
+					fcseek(-LEN);
+					goto breakloop;
+				}
+				if(!lp->lexd.dolparen)
+				{
+					wordflags |= ARG_MAC|ARG_EXP;
+					if(!lp->lexd.first)
+						lp->lexd.first = fcseek(0)-LEN;
+					comsub(lp,LPAREN);
+				}
+				/* else: comsub() scans this token by token and counts the ( and ) */
+				continue;
 			case S_ESC:
 				if(varnametry)
 					varnamecount--;
@@ -1697,7 +1722,6 @@ static int comsub(Lex_t *lp, int endtok)
 				if(count==1)
 					lp->comsub = endtok==LBRACE;
 				break;
-			    case IPROCSYM:	case OPROCSYM:
 			    case LPAREN:
 				/* lexd.dolparen_eqparen flags up "=(": we presume it's a compound assignment.
 				 * This is a workaround for <https://github.com/ksh93/ksh/issues/269>. */
@@ -2155,9 +2179,6 @@ static char	*fmttoken(Lex_t *lp, int sym)
 				break;
 			case SYMGT:
 				sym = '>';
-				break;
-			case SYMLPAR:
-				sym = LPAREN;
 				break;
 			case SYMSHARP:
 				sym = '#';

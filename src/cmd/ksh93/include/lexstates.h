@@ -62,6 +62,7 @@
 #define S_ESC	39	/* escape character */
 #define S_DOL	40	/* $ substitution character */
 #define S_ESC2	41	/* escape character inside '...' */
+#define S_PROC	42	/* process substitution operator <( or >( */
 
 /* These are the lexical state table names */
 /* See lexstates.c  (ST_NONE must be last) */

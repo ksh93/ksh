@@ -1454,20 +1454,6 @@ done:
 	return t;
 }
 
-static struct argnod *process_sub(Lex_t *lexp,int tok)
-{
-	struct argnod *argp;
-	Shnode_t *t;
-	uint8_t mode = (tok==OPROCSYM);
-	t = sh_cmd(lexp,RPAREN,SH_NL);
-	argp = stkalloc(sh.stk, sizeof(struct argnod) + 4);
-	*argp->argval = 0;
-	argp->argchn.ap = (struct argnod*)makeparent(lexp,mode?TFORK|FPIN|FAMP|FPCL:TFORK|FPOU,t);
-	argp->argflag = (ARG_EXP|mode);
-	return argp;
-}
-
-
 /*
  * This is for a simple command, for list, or compound assignment
  */
@@ -1576,15 +1562,6 @@ static Shnode_t *simple(Lex_t *lexp,nvflag_t flag, struct ionod *io)
 		tok = sh_lex(lexp);
 		if(was_assign && check_array(lexp))
 			type = NV_ARRAY;
-		if(tok==IPROCSYM || tok==OPROCSYM)
-		{
-	procsub:
-			argp = process_sub(lexp,tok);
-			argno = -1;
-			*argtail = argp;
-			argtail = &(argp->argnxt.ap);
-			goto retry;
-		}
 		if(tok==LPAREN)
 		{
 			if(argp->argflag&ARG_ASSIGN)
@@ -1650,8 +1627,6 @@ static Shnode_t *simple(Lex_t *lexp,nvflag_t flag, struct ionod *io)
 			}
 			else
 				t->comio = io = inout(lexp,NULL,0);
-			if((tok = lexp->token)==IPROCSYM || tok==OPROCSYM)
-				goto procsub;
 		}
 	}
 	*argtail = NULL;
@@ -1738,9 +1713,6 @@ static struct ionod	*inout(Lex_t *lexp,struct ionod *lastio,int flag)
 	struct ionod	*iop;
 	char		*iovname = NULL;
 	int		errout = 0;
-	/* return if a process substitution is found without a redirection */
-	if(token==IPROCSYM || token==OPROCSYM)
-		return lastio;
 	if(token==IOVNAME)
 	{
 		iovname=lexp->arg->argval+1;
@@ -1810,18 +1782,10 @@ static struct ionod	*inout(Lex_t *lexp,struct ionod *lastio,int flag)
 		}
 		else if(token==EXPRSYM && (iof&IOLSEEK))
 			iof |= IOARITH;
-		else if(((token==IPROCSYM && !(iof&IOPUT)) || (token==OPROCSYM && (iof&IOPUT))) && !(iof&(IOLSEEK|IOREWRITE|IOMOV|IODOC)))
-		{
-			lexp->arg = process_sub(lexp,token);
-			iof |= IOPROCSUB;
-		}
 		else
 			sh_syntax(lexp,0);
 	}
-	if( (iof&IOPROCSUB) && !(iof&IOLSEEK))
-		iop->ioname= (char*)lexp->arg->argchn.ap;
-	else
-		iop->ioname=lexp->arg->argval;
+	iop->ioname=lexp->arg->argval;
 	iop->iovname = iovname;
 	if(iof&IODOC)
 	{

@@ -36,6 +36,12 @@ For more details, see the NEWS file and for complete details, see the git log.
 		ksh -c 'somecommand "$@"' dummy arg1 arg2 arg3
 	if, and only if, the command "somecommand" was not found on $PATH.
 
+7.	A process substitution (<(list) or >(list)) is now part of its word,
+	like a command substitution. Previously it always became a separate
+	argument even when adjacent to other text: echo foo<(command) passed
+	two arguments; it now passes one (e.g. foo/dev/fd/3). To retain the
+	old behaviour, separate the process substitution with whitespace.
+
 ____________________________________________________________________________
 
 		ksh 93u+m/1.0.25 vs. ksh 93u+

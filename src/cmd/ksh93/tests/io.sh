@@ -1122,22 +1122,22 @@ got=$(set +x; eval ': </dev/null <(true)' 2>&1)
 [[ e=$? -eq 0 && -z $got ]] || err_exit "spurious syntax error on process substitution following redirection" \
 	"(expected status 0 and '', got status $e and $(printf %q "$got"))"
 got=$(set +x; eval ': <&1 <(/dev/null' 2>&1)
-exp='*: syntax error at line *: `end of file'\'' unexpected'
+exp='*: syntax error at line *: `('\'' unmatched'
 [[ $got == $exp ]] || err_exit "': <&1 <(/dev/null' fails to throw a syntax error" \
 	"(expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 got=$(set +x; eval '{ :; } <(: wrong)' 2>&1)
-exp='*: syntax error at line *: `<('\'' unexpected'
+exp='*: syntax error at line *: `<(: wrong)'\'' unexpected'
 [[ $got == $exp ]] || err_exit "'{ :; } <(: wrong)' throws incorrect syntax error" \
 	"(expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 got=$(set +x; eval ': >/dev/null >(true)' 2>&1)
 [[ e=$? -eq 0 && -z $got ]] || err_exit "spurious syntax error on process substitution following redirection" \
 	"(expected status 0 and '', got status $e and $(printf %q "$got"))"
 got=$(set +x; eval ': >&1 >(/dev/null' 2>&1)
-exp='*: syntax error at line *: `end of file'\'' unexpected'
+exp='*: syntax error at line *: `('\'' unmatched'
 [[ $got == $exp ]] || err_exit "': >&1 >(/dev/null' fails to throw a syntax error" \
 	"(expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 got=$(set +x; eval '{ :; } >(: wrong)' 2>&1)
-exp='*: syntax error at line *: `>('\'' unexpected'
+exp='*: syntax error at line *: `>(: wrong)'\'' unexpected'
 [[ $got == $exp ]] || err_exit "'{ :; } >(: wrong)' throws incorrect syntax error" \
 	"(expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 got=$(set +x; ulimit -c 0; eval 'cat >out <(echo OK)' 2>&1; echo ===; cat out)
@@ -1452,6 +1452,19 @@ then	unset i
 	((got==exp)) || err_exit "SHOPT_FILESCAN leaks file descriptors when using process substitutions" \
 		"(got \$?==$got, $(printf %q "$gotout"))"
 fi
+
+# ======
+# A process substitution must be part of its word, like command substitution
+# https://github.com/ksh93/ksh/issues/215
+got=$(set -- foo<(print x)bar; print -r -- "$#" "$@")
+[[ $got == '1 foo'*'bar' ]] || err_exit 'process substitution after text split into separate arguments' \
+	"(got $(printf %q "$got"))"
+got=$(set -- --file=<(print x); print -r -- "$#" "$@")
+[[ $got == '1 --file='* ]] || err_exit 'process substitution as long option value split into separate arguments' \
+	"(got $(printf %q "$got"))"
+got=$(set -- <(print x)bar; print -r -- "$#" "$@")
+[[ $got == '1 /'*'bar' ]] || err_exit 'process substitution before text split into separate arguments' \
+	"(got $(printf %q "$got"))"
 
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # check tests run in parallel (see top)

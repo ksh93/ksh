@@ -100,6 +100,7 @@ static noreturn void	mac_error(void);
 static ssize_t substring(const char*, size_t, const char*, ssize_t[], regflags_t);
 static void	copyto(Mac_t*, int, char);
 static void	comsubst(Mac_t*, Shnode_t*, char);
+static void	procssubst(Mac_t*, int);
 static int	varsub(Mac_t*);
 static void	mac_copy(Mac_t*,const char*, ptrdiff_t);
 static void	tilde_expand2(ptrdiff_t);
@@ -618,6 +619,16 @@ static void copyto(Mac_t *mp,int endch, char newquote)
 				first = fcseek(d + 1);
 			}
 			cp += (n!=S_EOF);
+			break;
+		    case S_PROC:
+			/* process substitution <(...) or >(...) */
+			if(mp->lit || mp->quote || endch || *cp!=LPAREN)
+				break;
+			if(d)
+				sfwrite(stkp,first,(size_t)d);
+			first = cp = fcseek(d+1); /* at '(' */
+			procssubst(mp,cp[-1]=='>');
+			first = cp = fcseek(0);
 			break;
 		    case S_GRAVE: case S_DOL:
 			if(mp->lit)
@@ -2300,6 +2311,43 @@ nosub:
 	fcseek(-1);
 	mp->wasexpan = 0;
 	return 0;
+}
+
+/*
+ * Expand a process substitution. On entry, fcptr points at
+ * the '(' after '<' or '>'; on return it points past the ')'.
+ */
+static void procssubst(Mac_t *mp, int mode)
+{
+	Stk_t		*stkp = sh.stk;
+	ptrdiff_t	savtop = stktell(stkp);
+	void		*savptr = stkfreeze(stkp,0);
+	Mac_t		savemac = *mp;
+	Fcin_t		save;
+	Shnode_t	*t;
+	struct argnod	*ap;
+	struct forknod	*fp;
+	int		*pf;
+	char		*str;
+	t = sh_dolparen((Lex_t*)sh.lex_context);
+	fcsave(&save);
+	fp = stkalloc(stkp,sizeof(struct forknod));
+	fp->forktyp = mode ? (TFORK|FPIN|FAMP|FPCL) : (TFORK|FPOU);
+	fp->forkio = NULL;
+	fp->forktre = t;
+	fp->forkline = sh.inlineno-1;
+	ap = stkalloc(stkp,ARGVAL);
+	ap->argflag = ARG_EXP|mode;
+	ap->argchn.ap = (struct argnod*)fp;
+	pf = sh.procssub_pfd;
+	sh.procssub_pfd = NULL;
+	ap = sh_argprocsub(ap,pf);
+	fcrestore(&save);
+	*mp = savemac;
+	sfputr(sh.strbuf,ap->argval,0);
+	stkset(stkp,savptr,savtop);
+	str = sh_struse(sh.strbuf);
+	mac_copy(mp,str,(ptrdiff_t)strlen(str));
 }
 
 /*
