@@ -20,6 +20,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # ======
 # as of 93u+, typeset -xu/-xl failed to change case in a value (rhbz#1188377)
@@ -963,4 +964,4 @@ do	got=$(eval "$exp"; print -v ecv)
 done
 
 # ======
-test_exit
+END_TESTS

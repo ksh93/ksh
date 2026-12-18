@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 tmp1=$tmp/tmp1.csv
 tmp2=$tmp/tmp2.csv
@@ -59,4 +60,4 @@ IFS=',' read -S a b c <<<'foo,"""title"" data",bar'
 [[ $b == '"title" data' ]] || err_exit '"" inside "" not handled correctly with read -S'
 
 # ======
-test_exit
+END_TESTS

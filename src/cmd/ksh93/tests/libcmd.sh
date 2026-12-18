@@ -21,6 +21,7 @@
 # Tests for path-bound built-ins from src/lib/libcmd
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 unset _LIBCMD_MV_FORCE_XDEV
 
 # ======
@@ -1101,4 +1102,4 @@ if builtin tail 2> /dev/null; then
 fi
 
 # ======
-test_exit
+END_TESTS

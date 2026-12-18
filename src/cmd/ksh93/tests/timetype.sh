@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 typeset -T Time_t=(
 	integer .=-1
@@ -167,4 +168,4 @@ Ending the start process in mv=lower val t=middle 1L$'
 [[ $got =~ $exp ]] || err_exit "TheTime_T test script (expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

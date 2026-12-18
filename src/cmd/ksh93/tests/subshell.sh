@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 typeset -F SECONDS  # for fractional seconds in PS4
 
@@ -1516,4 +1517,4 @@ exp='1|2'
 [[ $got == "$exp" ]] || err_exit "unsetting nested array in virtual subshell (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

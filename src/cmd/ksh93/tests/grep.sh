@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 function grep
 {
@@ -90,4 +91,5 @@ if	[[ $got != 6 ]]
 then	err_exit "shell version of grep fails (expected 6, got $(printf %q "$got"))"
 fi
 
-test_exit
+# ======
+END_TESTS

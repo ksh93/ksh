@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 if	let '.sh.version < 20211118'
 then	err_exit 'ksh too old for "printf -v"; tests would fail massively'
@@ -775,4 +776,4 @@ printf -v got %.0f 18446744073709551616
 [[ $got == "$exp" ]] || err_exit "%.0f corrupts 2^64 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

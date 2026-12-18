@@ -17,12 +17,11 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 function test_glob
 {
-	typeset lineno expected drop arg got sep op val add del
-	lineno=$1
-	shift
+	typeset expected drop arg got sep op val add del
 	if	[[ $1 == --* ]]
 	then	del=${1#--}
 		shift
@@ -55,15 +54,14 @@ function test_glob
 		fi
 	fi
 	if	[[ $got != "$expected" ]]
-	then	'err_exit' $lineno "glob${ [[ -o globstar ]] && print star; } -- expected '$expected', got '$got'"
+	then	'err_exit' ${.sh.lineno} "glob${ [[ -o globstar ]] && print star; } -- expected '$expected', got '$got'"
 	fi
 }
-alias test_glob='test_glob $LINENO'
 
 function test_case
 {
-	typeset lineno expected subject pattern got
-	lineno=$1 expected=$2 subject=$3 pattern=$4
+	typeset expected subject pattern got
+	expected=$1 subject=$2 pattern=$3
 	eval "
 		case $subject in
 		$pattern)	got='<match>' ;;
@@ -71,10 +69,9 @@ function test_case
 		esac
 	"
 	if	[[ $got != "$expected" ]]
-	then	'err_exit' $lineno "case $subject in $pattern) -- expected '$expected', got '$got'"
+	then	'err_exit' ${.sh.lineno} "case $subject in $pattern) -- expected '$expected', got '$got'"
 	fi
 }
-alias test_case='test_case $LINENO'
 
 unset undefined
 
@@ -319,13 +316,12 @@ unset GLOBIGNORE
 
 function test_sub
 {
-	x='${subject'$2'}'
+	x='${subject'$1'}'
 	eval g=$x
-	if	[[ "$g" != "$3" ]]
-	then	'err_exit' $1 subject="'$subject' $x failed, expected '$3', got '$g'"
+	if	[[ "$g" != "$2" ]]
+	then	'err_exit' ${.sh.lineno} subject="'$subject' $x failed, expected '$2', got '$g'"
 	fi
 }
-alias test_sub='test_sub $LINENO'
 
 set --noglob
 ((SHOPT_BRACEPAT)) && set --nobraceexpand
@@ -695,4 +691,4 @@ lbr='[foo'
 [[ ${lbr#\[} == foo ]] || err_exit "\${lbr#\\[} should match a literal '['"
 
 # ======
-test_exit
+END_TESTS

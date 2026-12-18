@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 alias foo='print hello'
 if	[[ $(foo) != hello ]]
@@ -343,4 +344,4 @@ done
 unalias x y a
 
 # ======
-test_exit
+END_TESTS

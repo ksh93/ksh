@@ -16,6 +16,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # ======
 # select
@@ -113,4 +114,4 @@ do	got=$(set +x; (ulimit -c 0; eval "$t; do :; done") 2>&1)
 done
 
 # ======
-test_exit
+END_TESTS

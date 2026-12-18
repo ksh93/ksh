@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 binecho=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p echo)
 bintrue=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p true)
@@ -75,4 +76,4 @@ check_restricted 'set +o restricted' || err_exit "'set +o restricted' unsets the
 check_restricted "set --default; $bintrue" || err_exit "'set --default' unsets the restricted option"
 
 # ======
-test_exit
+END_TESTS

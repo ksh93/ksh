@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # flag Android/Termux execve(3) breakage killing 'exec -a'
 typeset -i execve_ignores_argv0
@@ -740,4 +741,4 @@ got=$(set ++nonexistent 2>&1)
 	"(expected status 2 and *$(printf %q "$exp"*), got status $e and $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

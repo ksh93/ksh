@@ -21,6 +21,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 ((!.sh.level))||err_exit ".sh.level should be 0 after dot script, is ${.sh.level}"
 
 # ======
@@ -2041,4 +2042,5 @@ exp='*: syntax error at line *: `{'\'' unmatched'
 wait "$parallel_1" || err_exit 'setting TMOUT in a virtual subshell removes its special meaning'
 wait "$parallel_2" || err_exit "TMOUT applies to 'read' from a non-terminal"
 
-test_exit
+# ======
+END_TESTS

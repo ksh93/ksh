@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 bar=foo2
 bam=foo[3]
@@ -220,4 +221,4 @@ case ${.sh.version} in
 esac
 
 # ======
-test_exit
+END_TESTS

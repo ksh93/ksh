@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # Some systems (at least Android) don't allow inheriting stdout in closed state.
 # Disable the tests that rely on this on these systems.
@@ -1458,4 +1459,5 @@ for pid in "${parallel[@]}"
 do	wait "$pid" || ((Errors += $?))
 done
 
-test_exit
+# ======
+END_TESTS

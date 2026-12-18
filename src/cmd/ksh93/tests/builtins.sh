@@ -21,6 +21,7 @@
 # libcmd path-bound built-ins; they should go into libcmd.sh instead)
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 bincat=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p cat)
 
@@ -1977,4 +1978,5 @@ for pid in "${parallel[@]}"
 do	wait "$pid" || ((Errors += $?))
 done
 
-test_exit
+# ======
+END_TESTS

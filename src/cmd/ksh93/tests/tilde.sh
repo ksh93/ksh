@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 saveHOME=$HOME
 
 if	$SHELL -c '[[ ~root == /* ]]'
@@ -194,4 +195,4 @@ exp=~okay
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

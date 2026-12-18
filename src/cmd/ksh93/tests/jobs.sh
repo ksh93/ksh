@@ -14,6 +14,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # ksh 93u+m has ${.sh.pid} which resolves to the current subshell's PID.
 # For the tests to fail accurately on older ksh versions, provide a fallback.
@@ -149,4 +150,4 @@ else
 fi
 
 # ======
-test_exit
+END_TESTS

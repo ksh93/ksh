@@ -16,6 +16,7 @@
 
 # Tests for the shell history file, including locking and concurrent access.
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 ((!SHOPT_SCRIPTONLY)) || { warning "interactive shell was compiled out -- tests skipped"; exit 0; }
 
@@ -276,4 +277,4 @@ done
 unset i long variant histfile fifo hpid got marker size
 
 # ======
-test_exit
+END_TESTS

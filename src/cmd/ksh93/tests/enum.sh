@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 enum Color_t=(red green blue orange yellow)
 enum -i Bool_t=(False True)
@@ -215,4 +216,4 @@ got=$(typeset -T foo; typeset -a \[foo] bar 2>&1)
 	"(expected status 1, match of *$(printf %q "$exp"); got status $e, $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

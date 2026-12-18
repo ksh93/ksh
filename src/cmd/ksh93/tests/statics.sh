@@ -18,7 +18,9 @@
 # Written by Roland Mainz <roland.mainz@nrubsig.org>
 #
 
+unset _FUNCTION_ENCLOSE
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 set -o nounset
 
@@ -673,4 +675,5 @@ function fun1
 )
 [[ $out == $'a=3, b=3\na=3, b=3' ]] || err_exit 'static variables in functions with initializers not working'
 
-test_exit
+# ======
+END_TESTS

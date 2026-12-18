@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 compiled=''
 read -n4 c < $0 2> /dev/null
@@ -1668,4 +1669,4 @@ unset crasharr
 ) || err_exit 'self-unsetting get discipline function fails in subshell'
 
 # ======
-test_exit
+END_TESTS

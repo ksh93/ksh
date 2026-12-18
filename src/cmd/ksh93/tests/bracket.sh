@@ -21,6 +21,7 @@
 # Tests for the 'test' / '[' command and the [[ ... ]] construct
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 null=''
 if	[[ ! -z $null ]]
@@ -789,4 +790,4 @@ then	set -x
 fi
 
 # ======
-test_exit
+END_TESTS

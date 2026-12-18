@@ -18,6 +18,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 for	((i=0; i < 4; i++ ))
 do	for	((j=0; j < 5; j++ ))
@@ -348,4 +349,4 @@ got=$(typeset -p a)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
-test_exit
+END_TESTS

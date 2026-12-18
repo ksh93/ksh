@@ -15,6 +15,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 # Tests for the --posix compatibility mode. The comments are quotes from the manual page.
 # Some of these tests need to use 'eval' to avoid the parser parsing ahead and/or to work with shcomp.
@@ -297,4 +298,4 @@ test X -a -t >/dev/null 2>&1 || err_exit "'test X -a -t' does not test for nonem
 (set --noposix; [ X -a -t ]) >/dev/null 2>&1 && err_exit "'[ X -a -t ]' is not equivalent to '[ X -a -t 1 ]' in --noposix mode"
 
 # ======
-test_exit
+END_TESTS

@@ -17,6 +17,7 @@
 ########################################################################
 
 . "${SHTESTS_COMMON:-${0%/*}/_common}"
+SETUP_TESTS
 
 typeset -T Pt_t=(
 	float x=1
@@ -133,4 +134,5 @@ eval s="$r"
 eval "$(typeset -p s)"
 [[ $y == "$z" ]] || err_exit 'typeset -p z for type containing index of types is incorrect'
 
-test_exit
+# ======
+END_TESTS
