@@ -100,6 +100,8 @@ static Namfun_t *clone_tree(Namval_t *np, Namval_t *mp, nvflag_t flags, Namfun_t
 		if((flags&NV_MOVE) && !(fp->namflags & NAMFUN_NOFREE))
 			free(fp);
 	}
+	else if((flags&NV_MOVE) && !(fp->namflags & NAMFUN_NOFREE))
+		free(fp);
 	return dp;
 }
 
@@ -347,6 +349,22 @@ void nv_dirclose(void *dir)
 	if(dp->prev)
 		nv_dirclose(dp->prev);
 	free(dir);
+}
+
+/*
+ * Discard a nested directory level pushed by the last nv_dirnext() call.
+ * Used by walk_tree() when it moves and deletes a node whose children were
+ * queued for traversal.
+ */
+static void dir_skipnested(void *dir)
+{
+	struct nvdir *dp = (struct nvdir*)dir;
+	if(dp->prev && dp->data == (char*)(dp->prev + 1))
+	{
+		struct nvdir *save = dp->prev;
+		*dp = *save;
+		free(save);
+	}
 }
 
 static void outtype(Namval_t *np, Namfun_t *fp, Sfio_t* out, const char *prefix)
@@ -1063,7 +1081,10 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 			{
 				nv_clone(nq,mq,flags|NV_RAW);
 				if(flags&NV_MOVE)
+				{
 					nv_delete(nq,walk.root,0);
+					dir_skipnested(dir);
+				}
 			}
 			continue;
 		}
