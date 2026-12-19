@@ -841,7 +841,6 @@ void sh_subfork(void)
 {
 	struct subshell *sp = subshell_data;
 	unsigned int curenv = sh.curenv;
-	char comsub = sh.comsub;
 	pid_t pid;
 	int csp = 0, cspv[2];
 	char *trap = sh.st.trapcom[0];
@@ -919,7 +918,7 @@ void sh_subfork(void)
 		 */
 		if(sh.st.trapcom[0] && sh.st.trapcom[0] != Empty)
 			free(sh.st.trapcom[0]);
-		sh.st.trapcom[0] = (comsub==2 ? NULL : trap);
+		sh.st.trapcom[0] = trap;
 		/* sh_fork() increases ${.sh.subshell} but we forked an existing virtual subshell, so undo */
 		sh.realsubshell--;
 	}

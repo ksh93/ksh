@@ -17,6 +17,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - History file trimming no longer discards the most recent entry.
   Bug introduced on 2026-09-12.
 
+- Fixed a bug where the EXIT trap in a forked subshell was not run if its
+  parent is a ${ shared-state command substitution; }.
+
 2026-12-18:
 
 - 'typeset -p' on a compound variable with a discipline function, such as a

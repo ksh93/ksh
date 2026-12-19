@@ -1058,6 +1058,15 @@ got=$(d=${ true & x=1; echo end; }; echo $d $x)
 	"(expected '$exp', got '$got')"
 
 # ======
+# An EXIT trap set in a virtual subshell nested in a shared-state command
+# substitution must still run if the subshell forks.
+exp='S'
+got=$( { x=${ ( trap 'print S >&2' EXIT; : >&2 ) ; }; } 2>&1 )
+[[ $got == "$exp" ]] || err_exit 'EXIT trap not run in forked subshell inside subshare' \
+	"(expected '$exp', got '$got')"
+unset x
+
+# ======
 # https://github.com/ksh93/ksh/issues/289
 if	(ulimit -t 1) 2>/dev/null
 then	got=$(ulimit -t unlimited 2>/dev/null; (dummy=${ ulimit -t 1; }); ulimit -t)
