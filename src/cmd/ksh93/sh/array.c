@@ -1583,6 +1583,12 @@ Namval_t *nv_arraychild(Namval_t *np, Namval_t *nq, int c)
 	np->nvalue = scalar;
 	if((tp=nv_type(np)) || c)
 	{
+		/* Release any old nested array value before replacing the node. */
+		if(nv_isarray(nq))
+		{
+			array_scanprep(nq);
+			nv_unset(nq,NV_RDONLY);
+		}
 		ap->flags |= ARRAY_NOCLONE;
 		nq->nvmeta = np;
 		if(c=='t')
