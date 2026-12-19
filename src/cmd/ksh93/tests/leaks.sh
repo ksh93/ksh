@@ -1267,5 +1267,11 @@ DO
 	(Test1_t invalid_enumval_test=notvalid) 2>/dev/null
 DONE
 
+TEST	title='ignored trap set in a function'
+DO
+	function leak_trap_fn { trap '' CHLD; }
+	leak_trap_fn
+DONE
+
 # ======
 test_exit
