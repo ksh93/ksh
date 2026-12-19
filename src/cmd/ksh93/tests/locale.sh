@@ -25,6 +25,43 @@ IFS=$'\n'; set -o noglob
 typeset -a locales=( $(command -p locale -a 2>/dev/null) )
 IFS=$' \t\n'
 
+# multibyte locale should be restored after leaving a virtual subshell
+if ((SHOPT_MULTIBYTE))
+then
+	unset LANG LANGUAGE "${!LC_@}"
+	a=$($SHELL -c $'x=\303\244; print ${#x}')
+	b=$($SHELL -c $'(LC_ALL=C.UTF-8 / 2>/dev/null); x=\303\244; print ${#x}')
+	[[ "$b" == "$a" ]] || err_exit "locale not restored after subshell -- expected '$a', got '$b'"
+	b=$($SHELL -c $'(LC_ALL=C.UTF-8; / 2>/dev/null); x=\303\244; print ${#x}')
+	[[ "$b" == "$a" ]] || err_exit "locale not restored after subshell -- expected '$a', got '$b'"
+fi # SHOPT_MULTIBYTE
+
+# multibyte locale slicing and pattern removal tests
+if ((SHOPT_MULTIBYTE))
+then
+	LC_ALL=C.UTF-8
+	euro=$'\342\202\254'
+	clef=$'\360\235\204\236'
+	x="a${euro}c${clef}e"
+	typeset -A exp=(
+		['${x:0:1}']=a
+		['${x:1:1}']="$euro"
+		['${x:3:1}']="$clef"
+		['${x:4:1}']=e
+		['${x:1}']="${euro}c${clef}e"
+		['${x: -1:1}']=e
+		['${x: -2:1}']="$clef"
+		['${x:1:3}']="${euro}c${clef}"
+		['${x:1:20}']="${euro}c${clef}e"
+		['${x#??}']="c${clef}e"
+	)
+	for i in "${!exp[@]}"
+	do	eval "got=$i"
+		[[ "$got" == "${exp[$i]}" ]] || err_exit "$i: expected '${exp[$i]}', got '$got'"
+	done
+	unset exp x i euro clef LC_ALL
+fi # SHOPT_MULTIBYTE
+
 # test Shift JIS \x81\x40 ... \x81\x7E encodings
 # (shift char followed by 7 bit ASCII)
 
@@ -232,6 +269,202 @@ got=$("$SHELL" -c $'\u[5929]()\n{\nprint OK;\n}; \u[5929]' 2>&1)
 [[ $got == "$exp" ]] || err_exit "multibyte POSIX function definition/execution failed -- expected '$exp', got '$got'"
 unset LC_CTYPE
 fi # SHOPT_MULTIBYTE
+
+# ${#x} in a here-document with multibyte characters
+if ((SHOPT_MULTIBYTE))
+then
+	got=$(LC_ALL=C.UTF-8 "$SHELL" <<-'EOF'
+		x=$'a\342\202\254b\360\235\204\236c'
+		print ${#x}
+		EOF
+	)
+	[[ $got == 5 ]] || err_exit '${#x} not working with multibyte locales' \
+		"(expected 5, got $(printf %q "$got"))"
+fi # SHOPT_MULTIBYTE
+
+# multibyte variable name with ASCII prefix and suffix
+if ((SHOPT_MULTIBYTE))
+then
+	varname=$'a\343\202\263\343\203\274\343\203\263\343\202\267\343\202\247\343\203\253z'
+	exp=123
+	got=$(LC_ALL=C.UTF-8 "$SHELL" -c "$varname=$exp; print \$$varname")
+	[[ $got == "$exp" ]] || err_exit 'multibyte variable name with ASCII prefix and suffix failed' \
+		"(expected '$exp', got '$got')"
+	unset exp varname
+fi # SHOPT_MULTIBYTE
+
+# message translation tests using a C.UTF-8 message catalog
+# (replaces tests that used the removed AST debug locale)
+if ((SHOPT_MULTIBYTE))
+then
+	if ! whence -qp gencat
+	then
+		warning 'gencat not available - skipping message translation tests'
+	else
+		catalogname=ksh93-i18n
+		catdir=$tmp/msgcat
+		gentool_locale=
+		for locale in "${locales[@]}"
+		do	case $locale in
+			C.UTF-8|C.utf8|C.UTF8)
+				gentool_locale=$locale
+				break
+				;;
+			*.[Uu][Tt][Ff]*8)
+				[[ -z $gentool_locale ]] && gentool_locale=$locale
+				;;
+			esac
+		done
+		if [[ -z $gentool_locale ]]
+		then
+			warning 'no UTF-8 system locale available for gencat - skipping message translation tests'
+		else
+			mkdir -p "$catdir/C" "$catdir/POSIX.UTF-8" || exit
+			laquo=$'\302\253'
+			raquo=$'\302\273'
+			uuml=$'\303\274'
+			uuml_upper=$'\303\234'
+			check=$'\342\234\223'
+			# cd error format differs between 1.0 ('%s:') and 1.1+ ('%s: %s')
+			printf '%s\n' \
+				'$quote "' \
+				'$set 3 Test' \
+				'1 "%s: %s"' \
+				'2 "An error occurred."' \
+				'3 "This is a string\\n"' \
+				'4 "hello ${a_thing}"' \
+				'5 "%s:"' > "$catdir/C/$catalogname.msg" || exit
+			printf '%s\n' \
+				'$quote "' \
+				'$set 3 Test' \
+				"1 \"${laquo}%s${raquo}: %s (${uuml}bersetzt)\"" \
+				"2 \"${laquo}Ein Fehler ist aufgetreten${raquo} ${check}\"" \
+				"3 \"${uuml_upper}bersetzt: This is a string\\\\n\"" \
+				"4 \"${laquo}\${a_thing}${raquo} ${check}\"" \
+				"5 \"${laquo}%s${raquo}: (${uuml}bersetzt)\"" > "$catdir/POSIX.UTF-8/$catalogname.msg" || exit
+			if ! LC_ALL=$gentool_locale gencat "$catdir/C/$catalogname.cat" "$catdir/C/$catalogname.msg" ||
+				! LC_ALL=$gentool_locale gencat "$catdir/POSIX.UTF-8/$catalogname.cat" "$catdir/POSIX.UTF-8/$catalogname.msg"
+			then
+				warning 'gencat failed - skipping message translation tests'
+			else
+				export NLSPATH="$catdir/%L/$catalogname.cat"
+
+				# changing LC_ALL updates localized error messages
+				dir=_not_found_
+				exp=2
+				for cmd in \
+					"cd $dir; export LC_ALL=C.UTF-8; cd $dir" \
+					"cd $dir; LC_ALL=C.UTF-8 cd $dir"
+				do	got=$($SHELL -c "$cmd" 2>&1 | sort -u | wc -l)
+					(( ${got:-0} == exp )) || err_exit "'$cmd' sequence failed -- error message not localized"
+				done
+
+				# LANG, LC_MESSAGES and LC_ALL updates are seen in subshells,
+				# functions and after assignments/unset, and restored on exit
+				exp=121
+				for lc in LANG LC_MESSAGES LC_ALL
+				do	for cmd in "($lc=C.UTF-8;cd $dir)" "$lc=C.UTF-8;cd $dir;unset $lc" "function tst { typeset $lc=C.UTF-8;cd $dir; }; tst"
+					do	tst="$lc=C;cd $dir;$cmd;cd $dir;:"
+						$SHELL -c "unset LANG \${!LC_*}; $SHELL -c '$tst'" > out 2>&1 ||
+						err_exit "'$tst' failed -- exit status $?"
+						integer id=0
+						unset msg
+						typeset -A msg
+						got=
+						while	read -r line
+						do	line=${line##*:}
+							if	[[ ! ${msg[$line]} ]]
+							then	msg[$line]=$((++id))
+							fi
+							got+=${msg[$line]}
+						done < out
+						[[ $got == $exp ]] || err_exit "'$tst' failed -- expected '$exp', got '$got'"
+					done
+				done
+
+				# changing LANG is seen by a function
+				unset LC_ALL LC_MESSAGES
+				export LANG=C.UTF-8
+				function message
+				{
+					print -r $"An error occurred."
+				}
+				translated="${laquo}Ein Fehler ist aufgetreten${raquo} ${check}"
+				exp="$translated"$'\n'"An error occurred."$'\n'"$translated"
+				got=$(message; LANG=C message; message)
+				[[ $got == "$exp" ]] || err_exit "LANG change not seen by function" \
+					"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+				unset -f message
+
+				# $"..." containing expansions and escapes
+				a_thing=fish
+				got=$(print -r aa$"\\ahello \" /\\${a_thing}/\\"zz)
+				exp='aa\ahello " /\fish/\zz'
+				[[ $got == "$exp" ]] || err_exit "$\"...\" containing expansions fails: expected $exp, got $got"
+				got=$(print -r aa$"hello ${a_thing}"zz)
+				exp="aa${laquo}fish${raquo} ${check}zz"
+				[[ $got == "$exp" ]] || err_exit "$\"...\" translation with expansions fails: expected $exp, got $got"
+
+				# $"..." in assignment expansion
+				typeset got=$"This is a string\n"
+				exp="${uuml_upper}bersetzt: This is a string\\n"
+				[[ $got == "$exp" ]] || err_exit "$\"...\" in assignment expansion fails: expected $exp, got $got"
+
+				unset LANG LC_ALL LC_MESSAGES NLSPATH
+				unset catalogname catdir dir cmd lc id msg line tst exp a_thing got
+				unset laquo raquo uuml uuml_upper check translated
+			fi
+		fi
+		unset gentool_locale locale
+	fi
+fi # SHOPT_MULTIBYTE
+
+# here-document with multibyte character straddling a buffer boundary
+if ((SHOPT_MULTIBYTE))
+then
+	mline=$'next character is multibyte \342\202\254\303\244c\360\235\204\236foo'
+	{
+		print 'cat << \\EOF'
+		integer i
+		for ((i=1; i < 164; i++))
+		do	print 123456789+123456789+123456789+123456789+123456789
+		done
+		print -r -- "$mline"
+		for ((i=1; i < 10; i++))
+		do	print 123456789+123456789+123456789+123456789+123456789
+		done
+		print EOF
+	} > script$$.1
+	chmod +x script$$.1
+	x=$(LC_ALL=C.UTF-8 $SHELL ./script$$.1)
+	LC_ALL=C.UTF-8
+	[[ ${#x} == 8635 ]] || err_exit 'here-doc contains wrong number of characters with multibyte locale' \
+		"(expected 8635, got ${#x})"
+	[[ $x == *"$mline"* ]] || err_exit "here-doc doesn't contain line with multibyte characters"
+	export LC_ALL=C
+	unset i x mline
+fi # SHOPT_MULTIBYTE
+
+# multibyte character length and typeset -L/-R display width
+euro=$'\342\202\254'
+auml=$'\303\244'
+wide=$'\346\227\245\346\234\254\350\252\236'
+x=$(LC_ALL=C.UTF-8 $SHELL -c 'x="$1"; print -r -- ${#x}' ksh "a${euro}${auml}c")
+if ((SHOPT_MULTIBYTE))
+then
+	(( x == 4 )) || err_exit 'character length of multibyte characters should be 4' \
+		"(got $x)"
+	x=$(LC_ALL=C.UTF-8 $SHELL -c 'typeset -R10 x="$1"; print -r -- "${x}"' ksh "a${wide}")
+	[[ $x == "   a${wide}" ]] || err_exit 'typeset -R10 should begin with three spaces' \
+		"(got $(printf %q "$x"))"
+	x=$(LC_ALL=C.UTF-8 $SHELL -c 'typeset -L10 x="$1"; print -r -- "${x}"' ksh "a${wide}")
+	[[ $x == "a${wide}   " ]] || err_exit 'typeset -L10 should end in three spaces' \
+		"(got $(printf %q "$x"))"
+else
+	(( x == 7 )) || err_exit 'character length of multibyte characters should be 7 with SHOPT_MULTIBYTE disabled' \
+		"(got $x)"
+fi # SHOPT_MULTIBYTE
+unset x euro auml wide
 
 unset LANG
 
@@ -507,14 +740,14 @@ done
 # ======
 # A native binary LC_TIME file must not be parsed as AST locale data.
 # https://github.com/ksh93/ksh/issues/925
-mkdir -p "$tmp/fakeloc/share/lib/locale/C" || err_exit 'cannot create fake locale directory'
+mkdir -p "$tmp/fakeloc/share/lib/locale/C" || exit
 {
 	printf 'ELF\0\n'
 	typeset -i i
 	for ((i = 0; i < 200; i++))
 	do	print X
 	done
-} > "$tmp/fakeloc/share/lib/locale/C/LC_TIME" || err_exit 'cannot create fake LC_TIME file'
+} > "$tmp/fakeloc/share/lib/locale/C/LC_TIME" || exit
 exp=$(LC_ALL=C LC_TIME=C printf '%(%B|%b|%a)T' '2026-01-01')
 got=$(cd "$tmp/fakeloc" && LC_ALL=C LC_TIME=C "$SHELL" -c 'printf "%(%B|%b|%a)T" "2026-01-01"')
 [[ $got == "$exp" ]] || err_exit 'printf %T parsed binary LC_TIME data as AST locale data' \
