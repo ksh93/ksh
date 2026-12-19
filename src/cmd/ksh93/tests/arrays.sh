@@ -1688,7 +1688,6 @@ ret=$?
 ) || err_exit 'compound indexed array element corrupted in nested virtual subshell'
 
 # ======
-END_TESTS
 # Unsetting an associative array element created in an enclosing virtual
 # subshell must not treat its saved copy as belonging to the current one.
 got=$(

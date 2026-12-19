@@ -74,9 +74,9 @@ elif	aso note{ <atomic.h> atomic_cas_64 }end link{
 		#define _aso_inc64(p)		(atomic_add_64_nv(p,1)-1)
 		#define _aso_dec64(p)		(atomic_add_64_nv(p,-1)+1)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ <atomic.h> atomic_cas_32 }end link{
@@ -98,7 +98,7 @@ elif	aso note{ <atomic.h> atomic_cas_32 }end link{
 		#define _aso_cas32(p,o,n)	atomic_cas_32(p,o,n)
 		#define _aso_inc32(p)		(atomic_add_32_nv(p,1)-1)
 		#define _aso_dec32(p)		(atomic_add_32_nv(p,-1)+1)
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 	}
 elif	aso -latomic note{ <atomic.h> atomic_cas_64 with -latomic }end link{
 		#include "FEATURE/common"
@@ -125,9 +125,9 @@ elif	aso -latomic note{ <atomic.h> atomic_cas_64 with -latomic }end link{
 		#define _aso_inc64(p)		(atomic_add_64_nv(p,1)-1)
 		#define _aso_dec64(p)		(atomic_add_64_nv(p,-1)+1)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ <atomic.h> atomic_cas_32 with -latomic }end link{
@@ -150,7 +150,7 @@ elif	aso note{ <atomic.h> atomic_cas_32 with -latomic }end link{
 		#define _aso_cas32(p,o,n)	atomic_cas_32(p,o,n)
 		#define _aso_inc32(p)		(atomic_add_32_nv(p,1)-1)
 		#define _aso_dec32(p)		(atomic_add_32_nv(p,-1)+1)
-		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)atomic_cas_32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 	}
 elif	aso note{ <atomic.h> cas64 }end link{
 		#include "FEATURE/common"
@@ -176,9 +176,9 @@ elif	aso note{ <atomic.h> cas64 }end link{
 		#define _aso_inc64(p)		(atomic_add_64_nv(p,1)-1)
 		#define _aso_dec64(p)		(atomic_add_64_nv(p,-1)+1)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ <atomic.h> just cas64 }end link{
@@ -199,9 +199,9 @@ elif	aso note{ <atomic.h> just cas64 }end link{
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
 		#define _aso_cas64(p,o,n)	cas64(p,o,n)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ <atomic.h> cas32 }end link{
@@ -223,7 +223,7 @@ elif	aso note{ <atomic.h> cas32 }end link{
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
 		#define _aso_inc32(p)		(atomic_add_32_nv(p,1)-1)
 		#define _aso_dec32(p)		(atomic_add_32_nv(p,-1)+1)
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 	}
 elif	aso note{ <atomic.h> just cas32 }end link{
 		#include "FEATURE/common"
@@ -240,7 +240,7 @@ elif	aso note{ <atomic.h> just cas32 }end link{
 		#define _aso_cas8(p,o,n)	cas8(p,o,n)
 		#define _aso_cas16(p,o,n)	cas16(p,o,n)
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 	}
 elif	aso note{ winix Interlocked }end link{
 		#include <windows.h>
@@ -457,9 +457,9 @@ elif	aso note{ i386|i386-64 asm compare and swap }end link{
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
 		#if _ast_sizeof_pointer == 8
 		#define _aso_cas64(p,o,n)	cas64(p,o,n)
-		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ ia64 asm compare and swap }end link{
@@ -527,9 +527,9 @@ elif	aso note{ ia64 asm compare and swap }end link{
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
 		#define _aso_cas64(p,o,n)	cas64(p,o,n)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 elif	aso note{ ppc asm compare and swap }end link{
@@ -625,9 +625,9 @@ elif	aso note{ ppc asm compare and swap }end link{
 		#define _aso_cas32(p,o,n)	cas32(p,o,n)
 		#define _aso_cas64(p,o,n)	cas64(p,o,n)
 		#if _ast_sizeof_pointer == 8
-		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas64((uint64_t*)p,(uint64_t)(uintptr_t)o,(uint64_t)(uintptr_t)n))
 		#else
-		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,o,n))
+		#define _aso_casptr(p,o,n)	((void*)cas32((uint32_t*)p,(uint32_t)(uintptr_t)o,(uint32_t)(uintptr_t)n))
 		#endif
 	}
 endif

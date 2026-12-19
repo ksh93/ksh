@@ -73,6 +73,10 @@ static const char usage[] =
 
 #include "FEATURE/utsname"
 
+#if _lib_getdomainname && _npt_getdomainname
+extern int		getdomainname(char*, int);
+#endif
+
 #define MAXHOSTNAME	64
 
 #if _lib_uname && _sys_utsname

@@ -1078,15 +1078,6 @@ do	eval name=\"'$'CONF_name_$key\"
 				1)	echo "$command: probe for ${conf_name} <limits.h> value" >&2 ;;
 				esac
 				x=
-				case $CONF_getconf in
-				?*)	if	$CONF_getconf $conf_name > $tmp.x 2>/dev/null
-					then	x=`cat $tmp.x`
-						case $x in
-						undefined)	x= ;;
-						esac
-					fi
-					;;
-				esac
 				case ${x:+1} in
 				'')	case $script in
 					'#'*)	echo "$script" > $tmp.sh
@@ -1152,6 +1143,18 @@ ${script}
 							;;
 						esac
 					done
+					;;
+				esac
+				case $x in
+				'')	case $CONF_getconf in
+					?*)	if	$CONF_getconf $conf_name > $tmp.x 2>/dev/null
+						then	x=`cat $tmp.x`
+							case $x in
+							undefined)	x= ;;
+							esac
+						fi
+						;;
+					esac
 					;;
 				esac
 				case $x in
@@ -1403,7 +1406,7 @@ ${script}
 			conf_minmax=${conf_minmax}${U_suffix}${LL_suffix}
 			;;
 		esac
-		conf_limit="{ $conf_limit, NULL }" conf_minmax="{ $conf_minmax, NULL }"
+		conf_limit="{ (intmax_t)($conf_limit), NULL }" conf_minmax="{ (intmax_t)($conf_minmax), NULL }"
 		;;
 	esac
 	case $conf_flags in
