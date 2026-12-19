@@ -10,6 +10,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   and a subsequent persistent redirection in the subshell might not be
   restored when it exited.
 
+- Unsetting a namespace containing functions autoloaded from a single $FPATH
+  file no longer corrupts the function autoload cache, which could crash the
+  shell when reinitialising to execute a script without a #! path.
+
 2026-12-18:
 
 - [v1.1] A process substitution is now expanded as part of its word. For
