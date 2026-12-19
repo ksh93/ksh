@@ -26,6 +26,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed 'set -b' job state change notifications being lost when a background
   job finishes while the shell is not waiting for terminal input.
 
+- Building ksh on AIX now also produces a dynamically linked version,
+  with libast, libdll, libcmd and libshell available as shared libraries,
+  and dynamic loading of built-in commands supported via the builtin command.
+
 2026-12-18:
 
 - 'typeset -p' on a compound variable with a discipline function, such as a

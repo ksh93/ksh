@@ -28,7 +28,7 @@ CCn='
 case $(getopts '[-][123:xyz]' opt --xyz 2>/dev/null; echo 0$opt) in
 0123)	optstring=$'
 [-?
-@(#)$Id: dylink (ksh 93u+m) 2026-09-14 $
+@(#)$Id: dylink (ksh 93u+m) 2026-12-19 $
 ]
 [-author?Martijn Dekker <martijn@inlv.org>]
 [-copyright?(c) 2021-2026 Contributors to ksh 93u+m]
@@ -170,7 +170,7 @@ esac
 
 # Check for supported system.
 case $HOSTTYPE in
-android.* | darwin.* | dragonflybsd.* | freebsd* | haiku.* | linux.* | netbsd.* | openbsd.* | qnx.* | sol??.* )
+android.* | darwin.* | dragonflybsd.* | freebsd* | haiku.* | ibm.* | linux.* | netbsd.* | openbsd.* | qnx.* | sol??.* )
 	# supported
 	test -n "$opt_query" && exit 0
 	;;
@@ -249,13 +249,33 @@ case ${exec_file} in
 			-Wl,-dylib_install_name -Wl,"@rpath/$lib_linkname" \
 			"$@" -L"$dest_dir/lib" $l_flags
 		;;
+	ibm.*)	# AIX ld does not understand -soname; dependents record the
+		# library by archive and member name instead (see below).
+		do_link "lib/$lib_file" -shared \
+			"$@" -L"$dest_dir/lib" $l_flags
+		;;
 	*)	do_link "lib/$lib_file" -shared -Wl,-soname -Wl,"$lib_linkname" \
 			"$@" -L"$dest_dir/lib" $l_flags
 		;;
 	esac
-	for f in $sym_links
-	do	ln -sf "$lib_file" "$dest_dir/lib/$f"
-	done
+	# ... create symlinks or, on AIX, an archive
+	case $HOSTTYPE in
+	ibm.*)	# On AIX, '-l<name>' only searches for lib<name>.a,
+		# and the runtime loader resolves imports of the form
+		# lib<name>.a(lib<name>.so.<version>) via $LIBPATH.
+		# So archive the shared object as a member of lib<name>.a.
+		(
+			archive=$prefix$module_name.a
+			cd "$dest_dir/lib" && rm -f "$archive" || exit
+			ar -X32_64 -q "$archive" "$lib_file" 2>/dev/null || ar -q "$archive" "$lib_file" || exit
+			rm "$lib_file"
+		) || exit
+		;;
+	*)	for f in $sym_links
+		do	ln -sf "$lib_file" "$dest_dir/lib/$f"
+		done
+		;;
+	esac
 	;;
 *)	# Link an executable.
 	case $HOSTTYPE in
