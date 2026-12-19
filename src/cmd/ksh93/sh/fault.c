@@ -291,7 +291,7 @@ static void sh_fault_action(int sig)
 		}
 		goto done;
 	}
-	if(sh.subshell && trap && sig!=SIGINT && sig!=SIGQUIT
+	if(sh.subshell && !sh.subshare && trap && sig!=SIGINT && sig!=SIGQUIT
 #ifdef SIGWINCH
 	&& sig!=SIGWINCH
 #endif
@@ -863,7 +863,7 @@ void sh_exit(int xno)
 		}
 		else
 		{
-			if(sh.subshell)
+			if(sh.subshell && !sh.subshare)
 				sh_subfork();
 			/* script or child process; put to sleep */
 			sh_offstate(SH_STOPOK);

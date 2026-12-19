@@ -799,6 +799,18 @@ exp='x=value n=1'
 [[ $got == "$exp" ]] || err_exit 'trap signal handled inside shared-state command substitution' \
        "(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
+# An ignored signal must not make a shared-state command substitution fork,
+# as that would stop it sharing state.
+unset w
+trap '' USR1
+x=${ kill -s USR1 $$; w=shared; print value; }
+trap - USR1
+exp='x=value w=shared'
+got="x=$x w=${w-unset}"
+[[ $got == "$exp" ]] || err_exit 'ignored signal makes shared-state command substitution fork' \
+       "(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset w x
+
 # A ksh function scope resets traps, so a signal trapped by the caller must
 # still be deferred for a command substitution run by a discipline function;
 # otherwise the trap discards the discipline's .sh.value.
