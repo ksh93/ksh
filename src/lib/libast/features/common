@@ -10,11 +10,15 @@ std	noreturn note{ noreturn ok }end compile{
 	int main(void) { foo(); }
 }end
 
-std	atomic note{ _Atomic ok }end compile{
+std	atomic note{ _Atomic ok }end link{
 	#include <stdlib.h>
 	#include <stdatomic.h>
 	static atomic_uint i = 0;
-	int main(void) { return i; }
+	int main(void)
+	{
+		atomic_store(&i, 1);
+		return atomic_load(&i) != 1;
+	}
 }end
 
 cat{
@@ -33,6 +37,9 @@ cat{
 	#pragma GCC diagnostic ignored "-Wunused-value"
 	#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 	#pragma GCC diagnostic ignored "-Woverlength-strings"
+	#endif
+	#if __SUNPRO_C
+	#pragma error_messages (off, E_STATEMENT_NOT_REACHED)
 	#endif
 
 	/* AST backward compatibility macros */
@@ -509,6 +516,14 @@ tst	has__Static_assert note{ does this compiler have _Static_assert }end execute
 	{
 		_Static_assert(2 + 2 == 4, "poof goes reality");
 	}
+}end
+
+tst - note{ Oracle Solaris Studio C compiler }end compile{
+	#if !defined(__SUNPRO_C)
+	#error not Sun C
+	#endif
+}end pass{
+	occ="$occ -errwarn=%all"
 }end
 
 tst - -Werror=ignored-attributes note{ does this compiler have cold and hot attributes }end output{

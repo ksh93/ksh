@@ -427,7 +427,7 @@ char	*stkcopy(Sfio_t *stream, const char* str)
 	nround = roundof(n,STK_ALIGN);
 	if(stkleft(stream) <= (ssize_t)nround && !stkgrow(stream,nround))
 		goto error_out;
-	cp = (char*)stream->_data;
+	cp = stream->_data;
 	stream->_data = stream->_next = cp + nround;
 	/* restore unterminated object */
 	if (off)
