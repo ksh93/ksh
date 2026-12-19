@@ -2,6 +2,14 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-19:
+
+- Command substitutions consisting only of a redirection, such as $(</dev/null),
+  $(<&-) or $(0>;file), no longer affect file descriptors in a virtual
+  subshell. Previously, standard input could be closed or become unusable,
+  and a subsequent persistent redirection in the subshell might not be
+  restored when it exited.
+
 2026-12-18:
 
 - [v1.1] A process substitution is now expanded as part of its word. For
