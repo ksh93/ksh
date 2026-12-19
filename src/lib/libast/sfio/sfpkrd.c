@@ -124,8 +124,8 @@ ssize_t sfpkrd(int	fd,	/* file descriptor */
 		{	r = -2;
 #if _lib_select
 			if(r == -2
-#if !__sun /* select(2) is always used on Solaris or if action == 2 on other OSes */
-				&& action == 2
+#if !__sun /* select(2) is always used on Solaris; on other OSes use it when socket peek is active, to avoid busy-looping on recv(2) EAGAIN */
+				&& (action == 2 || (t & SOCKET_PEEK))
 #endif
 				)
 			{	fd_set		rd;

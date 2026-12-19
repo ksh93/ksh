@@ -20,6 +20,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed a bug where the EXIT trap in a forked subshell was not run if its
   parent is a ${ shared-state command substitution; }.
 
+- Fixed 'read' hanging on end-of-file when reading from a FIFO without a
+  final newline under heavy system load, particularly on macOS.
+
 2026-12-18:
 
 - [v1.1] A process substitution is now expanded as part of its word. For
