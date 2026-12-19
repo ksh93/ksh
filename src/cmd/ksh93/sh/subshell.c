@@ -538,9 +538,10 @@ static void dead_add(Namval_t ***deadp, size_t *ndeadp, size_t *maxp, Namval_t *
 }
 
 /*
- * Discard the state of a virtual subshell after it forks into a real one.
- * will never be restored, so release their saved variables, path list and
- * directory.
+ * Discard the state of a virtual subshell, and its parents (if any), after
+ * it forks into a real one, or (via sh_subdiscard()) after the shell forks
+ * to be reinitialised. Such state will never be restored, so release their
+ * saved variables, path list and directory.
  *
  * If <free_orphans> is nonzero, also free live variable nodes that are no
  * longer reachable from the variable tree and were kept alive only by a
@@ -593,9 +594,57 @@ static void subshell_discard(int free_orphans)
 	free(dead);
 }
 
+/* Return true if <trap> is still referenced by the active trap tables. */
+static int active_trap_ptr(const char *trap)
+{
+	int	sig;
+	for(sig = 0; sig <= sh.sigmax; sig++)
+		if(sh.st.trapcom[sig] == trap)
+			return 1;
+	for(sig = SH_DEBUGTRAP; sig >= 0; sig--)
+		if(sh.st.trap[sig] == trap)
+			return 1;
+	return 0;
+}
+
 /* Discard inherited virtual subshell state before reinitialising for a script without #! */
 void sh_subdiscard(void)
 {
+	struct funtrap	*fp;
+	char		*trap;
+	int		sig;
+	/*
+	 * The saved trap actions of the scopes being discarded will never be
+	 * restored in this process, so free them as well, except for pointers
+	 * that are still referenced by the active trap tables (empty traps are
+	 * shared with enclosing scopes) as those are freed by sh_reinit().
+	 * Clear each entry as otrapcom may point to the same array.
+	 */
+	for(fp = sh.funtrap; fp; fp = fp->prev)
+	{
+		if(!fp->trapcom)
+			continue;
+		for(sig = 0; sig < fp->max; sig++)
+		{
+			trap = fp->trapcom[sig];
+			if(trap && trap != Empty && !active_trap_ptr(trap))
+				free(trap);
+			fp->trapcom[sig] = NULL;
+		}
+	}
+	if(sh.st.otrap)
+	{
+		for(sig = SH_DEBUGTRAP; sig >= 0; sig--)
+		{
+			trap = sh.st.otrap[sig];
+			if(trap && trap != Empty && !active_trap_ptr(trap))
+				free(trap);
+			sh.st.otrap[sig] = NULL;
+		}
+		sh.st.otrap = NULL;
+	}
+	sh.st.otrapcom = NULL;
+	sh.funtrap = NULL;
 	subshell_discard(1);
 }
 

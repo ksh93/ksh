@@ -1274,4 +1274,20 @@ DO
 DONE
 
 # ======
+# Reinitialising a shell with saved trap actions must not leak the trap
+# strings.
+if	((SHELL_LSAN)) && ! has_gcov
+then	cat > reinit_leak.sh <<-'EOF'
+	:
+	EOF
+	chmod +x reinit_leak.sh
+	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" -c 'trap "true" EXIT; trap "" FPE; x=$(./reinit_leak.sh)' 2>&1) ||
+		err_exit "leak reinitialising shell with saved trap actions: $(printf %q "$got")"
+	[[ $got != *Sanitizer* ]] ||
+		err_exit "leak reinitialising shell with saved trap actions: $(printf %q "$got")"
+	rm -f reinit_leak.sh
+fi
+
+# ======
 test_exit
