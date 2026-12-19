@@ -2604,7 +2604,6 @@ void nv_unset(Namval_t *np, nvflag_t flags)
 		}
 		if(slp && !nv_isattr(np,NV_NOFREE))
 		{
-			struct Ufunction *rq;
 			/* free function definition */
 			char *name=nv_name(np),*cp= strrchr(name,'.');
 			if(cp)
@@ -2625,17 +2624,8 @@ void nv_unset(Namval_t *np, nvflag_t flags)
 						nv_setdisc(npv,cp,NULL,(Namfun_t*)npv);
 				}
 			}
-			if(rp->fname && sh.fpathdict && (rq = (struct Ufunction*)nv_search(rp->fname,sh.fpathdict,0)))
-			{
-				do
-				{
-					if(rq->np != np)
-						continue;
-					dtdelete(sh.fpathdict,rq);
-					break;
-				}
-				while(rq = (struct Ufunction*)dtnext(sh.fpathdict,rq));
-			}
+			if(rp->fname && sh.fpathdict)
+				dtremove(sh.fpathdict, rp);
 			if(rp->sdict)
 			{
 				Namval_t *mp, *nq;

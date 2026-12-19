@@ -277,7 +277,6 @@ got=$("$SHELL" -c 'namespace foo { export "_dEfInItElY_NoNeXiStEnT_VaR_=1"; }' 2
 	err_exit "export with quoted assignment-argument fails in namespace (got $(printf %q "$got"))"
 
 # ======
-END_TESTS
 # Unsetting a dot-named function in a subshell must not error with "no parent"
 # and abort the subshell cleanup when its parent variable is gone.
 (
@@ -291,6 +290,37 @@ END_TESTS
 	}
 	:
 ) || err_exit 'unsetting dot-named function during subshell cleanup failed'
+
+# ======
+# Unsetting a namespace containing functions autoloaded from one $FPATH file
+# must not corrupt the autoload cache. This used to crash the shell when
+# reinitialising to execute a script without a #! path.
+mkdir -p $tmp/autoload-ns
+cat >$tmp/autoload-ns/nsfunc <<-'EOF'
+	namespace ns_autoload
+	{
+		builtin_has_selfdoc()
+		{ :; }
+		extcmd_has_selfdoc()
+		{ :; }
+		show_selfdoc()
+		{ :; }
+		pager()
+		{ :; }
+		os_man()
+		{ :; }
+		try_os_man()
+		{ :; }
+		main()
+		{ :; }
+	}
+	nsfunc() { :; }
+EOF
+print ':' >$tmp/noshebang.ksh
+chmod +x $tmp/noshebang.ksh
+got=$(FPATH=$tmp/autoload-ns "$SHELL" -c 'ulimit -c 0; autoload nsfunc; nsfunc; "$1"' _ "$tmp/noshebang.ksh" 2>&1); e=$?
+((e == 0)) || err_exit "crash on reinit after unsetting namespace with autoloaded functions" \
+	"(got status $e and output $(printf %q "$got"))"
 
 # ======
 END_TESTS
