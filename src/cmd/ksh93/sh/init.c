@@ -1582,6 +1582,7 @@ void sh_reinit(void)
 	Shopt_t opt = { 0 };
 	Namval_t *np,*npnext;
 	Dt_t	*dp;
+	int	sig;
 	sh_onstate(SH_INIT);
 	sh_offstate(SH_FORKED);
 	sh.last_root = NULL;
@@ -1618,7 +1619,18 @@ void sh_reinit(void)
 		free(oldsh);
 	}
 	/* Reset traps and signals */
-	memset(sh.st.trapcom,0,(sh.st.trapmax+1)*sizeof(char*));
+	for(sig = 0; sig <= sh.sigmax; sig++)
+	{
+		char *trap = sh.st.trapcom[sig];
+		if(trap && trap != Empty)
+			free(trap);
+		sh.st.trapcom[sig] = NULL;
+	}
+	for(sig = SH_DEBUGTRAP; sig >= 0; sig--)
+	{
+		free(sh.st.trap[sig]);
+		sh.st.trap[sig] = NULL;
+	}
 	sh_sigreset(0);
 	free(sh.st.filename);	/* allocated by sh_main() or a previous sh_reinit() */
 	sh.st.filename = sh_strdup(sh.lastarg);
