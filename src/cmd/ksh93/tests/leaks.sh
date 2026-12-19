@@ -1275,7 +1275,8 @@ DONE
 
 # ======
 # Reinitialising a shell with saved trap actions or forking a command
-# substitution with an EXIT trap must not leak the trap strings.
+# substitution with an EXIT trap must not leak the trap strings. Also test
+# converting an indexed array element containing a nested array to an enum.
 if	((SHELL_LSAN)) && ! has_gcov
 then	cat > reinit_leak.sh <<-'EOF'
 	:
@@ -1296,6 +1297,11 @@ then	cat > reinit_leak.sh <<-'EOF'
 		err_exit "leak of EXIT trap action forking a command substitution: $(printf %q "$got")"
 	[[ $got != *Sanitizer* ]] ||
 		err_exit "leak of EXIT trap action forking a command substitution: $(printf %q "$got")"
+
+	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" -c 'enum LeakEnum_t=(neg null pos); LeakEnum_t -a container=( [3][1]=neg )' 2>&1)
+	[[ $got != *Sanitizer* ]] ||
+		err_exit "leak converting nested array to enum: $(printf %q "$got")"
 	rm -f reinit_leak.sh
 fi
 
