@@ -1517,4 +1517,49 @@ exp='1|2'
 [[ $got == "$exp" ]] || err_exit "unsetting nested array in virtual subshell (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# $(</dev/null) contained within a parent virtual subshell
+# shouldn't cause the subshell to cease printing output.
+unset i
+exp=yyy
+got=$(
+	for i in a b c
+	do	read A
+		print -n "$A"
+		STDERR=$(</dev/null)
+	done <<< $'y\ny\ny\n'
+)
+[[ $got == $exp ]] || err_exit '$(</dev/null) in a subshell causes failure' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# $(<&-) is not a real redirection and must not close stdin in a subshell.
+got=$(
+	for i in a b c
+	do	read A
+		print -n "$A"
+		X=$(<&-)
+	done <<< $'y\ny\ny\n'
+)
+[[ $got == $exp ]] || err_exit '$(<&-) in a subshell closes standard input' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# A command substitution with an I/O redirection must not mark a file
+# descriptor as saved in a virtual subshell, or persistent redirections
+# in that subshell will no longer be restored when it exits.
+got=$(
+	printf 'one\ntwo\n' > "$tmp/in"
+	exec 0<<< $'one\ntwo\n'
+	(
+		X=$(0>;"$tmp/out")
+		exec < "$tmp/in"
+		read B
+	)
+	read A
+	print -r -- "$A"
+)
+exp=one
+[[ $got == $exp ]] || err_exit '$(0>;file) prevents restoration of subshell stdin' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset i A B X
+
+# ======
 END_TESTS

@@ -1574,7 +1574,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 	 * For shared-state comsubs, forking is incorrect, so error out then.
 	 * TODO: actually fix the bug and remove this workaround.
 	 */
-	if(sh.subshell && sh.comsub && (flag==1 || flag==2 || (sfset(sfstdout,0,0) & SFIO_STRING)))
+	if(flag!=3 && sh.subshell && sh.comsub && (flag==1 || flag==2 || (sfset(sfstdout,0,0) & SFIO_STRING)))
 	{
 		struct ionod *i;
 		for(i = iop; i; i = i->ionxt)
@@ -1597,7 +1597,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 	{
 		iof = iop->iofile;
 		fn = (iof & IOUFD);
-		if(sh.redir0 && fn==0 && !(iof&IOMOV))
+		if(flag!=3 && sh.redir0 && fn==0 && !(iof&IOMOV))
 			sh.redir0 = 2;
 		io_op[0] = '0'+(iof&IOUFD);
 		if(iof&IOPUT)
@@ -1706,7 +1706,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 							sh_subtmpfile();
 						dupfd = sffileno(sfstdout);
 					}
-					else if(sh.sftable[dupfd])
+					else if(flag!=3 && sh.sftable[dupfd])
 						sfsync(sh.sftable[dupfd]);
 				}
 				else if(fd=='-' && fname[1]==0)
@@ -1738,9 +1738,9 @@ int	sh_redirect(struct ionod *iop, int flag)
 				sh.fdstatus[fd] = (sh.fdstatus[dupfd]&~IOCLEX);
 				if(toclose<0 && sh.fdstatus[fd]&IOREAD)
 					sh.fdstatus[fd] |= IODUP;
-				else if(dupfd==sh.cpipe[0])
+				else if(flag!=3 && dupfd==sh.cpipe[0])
 					sh_pclose(sh.cpipe);
-				else if(toclose>=0)
+				else if(flag!=3 && toclose>=0)
 				{
 					if(flag==0)
 						sh_iosave(toclose,indx,NULL); /* save file descriptor */
@@ -1778,7 +1778,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 					io_op[2] = '>';
 					o_mode |= O_APPEND;
 				}
-				else if((iof&IOREWRITE) && (flag==0 || flag==1 || sh_subsavefd(fn)))
+				else if((iof&IOREWRITE) && flag!=3 && (flag==0 || flag==1 || sh_subsavefd(fn)))
 				{
 					io_op[2] = ';';
 					o_mode |= O_TRUNC;
@@ -1936,7 +1936,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 					return fn;
 				continue;
 			}
-			if(!np)
+			if(!np && flag!=3)
 			{
 				int new_fd;
 				if(flag==0 || tname || (flag==1 && fn==1 && (sh.fdstatus[fn]&IONOSEEK) && sh.outpipepid == sh.current_pid))
@@ -1964,6 +1964,8 @@ int	sh_redirect(struct ionod *iop, int flag)
 					sh_iosave(fn,indx|IOSUBSHELL,tname?fname:NULL);
 				}
 			}
+			if(flag==3)
+				return sh_iomovefd(fd,3);  /* ensure FD > 2 to make $(<file) work with std{in,out,err} closed */
 			if(fd<0)
 			{
 				if(sh_inuse(fn) || (fn && fn==sh.infd))
@@ -1973,8 +1975,6 @@ int	sh_redirect(struct ionod *iop, int flag)
 				}
 				sh_close(fn);
 			}
-			if(flag==3)
-				return sh_iomovefd(fd,3);  /* ensure FD > 2 to make $(<file) work with std{in,out,err} closed */
 			if(fd>=0)
 			{
 				if(np)
