@@ -186,4 +186,21 @@ function tree_cleanup_test
 ( tree_cleanup_test ) || err_exit 'unsetting local compound tree in subshell failed'
 
 # ======
+# Moving a compound value with nested plain or typed compounds must move all
+# members without leaving references to freed source nodes.
+compound mv_a=( compound b=( integer x=1 ) )
+compound mv_c
+typeset -m "mv_c=mv_a"
+[[ ${mv_c.b.x} == 1 ]] || err_exit 'typeset -m nested compound failed'
+[[ -z ${mv_a.b.x} ]] || err_exit 'typeset -m nested compound left source value'
+
+typeset -T mv_t=( integer x=1 )
+compound mv_s mv_d
+mv_t mv_s.t
+typeset -m "mv_d=mv_s"
+[[ ${mv_d.t.x} == 1 ]] || err_exit 'typeset -m nested typed compound failed'
+[[ -z ${mv_s.t.x} ]] || err_exit 'typeset -m nested typed compound left source value'
+unset mv_a mv_c mv_s mv_d
+
+# ======
 END_TESTS
