@@ -491,7 +491,7 @@ int job_reap(int sig)
 		}
 #endif /* !SHOPT_BGX */
 		/* Handle -b/--notify while waiting for command line input */
-		if(sh_isoption(SH_NOTIFY) && sh_isstate(SH_TTYWAIT))
+		if(sh_isoption(SH_NOTIFY))
 		{
 			if(sh_editor_active())
 			{
@@ -502,13 +502,14 @@ int job_reap(int sig)
 				job_list(pw,JOB_NFLAG);
 				sh.winch = 1;
 			}
-			else
+			else if(sh_isstate(SH_TTYWAIT))
 			{
 				outfile = sfstderr;
 				job_list(pw,JOB_NFLAG|JOB_NLFLAG);
 				sfsync(sfstderr);
 			}
-			job_unpost(pw,1);
+			if(sh_isstate(SH_TTYWAIT))
+				job_unpost(pw,1);
 		}
 	}
 	sh.waitevent = waitevent;

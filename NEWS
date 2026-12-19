@@ -23,6 +23,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed 'read' hanging on end-of-file when reading from a FIFO without a
   final newline under heavy system load, particularly on macOS.
 
+- Fixed 'set -b' job state change notifications being lost when a background
+  job finishes while the shell is not waiting for terminal input.
+
 2026-12-18:
 
 - [v1.1] A process substitution is now expanded as part of its word. For
