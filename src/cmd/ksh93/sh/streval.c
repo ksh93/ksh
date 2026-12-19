@@ -371,7 +371,7 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 		    case A_LSHIFT:
 		    {
 			long shift = (long)num;
-			if(shift < 0 || shift >= CHAR_BIT*sizeof(Sfulong_t))
+			if(shift < 0 || (size_t)shift >= CHAR_BIT*sizeof(Sfulong_t))
 				num = 0;
 			else if(tp[-1]==2)
 				num = U2F(F2U(sp[-1]) << shift);
@@ -382,7 +382,7 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 		    case A_RSHIFT:
 		    {
 			long shift = (long)num;
-			if(shift < 0 || shift >= CHAR_BIT*sizeof(Sfulong_t))
+			if(shift < 0 || (size_t)shift >= CHAR_BIT*sizeof(Sfulong_t))
 				num = 0;
 			else if(tp[-1]==2)
 				num = U2F(F2U(sp[-1]) >> shift);

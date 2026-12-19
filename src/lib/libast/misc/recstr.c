@@ -186,7 +186,8 @@ recstr(const char* s, char** e)
 			*e = (char*)s;
 		if (a[3] > (a[1] - a[2]))
 			a[3] = a[1] - a[2];
-		return (Recfmt_t)(REC_V_RECORD(REC_V_TYPE(a[1], a[2], a[3], a[4], a[5]), a[0]));
+		return (Recfmt_t)(REC_V_RECORD(REC_V_TYPE((Recfmt_t)a[1], (Recfmt_t)a[2],
+			(Recfmt_t)a[3], (Recfmt_t)a[4], (Recfmt_t)a[5]), (Recfmt_t)a[0]));
 	case '%':
 		if (e)
 			*e = (char*)s + 1;

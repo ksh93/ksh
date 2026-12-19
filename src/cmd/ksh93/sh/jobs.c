@@ -235,7 +235,7 @@ void job_chldtrap(int unpost)
  * save a child process exit status
  * waitable is nonzero if the status must be kept for a future wait
  */
-static struct jobsave *jobsave_create(pid_t pid, int waitable)
+static struct jobsave *jobsave_create(pid_t pid, unsigned char waitable)
 {
 	struct jobsave *jp = job_savelist;
 	if(++bck.count > sh.lim.child_max)

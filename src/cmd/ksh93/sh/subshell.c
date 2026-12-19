@@ -1389,13 +1389,13 @@ static int is_saved(struct subshell *sp, Namval_t *np)
  * variable is torn down; the restored value is owned by the parent shell.
  */
 static Namval_t	**protectlist;
-static int	nprotect, maxprotect;
+static size_t	nprotect, maxprotect;
 
 static void protect_add(Namval_t *np)
 {
 	if(nprotect >= maxprotect)
 	{
-		maxprotect = !maxprotect ? 16 : maxprotect < 2048 ? 2 * maxprotect : maxprotect + 2048;
+		maxprotect += 512;
 		protectlist = sh_realloc(protectlist, maxprotect * sizeof(Namval_t *));
 	}
 	protectlist[nprotect++] = np;
@@ -1410,7 +1410,7 @@ static void protect_clear(void)
 
 int sh_isprotected(Namval_t *np)
 {
-	int i;
+	size_t i;
 	for(i=0; i<nprotect; i++)
 		if(protectlist[i]==np)
 			return 1;
