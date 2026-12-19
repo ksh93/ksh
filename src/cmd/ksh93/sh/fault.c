@@ -651,7 +651,7 @@ void	sh_sigclear(int sig)
 	flag &= ~(SH_SIGTRAP|SH_SIGSET);
 	if(trap=sh.st.trapcom[sig])
 	{
-		if(!(sh.st.trapnofree[index] & sigbit))
+		if(trap != Empty && !(sh.st.trapnofree[index] & sigbit))
 			free(trap);
 		sh.st.trapcom[sig] = NULL;
 	}

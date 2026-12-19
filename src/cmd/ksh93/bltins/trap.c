@@ -167,7 +167,7 @@ int	b_trap(int argc,char *argv[],Shbltin_t *context)
 					sh.st.trapmax = (unsigned short)sig+1;
 				arg = sh.st.trapcom[sig];
 				sh_sigtrap(sig);
-				sh.st.trapcom[sig] = (sh.sigflag[sig]&SH_SIGOFF) ? Empty : sh_strdup(action);
+				sh.st.trapcom[sig] = ((sh.sigflag[sig]&SH_SIGOFF) || !*action) ? Empty : sh_strdup(action);
 				/* free unless nofree bit is set */
 				if(arg && arg != Empty && !(sh.st.trapnofree[index] & sigbit))
 					free(arg);
