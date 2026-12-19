@@ -77,6 +77,10 @@ static const char usage[] =
 extern int		getdomainname(char*, int);
 #endif
 
+#if _lib_sethostname && _npt_sethostname
+extern int		sethostname(char*, int);
+#endif
+
 #define MAXHOSTNAME	64
 
 #if _lib_uname && _sys_utsname
@@ -300,12 +304,12 @@ b_uname(int argc, char** argv, Shbltin_t* context)
 	if (sethost)
 	{
 #if _lib_sethostname
-#if __FreeBSD__ || __APPLE__
+#if __FreeBSD__ || __APPLE__ || _npt_sethostname
 		/* silence compiler warning -- as of 2026, sethostname still takes an int namelen argument on these */
 		if (sethostname(sethost, (int)(strlen(sethost) + 1)))
 #else
 		if (sethostname(sethost, strlen(sethost) + 1))
-#endif /* __APPLE__ || __FreeBSD__ */
+#endif /* __APPLE__ || __FreeBSD__ || _npt_sethostname */
 #elif defined(ENOSYS)
 		errno = ENOSYS;
 #else

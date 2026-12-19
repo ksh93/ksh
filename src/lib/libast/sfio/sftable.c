@@ -450,9 +450,12 @@ static Fmtpos_t* sffmtpos(Sfio_t* f,const char* form,va_list args,Sffmt_t* ft,in
 #if _has_multibyte
 				else if((fp[n].ft.flags & SFFMT_LONG) ||
 					fp[n].ft.fmt == 'C' )
-				{	if(sizeof(wchar_t) <= sizeof(int) )
-					     fp[n].argv.wc = (wchar_t)va_arg(args,int);
-					else fp[n].argv.wc = va_arg(args,wchar_t);
+				{
+#if WCHAR_MAX > INT_MAX
+					fp[n].argv.wc = va_arg(args,wchar_t);
+#else
+					fp[n].argv.wc = (wchar_t)va_arg(args,int);
+#endif
 				}
 #endif
 					/* observe promotion rule */

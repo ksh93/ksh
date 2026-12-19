@@ -344,7 +344,7 @@ mntopen(const char* path, const char* mode)
 	FIXARGS(path, mode, 0);
 	if (!(mp = newof(0, Handle_t, 1, SIZE + sizeof(struct vmount))))
 		return NULL;
-	if ((mp->count = mntctl(MCTL_QUERY, sizeof(Handle_t) + SIZE + sizeof(struct vmount), &mp->info)) <= 0)
+	if ((mp->count = mntctl(MCTL_QUERY, sizeof(Handle_t) + SIZE + sizeof(struct vmount), (char*)mp->info)) <= 0)
 	{
 		free(mp);
 		return NULL;
