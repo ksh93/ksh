@@ -645,8 +645,8 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 					ed_putstring(ep,cursor_up);
 				/* clear the current command line */
 				ed_putstring(ep,erase_eos);
-				ep->e_curpos.line = total / width;
-				ep->e_curpos.col = total % width;
+				ep->e_curpos.line = (unsigned short)(total / width);
+				ep->e_curpos.col = (unsigned short)(total % width);
 			}
 			else
 			{

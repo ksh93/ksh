@@ -100,7 +100,7 @@ static noreturn void	mac_error(void);
 static ssize_t substring(const char*, size_t, const char*, ssize_t[], regflags_t);
 static void	copyto(Mac_t*, int, char);
 static void	comsubst(Mac_t*, Shnode_t*, char);
-static void	procssubst(Mac_t*, int);
+static void	procssubst(Mac_t*, uint8_t);
 static int	varsub(Mac_t*);
 static void	mac_copy(Mac_t*,const char*, ptrdiff_t);
 static void	tilde_expand2(ptrdiff_t);
@@ -2319,7 +2319,7 @@ nosub:
  * Expand a process substitution. On entry, fcptr points at
  * the '(' after '<' or '>'; on return it points past the ')'.
  */
-static void procssubst(Mac_t *mp, int mode)
+static void procssubst(Mac_t *mp, uint8_t mode)
 {
 	Stk_t		*stkp = sh.stk;
 	ptrdiff_t	savtop = stktell(stkp);
