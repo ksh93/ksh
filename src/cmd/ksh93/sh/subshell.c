@@ -117,7 +117,7 @@ void	sh_subtmpfile(void)
 	if(sfset(sfstdout,0,0)&SFIO_STRING)
 	{
 		int fd;
-		struct checkpt	*pp = (struct checkpt*)sh.jmplist;
+		struct checkpt	*pp = sh.jmplist;
 		struct subshell *sp = subshell_data->pipe;
 		/* save file descriptor 1 if open */
 		if((sp->tmpfd = fd = sh_fcntl(1,F_dupfd_cloexec,10)) >= 0)
@@ -866,7 +866,7 @@ void sh_subfork(void)
 			sp->subpid = pid;
 		if(trap)
 			free(trap);
-		siglongjmp(*sh.jmplist,SH_JMPSUB);
+		siglongjmp(sh.jmplist->buff,SH_JMPSUB);
 	}
 	else
 	{
@@ -2016,7 +2016,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 		/* disarm critical signal region */
 		sh.sigcritical = 0;
 		if(jmpval==SH_JMPSCRIPT)
-			siglongjmp(*sh.jmplist,jmpval);
+			siglongjmp(sh.jmplist->buff,jmpval);
 		sh.exitval &= SH_EXITMASK;
 		if(sh.chldexitsig)
 			sh.exitval |= SH_EXITSIG;
@@ -2072,7 +2072,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 				if(fd<0)
 				{
 					sh.toomany = 1;
-					((struct checkpt*)sh.jmplist)->mode = SH_JMPERREXIT;
+					sh.jmplist->mode = SH_JMPERREXIT;
 					errormsg(SH_DICT,ERROR_system(1),e_toomany);
 					UNREACHABLE();
 				}
@@ -2316,7 +2316,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	}
 	if(fatalerror)
 	{
-		((struct checkpt*)sh.jmplist)->mode = SH_JMPERREXIT;
+		sh.jmplist->mode = SH_JMPERREXIT;
 		switch(fatalerror)
 		{
 			case 1:
@@ -2351,7 +2351,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 			kill(sh.current_pid,sh.lastsig);
 	}
 	if(jmpval && sh.toomany)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	/*
 	 * Free array/compound tables that were orphaned when the subshell's data was
 	 * discarded. This cannot be done during nv_restore() as the restore may still

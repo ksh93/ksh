@@ -505,10 +505,10 @@ static int outexcept(Sfio_t *iop,int type,void *data,Sfdisc_t *handle)
 		default:
 			if(!active)
 			{
-				int mode = ((struct checkpt*)sh.jmplist)->mode;
+				int mode = sh.jmplist->mode;
 				int save = errno;
 				active = 1;
-				((struct checkpt*)sh.jmplist)->mode = 0;
+				sh.jmplist->mode = 0;
 				sfpurge(iop);
 				sfpool(iop,NULL,SFIO_WRITE);
 				errno = save;
@@ -519,7 +519,7 @@ static int outexcept(Sfio_t *iop,int type,void *data,Sfdisc_t *handle)
 				 */
 				errormsg(SH_DICT,ERROR_system(1),e_badwrite,sffileno(iop));
 				active = 0;
-				((struct checkpt*)sh.jmplist)->mode = mode;
+				sh.jmplist->mode = mode;
 				sh_exit(1);
 			}
 			return -1;
@@ -653,7 +653,7 @@ static void io_preserve(Sfio_t *sp, int f2)
 	if(fd<0)
 	{
 		sh.toomany = 1;
-		((struct checkpt*)sh.jmplist)->mode = SH_JMPERREXIT;
+		sh.jmplist->mode = SH_JMPERREXIT;
 		errormsg(SH_DICT,ERROR_system(1),e_toomany);
 		UNREACHABLE();
 	}
@@ -2166,7 +2166,7 @@ void sh_iosave(int origfd, int oldtop, char *name)
 		if((savefd = sh_fcntl(origfd, F_dupfd_cloexec, 10)) < 0 && errno!=EBADF)
 		{
 			sh.toomany=1;
-			((struct checkpt*)sh.jmplist)->mode = SH_JMPERREXIT;
+			sh.jmplist->mode = SH_JMPERREXIT;
 			errormsg(SH_DICT,ERROR_system(1),e_toomany);
 			UNREACHABLE();
 		}
@@ -2446,7 +2446,7 @@ static void time_grace(void *handle)
 		sh_offstate(SH_GRACE);
 		if(!sh_isstate(SH_INTERACTIVE))
 			return;
-		((struct checkpt*)sh.jmplist)->mode = SH_JMPEXIT;
+		sh.jmplist->mode = SH_JMPEXIT;
 		errormsg(SH_DICT,2,e_timeout);
 		sh.trapnote |= SH_SIGSET;
 		return;
@@ -2844,7 +2844,7 @@ static void	sftrack(Sfio_t* sp, int flag, void* data)
 			sh.fdstatus[fd] = fdstatus;
 			sh_iostream(fd,0);
 		}
-		if((pp=(struct checkpt*)sh.jmplist) && pp->mode==SH_JMPCMD)
+		if((pp=sh.jmplist) && pp->mode==SH_JMPCMD)
 		{
 			struct openlist *item;
 			/*
@@ -2864,7 +2864,7 @@ static void	sftrack(Sfio_t* sp, int flag, void* data)
 	{
 		sh.sftable[fd] = NULL;
 		sh.fdstatus[fd]=IOCLOSE;
-		if(pp=(struct checkpt*)sh.jmplist)
+		if(pp=sh.jmplist)
 		{
 			struct openlist *item;
 			for(item=pp->olist; item; item=item->next)

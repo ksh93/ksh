@@ -142,7 +142,7 @@ char *sh_mactry(char *string)
 		*lexp = savelex;
 		sh.savexit = savexit;
 		if(jmp_val > SH_JMPERREXIT)
-			siglongjmp(*sh.jmplist,jmp_val);
+			siglongjmp(sh.jmplist->buff,jmp_val);
 		return str;
 	}
 	return "";
@@ -279,7 +279,7 @@ int sh_macexpand(struct argnod *argp, struct argnod **arghead,int flag)
 	/* continue the longjmp chain */
 	sh_popcontext(&checkpoint);
 	if(jmpval)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return flags;
 }
 
@@ -2461,7 +2461,7 @@ static void comsubst(Mac_t *mp,Shnode_t* t, char type)
 					fd = sh_redirect(ip,3);
 				sh_popcontext(&buff);
 				if (jmpval > SH_JMPIO)
-					siglongjmp(*sh.jmplist,jmpval);
+					siglongjmp(sh.jmplist->buff,jmpval);
 			}
 			if (fd == -1)
 				fd = sh_chkopen(e_devnull);

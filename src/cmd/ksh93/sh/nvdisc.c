@@ -475,7 +475,7 @@ done:
 		nv_unset(nq,0);
 	}
 	if(jmpval >= SH_JMPFUN)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 }
 
 /*
@@ -558,7 +558,7 @@ static char*	lookup(Namval_t *np, int type, Sfdouble_t *dp,Namfun_t *handle)
 		nv_unset(nq,0);
 	}
 	if(jmpval >= SH_JMPFUN)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	sh_sigcheck();
 	/* nv_get{v,n} may throw an error and longjmp, so must come after restoring all state */
 	if(!cp)
