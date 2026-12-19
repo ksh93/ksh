@@ -18,7 +18,7 @@
 ***********************************************************************/
 
 static const char usage[] =
-"[-?\n@(#)pty (ksh 93u+m) 2026-12-18\n]"
+"[-?\n@(#)pty (ksh 93u+m) 2026-12-19\n]"
 "[-author?Glenn Fowler <gsf@research.att.com>]"
 "[-author?David Korn <dgk@research.att.com>]"
 "[-author?Martijn Dekker <martijn@inlv.org>]"
@@ -125,6 +125,7 @@ static const char usage[] =
 #include <regex.h>
 #include <vmalloc.h>
 #include <ast_time.h>
+#include <tv.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include "FEATURE/pty"
@@ -136,6 +137,21 @@ static COLD noreturn void outofmemory(size_t size)
 {
 	error(ERROR_SYSTEM|ERROR_PANIC, "out of memory (failed to allocate %zu bytes)", size);
 	UNREACHABLE();
+}
+
+/*
+ * Sleep for <ms> milliseconds, resuming after interruption by a signal.
+ */
+static void
+sleepms(unsigned long long ms)
+{
+	Tv_t	tv;
+	Tv_t	rem;
+
+	tv.tv_sec = (time_t)(ms / 1000);
+	tv.tv_nsec = (uint32_t)(ms % 1000) * 1000000;
+	while (tvsleep(&tv, &rem) < 0 && errno == EINTR)
+		tv = rem;
 }
 
 #if !_lib_openpty && !_lib__getpty && !defined(_pty_clone)
@@ -158,7 +174,7 @@ static COLD noreturn void outofmemory(size_t size)
 	int n;
 	if(!name)
 	{
-		strcpy(sname,_pty_first);
+		strlcpy(sname,_pty_first,sizeof(sname));
 		return sname;
 	}
 	n = strlen(_pty_first);
@@ -575,7 +591,7 @@ forward(Sfio_t* mp, Sfio_t* ip, int raw, char* buf)
  */
 
 static int
-process(Sfio_t* mp, Sfio_t* lp, useconds_t delay, int timeout)
+process(Sfio_t* mp, Sfio_t* lp, unsigned long long delay, int timeout)
 {
 	int		i;
 	int		n;
@@ -789,7 +805,7 @@ waitraw(Sfio_t* mp)
 	{
 		if (tcgetattr(fd, &term) < 0 || !(term.c_lflag & ICANON))
 			return;
-		usleep(10 * 1000);
+		sleepms(10);
 	}
 }
 
@@ -1215,7 +1231,7 @@ waitminion(pid_t pid, char *cmd)
 	{
 		if (waitpid(pid, NULL, WNOHANG) == pid)
 			return;
-		usleep(100 * 1000);
+		sleepms(100);
 	}
 	/* use only command name in error message (directory path will be long) */
 	while ((cp = strchr(cmd, '/')) && *++cp)
@@ -1226,17 +1242,16 @@ waitminion(pid_t pid, char *cmd)
 	{
 		if (waitpid(pid, NULL, WNOHANG) == pid)
 			return;
-		usleep(100 * 1000);
+		sleepms(100);
 	}
 	error(2, "%s ignored SIGTERM; issuing SIGKILL", cmd);
 	kill(pid, SIGKILL);
 }
 
 static int
-dialogue(Sfio_t* mp, Sfio_t* lp, useconds_t delay, int timeout, pid_t pid, char *cmd)
+dialogue(Sfio_t* mp, Sfio_t* lp, unsigned long long delay, int timeout, pid_t pid, char *cmd)
 {
 	unsigned long long	ull;
-	useconds_t		ud;
 	int			op;
 	int			line;
 	intmax_t		n;
@@ -1284,7 +1299,7 @@ dialogue(Sfio_t* mp, Sfio_t* lp, useconds_t delay, int timeout, pid_t pid, char 
 			if ((m = masterprompt(master)) && !masterline(mp, lp, m, NULL, 0, timeout, master))
 				goto done;
 			if (delay)
-				usleep(delay * 1000);
+				sleepms(delay);
 			if (op == 'w')
 				error(-1, "w \"%s\\r\"", s);
 			else
@@ -1297,15 +1312,13 @@ dialogue(Sfio_t* mp, Sfio_t* lp, useconds_t delay, int timeout, pid_t pid, char 
 				goto done;
 			}
 			if (delay)
-				usleep(delay * 1000);
+				sleepms(delay);
 			break;
 		case 'd':
 			errno = 0;
 			ull = strtoull(s, &e, 0);
-			delay = (useconds_t)ull;
-			if (delay != ull)
-				errno = ERANGE;
-			if (*e || errno == ERANGE)
+			delay = ull;
+			if (*e || errno == ERANGE || strchr(s, '-'))
 			{
 				error(ERROR_SYSTEM|2, "%s: invalid delay -- milliseconds expected", s);
 				goto done;
@@ -1387,16 +1400,13 @@ dialogue(Sfio_t* mp, Sfio_t* lp, useconds_t delay, int timeout, pid_t pid, char 
 		case 's':
 			errno = 0;
 			ull = strtoull(s, &e, 0);
-			ud = (useconds_t)ull;
-			if (ull != ud)
-				errno = ERANGE;
-			if (*e || errno == ERANGE)
+			if (*e || errno == ERANGE || strchr(s, '-'))
 			{
 				error(ERROR_SYSTEM|2, "%s: invalid delay -- milliseconds expected", s);
 				goto done;
 			}
-			if (ud)
-				usleep(ud * 1000);
+			if (ull)
+				sleepms(ull);
 			break;
 		case 't':
 			errno = 0;
@@ -1507,7 +1517,8 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	Sfio_t*		lp;
 	char		buf[64];
 
-	useconds_t	delay = 0;
+	unsigned long long
+			delay = 0;
 	char*		myname = argv[0];
 	char*		log = NULL;
 	char*		messages = NULL;
@@ -1551,7 +1562,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 			stty = opt_info.arg;
 			continue;
 		case 'w':
-			delay = (useconds_t)opt_info.num;
+			delay = (unsigned long long)opt_info.num;
 			continue;
 		case ':':
 			break;
@@ -1592,7 +1603,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 		ap->argc = n + 1;
 		ap->argv = (char**)(ap + 1);
 		ap->args = (char*)(ap->argv + n + 2);
-		strcpy(ap->args, stty);
+		strlcpy(ap->args, stty, (size_t)(s - stty + 1));
 		/* set stty's argv[0] to our own, otherwise future error messages will ID as stty instead of pty */
 		ap->argv[0] = myname;
 		sfsprintf(ap->argv[1] = buf, sizeof(buf), "--fd=%d", minion);
@@ -1626,7 +1637,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	{
 		drop = 1;
 		if (strneq(messages, "/dev/fd/", 8))
-			fd = atoi(messages + 8);
+			fd = strtoi(messages + 8, NULL, 10);
 		else if (streq(messages, "/dev/stdout"))
 			fd = 1;
 		else if ((fd = open(messages, O_CREAT|O_WRONLY, MODE_666)) >= 0)

@@ -31,6 +31,7 @@ make install virtual
 				prev %{INCLUDE_AST}/regex.h
 				prev %{INCLUDE_AST}/vmalloc.h
 				prev %{INCLUDE_AST}/ast_time.h
+				prev %{INCLUDE_AST}/tv.h
 				make FEATURE/pty
 					make features/pty
 						prev %{INCLUDE_AST}/ast.h
