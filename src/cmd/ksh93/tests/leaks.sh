@@ -1274,8 +1274,8 @@ DO
 DONE
 
 # ======
-# Reinitialising a shell with saved trap actions must not leak the trap
-# strings.
+# Reinitialising a shell with saved trap actions or forking a command
+# substitution with an EXIT trap must not leak the trap strings.
 if	((SHELL_LSAN)) && ! has_gcov
 then	cat > reinit_leak.sh <<-'EOF'
 	:
@@ -1286,6 +1286,16 @@ then	cat > reinit_leak.sh <<-'EOF'
 		err_exit "leak reinitialising shell with saved trap actions: $(printf %q "$got")"
 	[[ $got != *Sanitizer* ]] ||
 		err_exit "leak reinitialising shell with saved trap actions: $(printf %q "$got")"
+
+	got=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1" \
+		"$SHELL" -c '
+			function leak_trap_a { trap "true" EXIT; print >&2; }
+			function leak_trap_b { trap "true" EXIT; leak_trap_a; }
+			x=${ ( leak_trap_b ) ; }
+		' 2>&1) ||
+		err_exit "leak of EXIT trap action forking a command substitution: $(printf %q "$got")"
+	[[ $got != *Sanitizer* ]] ||
+		err_exit "leak of EXIT trap action forking a command substitution: $(printf %q "$got")"
 	rm -f reinit_leak.sh
 fi
 
