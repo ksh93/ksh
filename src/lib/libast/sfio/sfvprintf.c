@@ -603,9 +603,12 @@ loop_fmt :
 					argv.s = va_arg(args,char*);
 #if _has_multibyte
 				else if((flags & SFFMT_LONG) || fmt == 'C')
-				{	if(sizeof(wchar_t) <= sizeof(uint) )
-						argv.wc = (wchar_t)va_arg(args,uint);
-					else	argv.wc = va_arg(args,wchar_t);
+				{
+#if WCHAR_MAX > INT_MAX
+					argv.wc = va_arg(args,wchar_t);
+#else
+					argv.wc = (wchar_t)va_arg(args,int);
+#endif
 				}
 #endif
 				else	argv.i = va_arg(args,int);
