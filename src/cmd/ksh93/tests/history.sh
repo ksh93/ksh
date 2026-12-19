@@ -92,7 +92,7 @@ then	exp=
 else	err_exit "concurrent history writes: expected $total entries, got $present." \
 		$'Diff follows:\n'"$(diff -u <(print -r -- "$exp") <(print -r -- "$got") | LC_ALL=C sed $'s/^/\t| /; 25s/.*/\t| [...]/; 26,$d')"
 fi
-unset n_sessions n_lines s present total
+unset n_sessions n_lines s i present total
 
 # History trimming
 typeset -i size1 size2
@@ -117,12 +117,15 @@ chmod a-w hist_trim				# verify that trimming works with a non-writable parent d
 chmod +w hist_trim				# avoid interfering with cleanup (rm -rf)
 size2=$(wc -c <$histfile)
 ((size2 < size1)) || err_exit "history file did not reduce in size ($size2 >= $size1)"
-LC_ALL=C grep -q trimtest_cmd_999 "$histfile" || err_exit "most recent entry lost after trim"
-LC_ALL=C grep -q trimtest_cmd_0 "$histfile" && err_exit "oldest entry not trimmed"
-LC_ALL=C grep -q trimtest_cmd_949 "$histfile" && err_exit "last old entry not trimmed"
-LC_ALL=C grep -q trimtest_cmd_950 "$histfile" || err_exit "first kept entry trimmed"
-LC_ALL=C grep -q extra1001 "$histfile" || err_exit "extra entry not added"
-unset size1 size2
+got=$(HISTSIZE=100 HISTFILE=$histfile "$SHELL" -c 'fc -l -N 100' 2>&1 | LC_ALL=C sed $'s/^[0-9]*[ \t]*//')
+exp=
+for ((i=950; i<1000; i++))
+do	exp+=${exp:+$'\n'}trimtest_cmd_${i}
+done
+exp+=$'\n'extra1001
+[[ $got == "$exp" ]] || err_exit "trimmed history entries incorrect" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset size1 size2 got exp i
 
 # Rapidly alternating sessions: open, write one entry, close; repeat
 # with the same HISTFILE. Tests lock acquire/release cycling.

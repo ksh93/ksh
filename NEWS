@@ -14,6 +14,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   file no longer corrupts the function autoload cache, which could crash the
   shell when reinitialising to execute a script without a #! path.
 
+- History file trimming no longer discards the most recent entry.
+  Bug introduced on 2026-09-12.
+
 2026-12-18:
 
 - [v1.1] A process substitution is now expanded as part of its word. For
