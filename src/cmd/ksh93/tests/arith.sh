@@ -1170,4 +1170,10 @@ got=$(set +x; { LANG=C "$SHELL" -c "printf $'%\\'d\\n' 1,2m34"; } 2>&1)
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ) and $(printf %q "$got"))"
 
 # ======
+# Out-of-range shift counts must not invoke undefined behaviour.
+[[ $(( (2**32) << 67 )) == 0 ]] || err_exit 'left shift count 67 is non-zero'
+[[ $(( 1 << 64 )) == 0 ]] || err_exit 'left shift count 64 is non-zero'
+[[ $(( 1 >> 64 )) == 0 ]] || err_exit 'right shift count 64 is non-zero'
+
+# ======
 END_TESTS

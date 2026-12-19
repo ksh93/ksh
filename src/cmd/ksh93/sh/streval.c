@@ -369,17 +369,27 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			}
 			break;
 		    case A_LSHIFT:
-			if(tp[-1]==2)
-				num = U2F(F2U(sp[-1]) << (long)(num));
+		    {
+			long shift = (long)num;
+			if(shift < 0 || shift >= CHAR_BIT*sizeof(Sfulong_t))
+				num = 0;
+			else if(tp[-1]==2)
+				num = U2F(F2U(sp[-1]) << shift);
 			else
-				num = (Sflong_t)(sp[-1]) << (long)(num);
+				num = (Sflong_t)((Sfulong_t)(Sflong_t)(sp[-1]) << shift);
 			break;
+		    }
 		    case A_RSHIFT:
-			if(tp[-1]==2)
-				num = U2F(F2U(sp[-1]) >> (long)(num));
+		    {
+			long shift = (long)num;
+			if(shift < 0 || shift >= CHAR_BIT*sizeof(Sfulong_t))
+				num = 0;
+			else if(tp[-1]==2)
+				num = U2F(F2U(sp[-1]) >> shift);
 			else
-				num = (Sflong_t)(sp[-1]) >> (long)(num);
+				num = (Sflong_t)(sp[-1]) >> shift;
 			break;
+		    }
 		    case A_XOR:
 			if(type==2 || tp[-1]==2)
 				num = U2F(F2U(sp[-1]) ^ F2U(num));
