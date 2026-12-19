@@ -522,8 +522,6 @@ static void hist_trim(History_t *hp, int n)
 		c = (int)(cp-buff);
 		sfwrite(hist_tmp, buff, (size_t)c);
 	}
-	sfputc(hist_tmp, HIST_UNDO);
-	sfputc(hist_tmp, 0);
 	if (sfsync(hist_tmp) < 0 || sfseek(hist_tmp, 0, SEEK_SET) < 0)
 		goto trimfail;
 	started_copyback = 1;
