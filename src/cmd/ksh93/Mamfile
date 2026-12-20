@@ -69,12 +69,40 @@ make install virtual
 
 	setv iffe_run iffe %{IFFEFLAGS} -v -c '%{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO} %{LDFLAGS}' ref -I%{INCLUDE_AST} -I%{INSTALLROOT}/include %{mam_libast} %{mam_libm} %{mam_libnsl} : run
 
-	make FEATURE/math
-		make features/math.sh
-			prev %{INCLUDE_AST}/ast_float.h
-			makp data/math.tab
+	note * FEATURE/math is generated in parallel parts by features/math1.sh..math10.sh.
+	note * The shared engine is features/math.sh, sourced by each part. The sections
+	note * between the @@math-@@ markers in each part are assembled into FEATURE/math
+	note * as a dependency of strdata.c below, allowing its source paths to be generated
+	note * in parallel with each other and with everything else.
+	note *     The fixed system probe results (long double, ieeefp) are probed once by
+	note * FEATURE/mathprobe and sourced by every part from mathprobe.sh, to avoid each
+	note * parts having to repeat those probes.
+	make math.sh
+		makp features/math.sh
+		exec - cp -f %{<} %{@}
+	done
+	make mathprobe.sh
+		make FEATURE/mathprobe
+			make features/mathprobe.sh
+				prev %{INCLUDE_AST}/ast_float.h
+			done
+			exec - %{iffe_run} %{<}
 		done
-		exec - %{iffe_run} %{<} data/math.tab
+		exec - sed -n -e '/^_typ_long_double=/p' -e '/^_use_ieeefp=/p' -e '/^_hdr_ieeefp=/p' \
+		exec -		-e '/^_use_ast_standards=/p' %{<} > %{@}.new &&
+		exec - mv -f %{@}.new %{@}
+	done
+	makp data/math.tab
+	loop N 1 2 3 4 5 6 7 8 9 10
+		make FEATURE/math%{N}
+			make features/math%{N}.sh
+				prev %{INCLUDE_AST}/ast_float.h
+				prev math.sh
+				prev mathprobe.sh
+				prev data/math.tab
+			done
+			exec - %{iffe_run} %{<} data/math.tab
+		done
 	done
 
 	make FEATURE/time
@@ -1043,13 +1071,38 @@ make install virtual
 		done
 
 		note * postpone dependency on the huge FEATURE/math test to this late
-		note * stage, so that it can run in parallel for as long as possible
+		note * stage, so that its parts can run in parallel for as long as possible
 		make strdata.o
 			make data/strdata.c
 				prev FEATURE/options
 				prev %{INCLUDE_AST}/ast_standards.h
 				prev include/streval.h
-				prev FEATURE/math
+				make FEATURE/math
+					loop N 1 2 3 4 5 6 7 8 9 10
+						prev FEATURE/math%{N}
+					done
+					note * Combine the results of the parts
+					exec - (set -o pipefail) 2>/dev/null && set -o pipefail
+					exec - {
+					exec -	sed -e 's|_def_math1_ksh93|_def_math_ksh93|g' -e 's|math1|math|g' \
+					exec -		-e '/@@math-head@@/d' -e '/@@math-funcs@@/,$d' FEATURE/math1 &&
+					exec -	for n in 1 2 3 4 5 6 7 8 9 10
+					exec -	do	sed -n -e '/@@math-funcs@@/,/@@math-table@@/{/@@math-/!p;}' \
+					exec -			FEATURE/math$n || exit
+					exec -	done
+					exec -	sed -n -e '/@@math-table-head@@/,/@@math-table-foot@@/{/@@math-/!p;}' \
+					exec -		FEATURE/math1 &&
+					exec -	for n in 1 2 3 4 5 6 7 8 9 10
+					exec -	do	sed -n -e '/@@math-table@@/,$p' FEATURE/math$n |
+					exec -			sed -e '/@@math-table@@/d' -e '/@@math-table-head@@/,$d' \
+					exec -				-e '/^$/d' -e '/^#endif$/d' || exit
+					exec -	done
+					exec -	sed -n -e '/@@math-table-foot@@/,$p' FEATURE/math1 |
+					exec -		sed -e '/@@math-table-foot@@/d' -e '/^#endif$/d' &&
+					exec -	echo '#endif'
+					exec - } > %{@}.new &&
+					exec - mv -f %{@}.new %{@}
+				done
 			done
 			exec - %{compile} %{<}
 		done

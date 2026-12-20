@@ -17,7 +17,8 @@
 ########################################################################
 
 # <return type: i:integer f:floating-point> <#floating-point-args> <function-name> [<alias> ...]
-# <function-name>l variants are handled by features/math.sh
+# <function-name>l variants are handled by features/math.sh (via the
+# features/math0.sh..math10.sh parts run in parallel by the Mamfile)
 # @(#)math.tab (ksh 93u+m) 2024-03-20
 f 1 acos
 f 1 acosh
