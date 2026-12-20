@@ -630,8 +630,9 @@ static Shnode_t	*sh_cmd(Lex_t *lexp, int sym, int flag)
 		 */
 		if(leftidx==leftmax)
 		{
-			leftmax = !leftmax ? 8 : leftmax < 2048 ? 2 * leftmax : leftmax + 2048;
-			leftstack = sh_realloc(leftstack, leftmax * sizeof left);
+			size_t newmax = !leftmax ? 8 : leftmax < 2048 ? 2 * leftmax : leftmax + 2048;
+			leftstack = sh_realloc(leftstack, newmax * sizeof left);
+			leftmax = newmax;
 		}
 		leftstack[leftidx++] = left;
 		flag |= SH_EMPTY;

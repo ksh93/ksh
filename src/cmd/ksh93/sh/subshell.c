@@ -531,8 +531,9 @@ static void dead_add(Namval_t ***deadp, size_t *ndeadp, size_t *maxp, Namval_t *
 {
 	if(*ndeadp >= *maxp)
 	{
-		*maxp = *maxp ? 2 * *maxp : 16;
-		*deadp = sh_realloc(*deadp, *maxp * sizeof(**deadp));
+		size_t newmax = *maxp ? 2 * *maxp : 16;
+		*deadp = sh_realloc(*deadp, newmax * sizeof(**deadp));
+		*maxp = newmax;
 	}
 	(*deadp)[(*ndeadp)++] = mp;
 }
@@ -1397,8 +1398,8 @@ static void protect_add(Namval_t *np)
 {
 	if(nprotect >= maxprotect)
 	{
+		protectlist = sh_realloc(protectlist, (maxprotect+512) * sizeof(Namval_t *));
 		maxprotect += 512;
-		protectlist = sh_realloc(protectlist, maxprotect * sizeof(Namval_t *));
 	}
 	protectlist[nprotect++] = np;
 }

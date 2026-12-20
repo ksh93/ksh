@@ -901,6 +901,7 @@ void sh_exit(int xno)
 	if(pp->mode)
 	{
 		sigprocessing = 0;
+		sh.in_nomemory = 0;	/* allow a future nomemory() to longjmp again */
 		siglongjmp(pp->buff,pp->mode);
 	}
 }

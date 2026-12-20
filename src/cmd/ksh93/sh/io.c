@@ -1320,8 +1320,9 @@ static int pat_scan(Sfio_t *sp, regex_t *rp, unsigned int flags)
 			part = end ? (size_t)(end - (cp+pos)) + 1 : n - pos;
 			if(len + part > max)
 			{
-				max = 2 * (len + part);
-				line = sh_realloc(line, max);
+				size_t newmax = 2 * (len + part);
+				line = sh_realloc(line, newmax);
+				max = newmax;
 			}
 			memcpy(line+len, cp+pos, part);
 			len += part;
@@ -2141,8 +2142,8 @@ void sh_iosave(int origfd, int oldtop, char *name)
 		char 	*cp, *oldptr = (char*)filemap;
 		char 	*oldend = (char*)&filemap[filemapsize];
 		long	moved;
+		filemap = (struct fdsave*)sh_realloc(filemap,(filemapsize+8)*sizeof(struct fdsave));
 		filemapsize += 8;
-		filemap = (struct fdsave*)sh_realloc(filemap,filemapsize*sizeof(struct fdsave));
 		if(moved = (char*)filemap - oldptr)
 		{
 			for(savefd=sh.lim.open_max; --savefd>=0; )

@@ -1161,8 +1161,8 @@ int sh_addlib(void* dll, char* name, Pathcomp_t* pp)
 		(*initfn)(0,sp);
 	if (nlib >= maxlib)
 	{
+		liblist = sh_newof(liblist, Libcomp_t, (size_t)(maxlib+GROWLIB)+1, 0);
 		maxlib += GROWLIB;
-		liblist = sh_newof(liblist, Libcomp_t, (size_t)maxlib+1, 0);
 	}
 	liblist[nlib].dll = dll;
 	liblist[nlib].attr = (sp->nosfio?BLT_NOSFIO:0);

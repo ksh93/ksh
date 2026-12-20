@@ -106,7 +106,10 @@ static char *getbuf(size_t len)
 	static char *buf;
 	static size_t buflen;
 	if(buflen < len)
-		buf = sh_realloc(buf, buflen = len);
+	{
+		buf = sh_realloc(buf, len);
+		buflen = len;
+	}
 	return buf;
 }
 
@@ -217,8 +220,8 @@ Namval_t *nv_addnode(Namval_t* np, int remove)
 		return np;
 	if(sp->numnodes==sp->maxnodes)
 	{
+		sp->nodes = (Namval_t**)sh_realloc(sp->nodes,sizeof(Namval_t*)*(size_t)(sp->maxnodes+20));
 		sp->maxnodes += 20;
-		sp->nodes = (Namval_t**)sh_realloc(sp->nodes,sizeof(Namval_t*)*(size_t)sp->maxnodes);
 	}
 	sp->nodes[sp->numnodes++] = np;
 	return np;
@@ -1626,7 +1629,10 @@ Namval_t *nv_open(const char *name, Dt_t *root, nvflag_t flags)
 			xp->len = strlen(name);
 		c = (ssize_t)roundof(xp->len+1,32U);
 		if((size_t)c > xp->size)
-			xp->name = sh_realloc(xp->name, xp->size = (size_t)c);
+		{
+			xp->name = sh_realloc(xp->name, (size_t)c);
+			xp->size = (size_t)c;
+		}
 		memcpy(xp->name,name,xp->len);
 		xp->name[xp->len] = 0;
 		xp->root = root;

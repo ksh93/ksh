@@ -222,14 +222,28 @@ static void		stat_init(void);
  */
 static COLD noreturn void nomemory(size_t s)
 {
+	/* re-entry guard: errormsg() may itself allocate */
+	if(sh.in_nomemory)
+	{
+		static const char msg[] = "\n*** ksh: no memory; exiting\n";
+		write(2, msg, sizeof(msg)-1);
+		_exit(128);
+	}
+	sh.in_nomemory = 1;
 	errormsg(SH_DICT, ERROR_SYSTEM|ERROR_PANIC, "out of memory (needed %zu bytes)", s);
-	UNREACHABLE();
+	/*
+	 * errormsg() normally longjmps via sh_exit(), which resets
+	 * sh.in_nomemory. If it returns anyway (e.g., if the top checkpoint
+	 * has mode 0), then we *must* exit now; continuing is too unsafe.
+	 */
+	_exit(128);
 }
 
 /*
  * The following are wrapper functions for memory allocation.
  * These functions will error out if the allocation fails.
  */
+
 RETURNS_NONNULL MALLOC_ATTR void *sh_malloc(size_t size)
 {
 	void *cp;
@@ -239,14 +253,26 @@ RETURNS_NONNULL MALLOC_ATTR void *sh_malloc(size_t size)
 	return cp;
 }
 
+/*
+ * Note that sh_realloc() callers MUST NOT update their recorded allocation
+ * size until sh_realloc() has returned.
+ */
 RETURNS_NONNULL void *sh_realloc(void *ptr, size_t size)
 {
 	void *cp;
 	cp = realloc(ptr, size);
 	if(!cp)
 	{
-		if(ptr)
-			free(ptr);
+		/*
+		 * Do not free ptr here; nomemory() longjmps out of the current
+		 * scope, so the caller never gets to store a new pointer. If
+		 * ptr is held in persistent state (a static variable or a
+		 * state struct field), freeing it would leave a dangling
+		 * pointer, risking use-after-free after the shell recovers.
+		 *
+		 * It's safe to leave the original allocation valid; realloc(3)
+		 * guarantees it on failure.
+		 */
 		nomemory(size);
 	}
 	return cp;
@@ -993,11 +1019,16 @@ void sh_setmatch(const char *v, ptrdiff_t vsize, ssize_t nmatch, ssize_t match[]
 		index *= 2*mp->nmatch;
 		i = (index+2*mp->nmatch)*(ptrdiff_t)sizeof(match[0]);
 		if(i >= (ssize_t)mp->msize)
-			mp->match = vmresize(mp->vm, mp->match, mp->msize = 2*(size_t)i);
+		{
+			size_t newsize = 2*(size_t)i;
+			mp->match = vmresize(mp->vm, mp->match, newsize);
+			mp->msize = newsize;
+		}
 		if(vsize >= mp->vsize)
 		{
-			mp->vsize = mp->vsize ? 2 * vsize : vsize + 1;
-			mp->val = vmresize(mp->vm, mp->val, (size_t)mp->vsize);
+			size_t newsize = mp->vsize ? 2 * (size_t)vsize : (size_t)vsize + 1;
+			mp->val = vmresize(mp->vm, mp->val, newsize);
+			mp->vsize = (ptrdiff_t)newsize;
 		}
 		memcpy(mp->match+index,match,(size_t)nmatch*2*sizeof(match[0]));
 		for(i=0; i < 2*nmatch; i++)
@@ -2104,9 +2135,10 @@ static void import1var(char *cp, size_t *save_env_n_ptr)
 	 * env var (invalid name); save it for sh_envgen() to pass it on to
 	 * child processes. Re-do this after forking, as the locale may change.
 	 */
-	n = ++(*save_env_n_ptr);
+	n = *save_env_n_ptr + 1;
 	sh.save_env = sh_realloc(sh.save_env, n * sizeof(char*));
 	sh.save_env[n - 1] = cp;
+	*save_env_n_ptr = n;
 }
 
 /*

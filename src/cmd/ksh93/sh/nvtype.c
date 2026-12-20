@@ -1789,9 +1789,9 @@ static void collect_type(Namval_t *np, int isdict)
 	}
 	if(typefree_num==typefree_max)
 	{
+		typefree_list = sh_realloc(typefree_list, (typefree_max+512)*sizeof(*typefree_list));
+		typefree_dict = sh_realloc(typefree_dict, typefree_max+512);
 		typefree_max += 512;
-		typefree_list = sh_realloc(typefree_list, typefree_max*sizeof(*typefree_list));
-		typefree_dict = sh_realloc(typefree_dict, typefree_max);
 	}
 	typefree_list[typefree_num] = np;
 	typefree_dict[typefree_num] = (char)isdict;

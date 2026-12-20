@@ -402,6 +402,7 @@ struct Shell_s
 	char		dont_optimize_builtins;
 	char		cond_expan;	/* set while processing ${var=val}, ${var:=val}, ${var?err}, ${var:?err} */
 	char		readavail;	/* set for read -n/-N to read available input, not a record */
+	char		in_nomemory;	/* set while nomemory() reports an out-of-memory error */
 	unsigned char	sigruntime[2];
 	/* nv_putsub() hack for nv_create() to avoid double arithmetic evaluation */
 	char		nv_putsub_already_called_sh_arith;
