@@ -33,7 +33,7 @@ esac
 set -o noglob
 
 command=iffe
-version=2026-11-18
+version=2026-12-20
 
 # DEFPATH should be inherited from package(1), but just in case...
 case $DEFPATH in
@@ -75,15 +75,144 @@ compile() # $cc ...
 	return $_compile_status
 }
 
+# Optional cross-invocation probe cache, enabled by setting $IFFE_CACHE
+# to a directory. Results are stored one entry per file, named by a
+# cksum of the entry key, and installed by rename so that concurrent
+# iffe processes can safely share the directory without locking.
+# Callers must key entries by everything the result depends on: the
+# compiler invocation, the test program, and content stamps of any
+# local headers or libraries involved. The cache directory is expected
+# to be build-scoped (discarded when the compiler or system headers
+# change); the package build system manages such a directory.
+# Callers should cache only exit statuses 0 and 1: genuine probe
+# failures overwhelmingly use 1, whereas higher statuses (shell
+# 126/127, loader failures, compiler crashes) are not reliable
+# evidence of a deterministic result and must not be cached.
+
+# If cksum is unavailable, stub it out so the direct cksum call sites
+# in the probe functions fail silently instead of emitting diagnostics;
+# the empty-hash guards below then make every cache lookup simply miss.
+command -v cksum >/dev/null 2>&1 || cksum() { return 1; }
+
+iffe_cache_get() # key -- sets $iffe_cache_result, returns 0 on a hit
+{
+	case $IFFE_CACHE in
+	?*) ;;
+	*)	return 1 ;;
+	esac
+	command -v cksum >/dev/null 2>&1 || return 1
+	ifc_hash=$(printf '%s' "$1" | cksum)
+	case $ifc_hash in
+	'')	return 1 ;;
+	esac
+	ifc_file=$IFFE_CACHE/${ifc_hash%% *}
+	test -f "$ifc_file" || return 1
+	{	IFS= read -r ifc_key || return 1
+		IFS= read -r iffe_cache_result || return 1
+	} < "$ifc_file"
+	test "$ifc_key" = "$1"
+}
+
+iffe_cache_put() # key result
+{
+	case $IFFE_CACHE in
+	?*) ;;
+	*)	return ;;
+	esac
+	command -v cksum >/dev/null 2>&1 || return
+	test -d "$IFFE_CACHE" || mkdir -p "$IFFE_CACHE" 2>/dev/null
+	test -d "$IFFE_CACHE" || return
+	ifp_hash=$(printf '%s' "$1" | cksum)
+	case $ifp_hash in
+	'')	return ;;
+	esac
+	ifp_tmp=$IFFE_CACHE/.tmp.$$
+	printf '%s\n%s\n' "$1" "$2" > "$ifp_tmp" 2>/dev/null || return
+	mv -f "$ifp_tmp" "$IFFE_CACHE/${ifp_hash%% *}" 2>/dev/null
+	return
+}
+
+iffe_cache_hdr_stamp() # hdr -- sets $ics_stamp to cksum stamps of $1 found in -I dirs of $cc/$includes
+{
+	ics_stamp=
+	ics_next=
+	for ics_w in $cc $includes
+	do	case $ics_next in
+		1)	ics_dir=$ics_w
+			ics_next=
+			;;
+		*)	case $ics_w in
+			-I)	ics_next=1
+				continue
+				;;
+			-I*)	ics_dir=${ics_w#-I}
+				;;
+			*)	continue
+				;;
+			esac
+			;;
+		esac
+		case $ics_dir in
+		'') ;;
+		*)	if	test -f "$ics_dir/$1"
+			then	ics_sum=$(cksum < "$ics_dir/$1")
+				ics_stamp="$ics_stamp $ics_dir/$1:${ics_sum%% *}"
+			fi
+			;;
+		esac
+	done
+}
+
+lib_link_probe() # lib -- link-probe with $cc against $1 (plus $lib), using the cache if enabled
+{
+	ilp_key=
+	ilp_stamp=
+	case $IFFE_CACHE in
+	?*)	case $1 in
+		*/*)
+			if	test -f "$1"
+			then	ilp_sum=$(cksum < "$1")
+				ilp_stamp=${ilp_sum%% *}
+			fi
+			;;
+		esac
+		ilp_src=
+		if	test -f "$tmp.c"
+		then	ilp_sum=$(cksum < "$tmp.c")
+			ilp_src=${ilp_sum%% *}
+		fi
+		ilp_key="libprobe|$cc|$ilp_src|$1|$lib|$ilp_stamp|$LD_LIBRARY_PATH|$LIBPATH|$DYLD_LIBRARY_PATH"
+		if	iffe_cache_get "$ilp_key"
+		then	case $iffe_cache_result in
+			0|1)	iffe_cached=1
+				return $iffe_cache_result ;;
+			*)	ilp_key=
+				;;
+			esac
+		fi
+		;;
+	esac
+	compile $cc -o $tmp.exe $tmp.c "$1" $lib <&$nullin >&$nullout
+	ilp_status=$?
+	case $ilp_key in
+	?*)	case $ilp_status in
+		0|1)	iffe_cache_put "$ilp_key" "$ilp_status" ;;
+		*)	;;
+		esac
+		;;
+	esac
+	return $ilp_status
+}
+
 is_hdr() # [ - ] [ file.c ] hdr
 {
 	case $1 in
-	-)	_is_hdr_flag=-; shift ;;
-	*)	_is_hdr_flag= ;;
+	-)	is_hdr_flag=-; shift ;;
+	*)	is_hdr_flag= ;;
 	esac
 	case $1 in
-	*.c)	_is_hdr_file=$1; shift ;;
-	*)	_is_hdr_file=$tmp.c ;;
+	*.c)	is_hdr_file=$1; shift ;;
+	*)	is_hdr_file=$tmp.c ;;
 	esac
 	is hdr $1
 	case $1 in
@@ -92,29 +221,70 @@ is_hdr() # [ - ] [ file.c ] hdr
 		# these since issue 1 (1988). It's 2026. Skip the compile to save time,
 		# but act like a positive test.
 		: 2>$tmp.e
+		is_hdr_status=0
 		;;
-	*)	compile $cc -c $_is_hdr_file <&$nullin >&$nullout 2>$tmp.e
+	*)	is_hdr_key=
+		is_hdr_status=
+		case $IFFE_CACHE in
+		?*)	iffe_cache_hdr_stamp $1
+			is_hdr_src=
+			if	test -f "$is_hdr_file"
+			then	is_hdr_sum=$(cksum < "$is_hdr_file")
+				is_hdr_src=${is_hdr_sum%% *}
+			fi
+			is_hdr_key="hdr|$cc|$is_hdr_src|$ics_stamp"
+			if	iffe_cache_get "$is_hdr_key"
+			then	case $iffe_cache_result in
+				0|1)	is_hdr_status=$iffe_cache_result
+					iffe_cached=1
+					: > $tmp.e
+					;;
+				*)	is_hdr_key=
+					;;
+				esac
+			fi
+			;;
+		esac
+		case $is_hdr_status in
+		'')	compile $cc -c $is_hdr_file <&$nullin >&$nullout 2>$tmp.e
+			is_hdr_status=$?
+			case $is_hdr_status in
+			0)	if	test -s $tmp.e
+				then	case $(grep '#.*error' $tmp.e) in
+					?*)	is_hdr_status=1 ;;
+					esac
+				fi
+				;;
+			esac
+			case $is_hdr_key in
+			?*)	case $is_hdr_status in
+				0|1)	iffe_cache_put "$is_hdr_key" "$is_hdr_status" ;;
+				*)	;;
+				esac
+				;;
+			esac
+			;;
+		esac
 		;;
 	esac
-	_is_hdr_status=$?
-	case $_is_hdr_status in
+	case $is_hdr_status in
 	0)	if	test -s $tmp.e
 		then	case $(grep '#.*error' $tmp.e) in
-			?*)	_is_hdr_status=1 ;;
+			?*)	is_hdr_status=1 ;;
 			esac
 		fi
 		;;
 	esac
-	case $_is_hdr_status in
-	0)	success $_is_hdr_flag
+	case $is_hdr_status in
+	0)	success $is_hdr_flag
 		;;
 	*)	case $debug in
 		3)	cat $tmp.e >&$stderr ;;
 		esac
-		failure $_is_hdr_flag
+		failure $is_hdr_flag
 		;;
 	esac
-	return $_is_hdr_status
+	return $is_hdr_status
 }
 
 pkg() # package
@@ -228,6 +398,8 @@ is() # op name
 
 success()
 {
+	succ_cached=$iffe_cached
+	iffe_cached=
 	case $1 in
 	-)	shift
 		;;
@@ -250,6 +422,9 @@ success()
 		0)	mm="yes" ;;
 		*)	mm="'$*'" ;;
 		esac
+		case $succ_cached in
+		1)	mm="$mm (cached)" ;;
+		esac
 		case $debug in
 		0)	echo " $mm" >&$stderr ;;
 		*)	echo "$command: ... $mm" >&$stderr ;;
@@ -260,6 +435,8 @@ success()
 
 failure()
 {
+	fail_cached=$iffe_cached
+	iffe_cached=
 	case $1 in
 	-)	shift ;;
 	*)	result=FAILURE
@@ -279,6 +456,9 @@ failure()
 		'')	case $# in
 			0)	mm="no" ;;
 			*)	mm=$* ;;
+			esac
+			case $fail_cached in
+			1)	mm="$mm (cached)" ;;
 			esac
 			;;
 		*)	mm=
@@ -455,18 +635,43 @@ checkcc()
 		done
 		;;
 	esac
-	echo "int i = 1;" > $tmp.c
-	if	compile $cc -c $tmp.c <&$nullin >&$nullout
-	then	echo "(;" > $tmp.c
-		if	compile $cc -c $tmp.c <&$nullin >&$nullout
-		then	cctest="should not compile '(;'"
+	checkcc_key=
+	checkcc_cached=
+	checkcc_probe=1
+	case $IFFE_CACHE in
+	?*)	checkcc_key="checkcc|$cc|$PACKAGE_PATH"
+		if	iffe_cache_get "$checkcc_key"
+		then	cctest=$iffe_cache_result
+			checkcc_cached=1
+			checkcc_probe=
 		fi
-	else	cctest="should compile 'int i = 1;'"
-	fi
+		;;
+	esac
+	case $checkcc_probe in
+	1)	echo "int i = 1;" > $tmp.c
+		if	compile $cc -c $tmp.c <&$nullin >&$nullout
+		then	echo "(;" > $tmp.c
+			if	compile $cc -c $tmp.c <&$nullin >&$nullout
+			then	cctest="should not compile '(;'"
+			fi
+		else	cctest="should compile 'int i = 1;'"
+		fi
+		case $checkcc_key in
+		?*)	case $cctest in
+			'')	iffe_cache_put "$checkcc_key" "$cctest" ;;
+			*)	;;	# do not cache failures: a cached failure would poison every later invocation
+			esac
+			;;
+		esac
+		;;
+	esac
 	case $cctest in
 	"")	cctest=0
 		;;
-	*)	echo "$command: $cc: not a C compiler: $cctest" >&$stderr
+	*)		case $checkcc_cached in
+			1)	echo "$command: $cc: not a C compiler: $cctest (cached)" >&$stderr ;;
+			*)	echo "$command: $cc: not a C compiler: $cctest" >&$stderr ;;
+			esac
 		exit 1
 		;;
 	esac
@@ -536,6 +741,7 @@ executable="test -x"
 exists="test -e"
 gothdr=
 gotlib=
+iffe_cached=
 idno=
 idyes=
 ifs=${IFS-'
@@ -607,6 +813,13 @@ case $( (getopts '[-][123:xyz]' opt --xyz; echo 0$opt) 2>/dev/null ) in
 	are fundamental differences. The latter tend to generate global
 	headers accessed by all components in a package, whereas \biffe\b is
 	aimed at localized, self contained feature testing.]
+[+?Repeated probe results can be reused across invocations by setting
+	the environment variable \bIFFE_CACHE\b to a directory. Header probes,
+	candidate library link probes and the compiler sanity check are then
+	cached by compiler invocation and test program, including content
+	stamps of any local headers or libraries involved. The cache
+	directory should be discarded when the compiler or system headers
+	change; build systems may manage a persistent per-build directory.]
 [+?Output is generated in \b'"$dir"$'/\b\atest\a by default, where \atest\a is
 	the base name of \afile\a\b.iffe\b or the \biffe\b \brun\b
 	file operand. Output is first generated in a temporary file; the
@@ -2386,13 +2599,14 @@ int x;
 					*)	is LIB $p
 						;;
 					esac
-					if      test "$p" = -lm || compile $cc -o $tmp.exe $tmp.c $p $lib <&$nullin >&$nullout
+					if      test "$p" = -lm || lib_link_probe $p
 					then	success
 						gotlib="$gotlib + $p"
 						lib="$p $lib"
 						e=0
 					else	a=
 						e=1
+						iffe_cached=
 						for l in $z
 						do	case $l in
 							-)	a=

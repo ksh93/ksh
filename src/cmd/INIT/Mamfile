@@ -175,6 +175,7 @@ make test virtual
 	make test.iffe virtual
 		makp iffe.tst
 		makp %{INSTALLROOT}/src/cmd/INIT/iffe
-		exec - regress --verbose %{^}
+		note * run without the iffe probe cache so verbose output is deterministic
+		exec - IFFE_CACHE= regress --verbose %{^}
 	done
 done test
