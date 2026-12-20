@@ -2,6 +2,12 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-20:
+
+- Fixed an illegal instruction crash on x86_64 systems without BMI2
+  (such as macOS on older Intel CPUs) when handling multibyte UTF-8
+  characters in a UTF-8 locale.
+
 2026-12-19:
 
 - Command substitutions consisting only of a redirection, such as $(</dev/null),

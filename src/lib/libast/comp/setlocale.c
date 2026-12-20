@@ -38,6 +38,7 @@
 #include "FEATURE/locale"
 
 #ifdef BMI2
+#include <cpuid.h>
 #include <x86intrin.h>
 #endif
 
@@ -323,6 +324,19 @@ utf8_bmi2_mblen(const char* str, size_t n)
 	wchar_t		w;
 
 	return utf8_bmi2_mbtowc(&w, str, n);
+}
+
+/*
+ * BMI2 is leaf 7 EBX bit 8. Do not use __builtin_cpu_supports("bmi2"):
+ * some Apple clang versions falsely report it on CPUs without BMI2.
+ */
+static int
+cpu_supports_bmi2(void)
+{
+	unsigned int	eax, ebx, ecx, edx;
+
+	return __get_cpuid_max(0, NULL) >= 7 &&
+		__get_cpuid_count(7, 0, &eax, &ebx, &ecx, &edx) && (ebx & (1u << 8));
 }
 #endif
 
@@ -1975,7 +1989,7 @@ set_ctype(Lc_category_t* cp)
 	{
 		ast.mb.cur_max = 6;
 #ifdef BMI2
-		if(__builtin_cpu_supports("bmi2"))
+		if (cpu_supports_bmi2())
 		{
 			ast.mb.len = utf8_bmi2_mblen;
 			ast.mb.towc = utf8_bmi2_mbtowc;
