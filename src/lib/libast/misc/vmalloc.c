@@ -59,6 +59,8 @@ static inline void *vmalloc_i(Vmalloc_t *vm, size_t size, int init)
 {
 	Vmblock_t	*bp;
 
+	if (size > SIZE_MAX - VBLOCKOFFSET)
+		return fail(vm, size);
 	if (!(bp = init ? calloc(1, size + VBLOCKOFFSET) : malloc(size + VBLOCKOFFSET)))
 		return fail(vm, size);
 	bp->size = size;
@@ -84,19 +86,20 @@ void *vmresize_i(Vmalloc_t *vm, void *ap, size_t size, int init)
 {
 	Vmblock_t	*bp, *tmp;
 
-	if (!ap)
-		return vmalloc_i(vm, size, init);
 	if (!size)
 	{
-		vmfree(vm, ap);
+		if (ap)
+			vmfree(vm, ap);
 		return NULL;
 	}
+	if (!ap)
+		return vmalloc_i(vm, size, init);
 	bp = (Vmblock_t*)((char*)ap - VBLOCKOFFSET);
 	/* Resize block */
-	if (!(tmp = realloc(bp, size + VBLOCKOFFSET)))
+	if (size > SIZE_MAX - VBLOCKOFFSET || !(tmp = realloc(bp, size + VBLOCKOFFSET)))
 	{
 		if (vm->options & VM_FREEONFAIL)
-			free(bp);
+			vmfree(vm, ap);
 		return fail(vm, size);
 	}
 	if (tmp != bp)
@@ -143,6 +146,8 @@ void vmfree(Vmalloc_t *vm, void *ap)
 {
 	Vmblock_t	*bp;
 
+	if (!ap)
+		return;
 	bp = (Vmblock_t*)((char*)ap - VBLOCKOFFSET);
 	if (!bp->prev)
 		vm->_list_ = bp->next;

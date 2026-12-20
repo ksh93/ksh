@@ -11,6 +11,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed 'read' hanging on end-of-file without a final newline when
   reading from a FIFO on macOS, a regression introduced on 2026-12-19.
 
+- Fixed out-of-memory handling leaving dangling pointers that could crash
+  the shell (or corrupt memory) if it recovered and kept running. An
+  interactive shell now returns to the prompt after an out-of-memory error
+  instead of being left in an inconsistent state.
+
 2026-12-19:
 
 - Command substitutions consisting only of a redirection, such as $(</dev/null),
