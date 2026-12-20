@@ -19,8 +19,26 @@
 ########################################################################
 # generate the ksh math builtin table
 # include math.tab
+#
+# This is the shared engine for the FEATURE/math build fragments. The
+# Mamfile runs features/math1.sh..math10.sh (one group of consecutive
+# math.tab rows each; the first group, math1, also emits the header
+# preamble and table frame) as separate parallel make targets, then
+# concatenates the
+# sections they emit (between the @@math-@@ marker comments, which are
+# stripped during assembly) into FEATURE/math. Each wrapper sets
+# math_first/math_last naming the first and last math.tab row of its
+# group (with neither set, the engine runs standalone on all rows).
+# The first group also sets math_header=1 to emit the header
+# preamble and table frame in the same run, instead of spending a
+# separate iffe invocation on a part that probes nothing. Probes for a group only cover that group's names (plus any
+# "=alias" targets they reference), so the groups can run in parallel.
+# When adding a function to math.tab, add its row within the range of
+# the group it alphabetically belongs to; no wrapper edit is needed.
+# The fixed system facts (long double, ieeefp) are probed once by
+# features/mathprobe.sh and sourced from ./mathprobe.sh (see below).
 
-# @(#)math.sh (ksh 93u+m) 2026-11-18
+# @(#)math.sh (ksh 93u+m) 2026-12-20
 
 case $ZSH_VERSION in
 ?*)	emulate ksh ;;
@@ -40,15 +58,33 @@ eval $1
 shift
 table=$1
 
-# iffe(1) detects long double only if sizeof(long double) > sizeof(double).
-eval $(iffe $iffeflags -c "$cc" - typ long.double 2>&$stderr)
+# The fixed system facts below are identical in every part; the
+# Mamfile probes them once (features/mathprobe.sh) and the engine
+# sources the assignments from ./mathprobe.sh in Mamfile-driven parts
+# ($math_first set by the wrapper). Standalone runs, and manual
+# part runs without that file, probe inline as before.
 
-eval $(iffe $iffeflags -c "$cc" - tst use_ieeefp -lm 'note{' 'ieeefp.h plays nice' '}end' \
-	'link{' \
-		'#include <math.h>' \
-		'#include <ieeefp.h>' \
-		'int main(void) { return 0; }' \
-	'}end')
+mathprobe=
+case ${math_first:-} in
+?*)	test -f ./mathprobe.sh && mathprobe=./mathprobe.sh ;;
+esac
+case $mathprobe in
+?*)	. "$mathprobe" ;;
+*)
+	# iffe(1) detects long double only if sizeof(long double) > sizeof(double).
+	eval $(iffe $iffeflags -c "$cc" - typ long.double 2>&$stderr)
+
+	eval $(iffe $iffeflags -c "$cc" - tst use_ieeefp -lm 'note{' 'ieeefp.h plays nice' '}end' \
+		'link{' \
+			'#include <math.h>' \
+			'#include <ieeefp.h>' \
+			'int main(void) { return 0; }' \
+		'}end')
+	case $_use_ieeefp in
+	1)	eval $(iffe $iffeflags -c "$cc" - hdr ieeefp.h 2>&$stderr) ;;
+	esac
+	;;
+esac
 case $_use_ieeefp in
 1)	iffehdrs="$iffehdrs ieeefp.h" ;;
 esac
@@ -72,6 +108,8 @@ nums=
 while	read type args name aka
 do	case $type in
 	[fix])	names="$names $name"
+		rows="$rows $name"
+		_numsthis=
 		case " $c90 " in
 		*" $name "*)
 			;;  # C90, see above
@@ -108,15 +146,64 @@ do	case $type in
 					*,$1,*)	;;
 					*)	nums="$nums,$1" ;;
 					esac
+					_numsthis="$_numsthis,$1"
 					shift
 				done
 				;;
 			esac
 		done
-		eval TYPE_$name='$type' ARGS_$name='$args' AKA_$name='$aka'
+		eval TYPE_$name='$type' ARGS_$name='$args' AKA_$name='$aka' NUMS_$name='$_numsthis'
 		;;
 	esac
 done
+
+# Select the names this run is responsible for (see the header comment).
+# gennames are the math.tab rows to generate output for; probenames also
+# includes any "=alias" targets referenced by those rows, whose library
+# symbols the generation of an alias intercept function depends on.
+
+case ${math_first:-} in
+	'')	gennames=$names
+		probenames=$names
+		probnums=$nums
+		;;
+	*)	gennames=
+	inrange=0
+	for name in $rows
+	do	case $name in
+		$math_first)	inrange=1 ;;
+		esac
+		case $inrange in
+		1)	gennames="$gennames $name" ;;
+		esac
+		case $name in
+		$math_last)	inrange=2 ;;
+		esac
+	done
+	case $inrange in
+	2)	;;
+	*)	echo "$command: math_first/math_last '$math_first'..'$math_last' not found in order in $table" >&2
+		exit 1
+		;;
+	esac
+	probenames=$gennames
+	probnums=
+	for name in $gennames
+	do	eval aka='$'AKA_$name x='$'NUMS_$name
+		probnums="$probnums$x"
+		for a in $aka
+		do	case $a in
+			*=*)	t=${a%%=*}
+				case " $probenames " in
+				*" $t "*)	;;
+				*)	probenames="$probenames $t" ;;
+				esac
+				;;
+			esac
+		done
+	done
+	;;
+esac
 
 # Check the math library.
 
@@ -131,7 +218,7 @@ done
 
 batch=
 librest=
-for name in $names
+for name in $probenames
 do	eval t='$'TYPE_$name
 	case $t in
 	f|x)	case $name in
@@ -217,9 +304,16 @@ do	eval t='$'_lib_$name
 	test "$t" = 1 || libs="$libs,$name"
 done
 
-eval $(iffe $iffeflags -c "$cc" - lib $libs $iffehdrs $iffelibs 2>&$stderr)
+# Skip the lib/npt,mac/num probes when their symbol list is empty
+# (e.g. the header part, or a group whose batch link probe succeeded
+# and which references no numeric constants): an iffe call with no
+# symbols would only re-check the headers in $iffehdrs.
+case $libs in
+'')	;;
+*)	eval $(iffe $iffeflags -c "$cc" - lib $libs $iffehdrs $iffelibs 2>&$stderr) ;;
+esac
 lib=
-for name in $names
+for name in $probenames
 do	eval x='$'_lib_${name}l y='$'_lib_${name}
 	case $x in
 	1)	lib="$lib,${name}l" ;;
@@ -235,9 +329,22 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name}
 		;;
 	esac
 done
-eval $(iffe $iffeflags -c "$cc" - npt,mac $lib $iffehdrs $iffelibs 2>&$stderr)
-eval $(iffe $iffeflags -c "$cc" - num $nums $iffehdrs $iffelibs 2>&$stderr)
+case $lib in
+'')	;;
+*)	eval $(iffe $iffeflags -c "$cc" - npt,mac $lib $iffehdrs $iffelibs 2>&$stderr) ;;
+esac
+case $probnums in
+'')	;;
+*)	eval $(iffe $iffeflags -c "$cc" - num $probnums $iffehdrs $iffelibs 2>&$stderr) ;;
+esac
 
+case $math_header in
+1)	echo '/* @@math-head@@ */' ;;
+esac
+
+case ${math_first:-}:$math_header in
+?*:)	;;
+*)
 # for privacy and brevity, strip leading $PACKAGEROOT/ from header comment
 cat <<!
 #if __clang__
@@ -269,6 +376,12 @@ cat <<!
 #endif
 !
 echo
+;;
+esac
+
+case ${math_first:-} in
+?*)	echo '/* @@math-funcs@@ */' ;;
+esac
 
 # generate the intercept functions and table entries
 
@@ -276,7 +389,7 @@ nl='
 '
 ht='	'
 tab=
-for name in $names
+for name in $gennames
 do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name} aka='$'AKA_${name}
 	case $r in
 	i)	L=int R=1 ;;
@@ -451,15 +564,36 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name}
 		tab="$tab$nl$ht\"\\0${R}${a}${x}\",$ht(Math_f)$f,"
 	done
 done
-tab="$tab$nl$ht\"\",$ht${ht}NULL"
+case ${math_first:-} in
+?*)	echo '/* @@math-table@@ */'
+	printf '%s\n' "$tab"
+	case $math_header in
+	1)	cat <<-!
+		/* @@math-table-head@@ */
 
-cat <<!
+		/*
+		 * first byte is two-digit octal number.  Last digit is number of args
+		 * first digit is 0 if return value is double, 1 for integer
+		 */
+		const struct mathtab shtab_math[] =
+		{
+		/* @@math-table-foot@@ */
+		$ht"",		NULL
+		};
+		!
+		;;
+	esac
+	;;
+*)	tab="$tab$nl$ht\"\",$ht${ht}NULL"
+	cat <<-!
 
-/*
- * first byte is two-digit octal number.  Last digit is number of args
- * first digit is 0 if return value is double, 1 for integer
- */
-const struct mathtab shtab_math[] =
-{$tab
-};
-!
+	/*
+	 * first byte is two-digit octal number.  Last digit is number of args
+	 * first digit is 0 if return value is double, 1 for integer
+	 */
+	const struct mathtab shtab_math[] =
+	{$tab
+	};
+	!
+	;;
+esac
