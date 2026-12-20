@@ -74,6 +74,17 @@ ssize_t sfpkrd(int	fd,	/* file descriptor */
 #if !_socket_peek
 	t &= ~SOCKET_PEEK;
 #endif
+#if _socket_peek && defined(S_ISSOCK)
+	/* recv(MSG_PEEK) only works on sockets; do not use the select()+peek
+	 * path on FIFOs/pipes, where it can hang waiting for data/EOF. */
+	if(t & SOCKET_PEEK)
+	{
+		struct stat	st;
+
+		if(fstat(fd, &st) < 0 || !S_ISSOCK(st.st_mode))
+			t &= ~SOCKET_PEEK;
+	}
+#endif
 
 	for(ntry = 0; ntry < 2; ++ntry)
 	{

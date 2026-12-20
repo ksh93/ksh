@@ -8,6 +8,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   (such as macOS on older Intel CPUs) when handling multibyte UTF-8
   characters in a UTF-8 locale.
 
+- Fixed 'read' hanging on end-of-file without a final newline when
+  reading from a FIFO on macOS, a regression introduced on 2026-12-19.
+
 2026-12-19:
 
 - Command substitutions consisting only of a redirection, such as $(</dev/null),
