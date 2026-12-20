@@ -94,18 +94,27 @@ Then `cd` to the top directory and run:
 bin/package make
 ```
 
-To suppress compiler output, use `quiet make` instead of `make`.
-
 In some non-POSIX shells you might need to prepend `sh` to all calls to `bin/package`.
 
-Parallel building is supported by appending `-j` followed by the
+On systems with multiple CPU cores, the build is done in parallel by default
+to seped it up. This can be controlled by appending `-j` followed by the
 desired maximum number of concurrent jobs, e.g., `bin/package make -j4`.
-This speeds up building on systems with more than one CPU core.
-(Type `bin/package host cpu` to find out how many CPU cores your system has.)
+The default `-j` option value is the number of CPU cores on the system as
+detected by `bin/package host cpu`. Use `-j1` to disable parallel building.
 
 The compiled binaries are stored in the `arch` directory, in a subdirectory
 that corresponds to your architecture. The command `bin/package host type`
 outputs the name of this subdirectory.
+
+By default, the build output is logged in
+`arch/$(bin/package host type)/lib/package/gen/make.out`
+and copied to the terminal. To avoid the latter use the `quiet` qualifier:
+`bin/package quiet make ...` (output is still stored in the log).
+If you need the compiler to write its output directly to standard
+output/error, use the `nolog` qualifier and disable parallel building:
+`bin/package nolog make -j1`
+or alternatively, keep the parallelism and accept chaotic output:
+`bin/package nolog make -c`
 
 Dynamically linked binaries, if supported for your system, are stored in
 `dyn/bin` and `dyn/lib` subdirectories of your architecture directory.

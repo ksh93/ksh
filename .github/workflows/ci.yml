@@ -15,7 +15,7 @@ jobs:
     - name: Checkout sources
       uses: actions/checkout@main
     - name: Build
-      run: bin/package make -j5
+      run: bin/package make
     - name: Regression tests
       run: |
         PS4="$PS4[ci.yml] "
@@ -30,14 +30,14 @@ jobs:
         sed --regexp-extended --in-place=.orig \
           '/^SHOPT (AUDIT|BGX|BRACEPAT|ESH|FIXEDARRAY|HISTEXPAND|MULTIBYTE|NAMESPACE|OPTIMIZE|SPAWN|STATS|VSH)=/ s/=1?/=0/' \
           src/cmd/ksh93/SHOPT.sh &&
-        bin/package make -j5 &&
+        bin/package make &&
         : default regression tests with SHOPTs disabled &&
         bin/shtests &&
         : enable SHOPT_SCRIPTONLY, rebuild ksh &&
         sed --regexp-extended --in-place=.orig \
           '/^SHOPT SCRIPTONLY=/ s/=0?/=1/' \
           src/cmd/ksh93/SHOPT.sh &&
-        bin/package make -j5 &&
+        bin/package make &&
         : default regression tests with SHOPT_SCRIPTONLY enabled &&
         bin/shtests
   MacOS:
@@ -47,7 +47,7 @@ jobs:
     - name: Checkout sources
       uses: actions/checkout@main
     - name: Build
-      run: bin/package make -j5
+      run: bin/package make
     - name: Regression tests
       run: |
         PS4="$PS4[ci.yml] "
@@ -62,13 +62,13 @@ jobs:
         sed -E -i.orig \
           '/^SHOPT (AUDIT|BGX|BRACEPAT|ESH|FIXEDARRAY|HISTEXPAND|MULTIBYTE|NAMESPACE|OPTIMIZE|SPAWN|STATS|VSH)=/ s/=1?/=0/' \
           src/cmd/ksh93/SHOPT.sh &&
-        bin/package make -j5 &&
+        bin/package make &&
         : default regression tests with SHOPTs disabled &&
         bin/shtests &&
         : enable SHOPT_SCRIPTONLY, rebuild ksh &&
         sed -E -i.orig \
           '/^SHOPT SCRIPTONLY=/ s/=0?/=1/' \
           src/cmd/ksh93/SHOPT.sh &&
-        bin/package make -j5 &&
+        bin/package make &&
         : default regression tests with SHOPT_SCRIPTONLY enabled &&
         bin/shtests

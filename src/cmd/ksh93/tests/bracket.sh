@@ -764,7 +764,7 @@ do	[[ $v == $p ]] &
 	kill "$!" 2>/dev/null
 	((e==0)) || err_exit "$p fails to match 300k x (got status $e$( ((e>128)) && print -n /SIG && kill -l "$e" ))"
 done
-v=$(printf %300000s | sed 's/  /ab/g')
+v=$(printf '%300000s\n' | sed 's/  /ab/g')
 for p in '+(ab)' '+(ab)*'
 do	[[ $v == $p ]] &
 	pid=$!
