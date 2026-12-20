@@ -168,8 +168,8 @@ case $(getopts '[-][123:xyz]' opt --xyz 2>/dev/null; echo 0$opt) in
 	    \b$INSTALLROOT/lib/package/gen/make.out\b. This qualifier should be
 	    used if separate and unmodified standard output and standard error
 	    streams are required.
-	    Note that passing the \b-j\b\aN\a option to the \bmake\b action
-	    for parallel building will still combine the streams, unless
+	    Note that parallel building (the default for the \bmake\b
+	    action, or \b-j\aN\a) will still combine the streams, unless
 	    \b-c\b for chaotic parallel build output is also given.]
         [+quiet?Do not list captured action output.
 	    Has no effect if \bnolog\b is also given.]
@@ -235,7 +235,9 @@ case $(getopts '[-][123:xyz]' opt --xyz 2>/dev/null; echo 0$opt) in
             \b$PACKAGEROOT\b directory tree. Leaf directory names matching the
             \b|\b-separated shell pattern \b$MAKESKIP\b are ignored. The
             \bview\b action is done before making. \aoption\a operands are
-	    passed to the underlying \bmamake\b command.]
+	    passed to the underlying \bmamake\b command. Parallel building
+	    is the default, with one job per CPU as reported by
+	    \b'$command$' host cpu\b; pass \b-j\aN\a to override.]
         [+results\b [ \bfailed\b ]] [ \bpath\b ]] [ \bold\b ]] [\bmake\b | \btest\b | \bwrite\b ]]?List
             results and interesting messages captured by the most recent
             \bmake\b (default), \btest\b or \bwrite\b action. \bold\b
@@ -407,9 +409,9 @@ DESCRIPTION
     nolog Do not redirect standard output and standard error into
           $INSTALLROOT/lib/package/gen/make.out. This qualifier should be used
           if separate and unmodified standard output and standard error streams
-          are required. Note that passing the -jN option to the make action for
-          parallel building will still combine the streams, unless -c for
-          chaotic parallel build output is also given.
+          are required. Note that parallel building (the default for the
+          make action, or -jN) will still combine the streams, unless -c
+          for chaotic parallel build output is also given.
     quiet Do not list captured action output. Has no effect if nolog is also
           given.
     verbose
@@ -464,7 +466,9 @@ DESCRIPTION
           $INSTALLROOT directory tree viewpathed on top of the $PACKAGEROOT
           directory tree. Leaf directory names matching the |-separated shell
           pattern $MAKESKIP are ignored. The view action is done before making.
-          option operands are passed to the underlying mamake command.
+          option operands are passed to the underlying mamake command. Parallel
+          building is the default, with one job per CPU as reported by
+          package host cpu; pass -jN to override.
     results [ failed ] [ path ] [ old ] [make | test | write ]
           List results and interesting messages captured by the most recent
           make (default), test or write action. old specifies the previous
@@ -1733,8 +1737,15 @@ then	case $(uname) in
 	AIX )	DEFPATH="/opt/freeware/bin:$DEFPATH" ;;
 	esac
 fi
-
-export DEFPATH  # for iffe, etc.
+# Do not accept empty path components in the default path -- looking at you, DragonflyBSD >:-/
+IFS=: p=
+for d in $DEFPATH
+do	case $d in
+	/?* )	p=${p:+$p:}$d ;;
+	esac
+done
+IFS=$ifs
+export "DEFPATH=$p"  # for iffe, etc.
 
 # do not put $DEFPATH first, e.g., it must be possible to choose another compiler with $PATH.
 # For some standard command invocations it is safer to use $DEFPATH; they should be special-cased.
@@ -2115,11 +2126,15 @@ eval "set -- $args"
 # skip and save mamake(1) options in makeflags
 # (if mamake learns/forgets an option, replace the option string below with the output of 'mamake --posix')
 OPTIND=1 target=
+jobs=
 while	getopts 'cef:ij:knr:C:D:FNVGS' o
 do	case $o in
 	'?')	exit 2
 		;;
 	f | j | r | C | D)
+		case $o in
+		j)	jobs=1 ;;
+		esac
 		shellquote OPTARG
 		makeflags="$makeflags -$o $OPTARG"
 		;;
@@ -2128,6 +2143,18 @@ do	case $o in
 	esac
 done
 shift $((OPTIND - 1))
+
+# build in parallel by default, with one job per CPU, unless -j was given
+# (hostinfo() is called in a subshell as it clobbers global variables such as $cc)
+case $jobs$action in
+make)	_hostinfo_=$(hostinfo cpu; echo "$_hostinfo_")
+	case $_hostinfo_ in
+	''|*[!0-9]*) ;;
+	*)	makeflags="$makeflags -j $_hostinfo_" ;;
+	esac
+	;;
+esac
+
 for	i
 do	shellquote i
 	target="$target $i"
