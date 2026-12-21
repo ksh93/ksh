@@ -158,7 +158,7 @@ extern int		nv_arrayisset(Namval_t*, Namarr_t*);
 extern int		nv_arraysettype(Namval_t*, Namval_t*, const char*, nvflag_t);
 extern ssize_t		nv_aimax(Namval_t*);
 extern int		nv_atypeindex(Namval_t*, const char*);
-extern void		nv_setlist(struct argnod*, nvflag_t, Namval_t*);
+extern Namval_t	**nv_setlist(struct argnod*, nvflag_t, Namval_t*);
 #if SHOPT_OPTIMIZE
     extern void		nv_optimize(Namval_t*);
     extern void		nv_optimize_clear(Namval_t*);

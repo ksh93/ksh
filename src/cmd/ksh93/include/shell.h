@@ -400,6 +400,7 @@ struct Shell_s
 	/* nv_putsub() hack for nv_create() to avoid double arithmetic evaluation */
 	char		nv_putsub_already_called_sh_arith;
 	int		nv_putsub_idx;	/* saves array index obtained by nv_putsub() using sh_arith() */
+	Namval_t	**nodelist;	/* nodes assigned via the environment list, for declaration commands */
 	int16_t		level;		/* ${.sh.level} */
 	int16_t		level_delta;	/* ${.sh.level} adjustment for DEBUG trap scope switching */
 #if SHOPT_STATS

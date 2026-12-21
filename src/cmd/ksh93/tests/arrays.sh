@@ -1735,4 +1735,13 @@ integer -a A
 	"(created elements: ${!A[@]})"
 
 # ======
+# Subscripts in assignments should not be doubly evaluated.
+integer i=0
+typeset -i a[i++]=5
+typeset -i a[i++]=7
+[[ ${a[0]} == 5 && ${a[1]} == 7 && $i == 2 ]] || err_exit 'typeset -i a[i++]=v gave wrong elements' \
+	"or evaluated subscript twice (a=${a[*]}, i=$i)"
+unset a i
+
+# ======
 END_TESTS

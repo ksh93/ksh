@@ -967,6 +967,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				comn = com[argn-1];
 			}
 			io = t->tre.treio;
+			sh.nodelist = NULL;
 			if(sh.envlist = argp = t->com.comset)
 			{
 				if(argn==0 || (np && (nv_isattr(np,BLT_DCL) || (!command && nv_isattr(np,BLT_SPC)))))
@@ -1032,7 +1033,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					{
 						/* (bare assignment(s) or special builtin) and no 'command' prefix,
 						 * or we're inside a type definition: exit on error */
-						nv_setlist(argp,flgs,tp);
+						sh.nodelist = nv_setlist(argp,flgs,tp);
 					}
 					else
 					{
@@ -1041,7 +1042,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 						sh_pushcontext(chkp,SH_JMPCMD);
 						jmpval = sigsetjmp(chkp->buff,0);
 						if(!jmpval)
-							nv_setlist(argp,flgs,tp);
+							sh.nodelist = nv_setlist(argp,flgs,tp);
 						sh_popcontext(chkp);
 						if(jmpval)	/* error occurred */
 						{
