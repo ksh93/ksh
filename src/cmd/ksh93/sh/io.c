@@ -1497,6 +1497,12 @@ static char *io_usename(char *name, int *perm, int fno, int mode)
 				return NULL;
 			if(!S_ISREG(statb.st_mode))
 				return NULL;
+			/*
+			 * Renaming the temporary file over the target may replace even a read-only
+			 * file (rename needs only directory write permission). Refuse to do this.
+			 */
+			if(sh_access(name,W_OK) != 0)
+				return NULL;
 			*perm = statb.st_mode&(RW_ALL|(S_IXUSR|S_IXGRP|S_IXOTH));
 		}
 		else if(fd < 0  && errno!=ENOENT)

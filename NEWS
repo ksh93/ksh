@@ -11,6 +11,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Prefix expansion (${!name*}) returned nothing immediately after creating
     a type with 'enum' or 'typeset -T', because type creation left the
     shell's variable-tree search context pointing at the wrong tree.
+  - The '>; ' rewrite redirection replaced a read-only file (by renaming its
+    temporary file over it) instead of failing with a permission error like
+    '>' does, silently destroying the file's contents.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
