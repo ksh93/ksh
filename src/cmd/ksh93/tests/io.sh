@@ -520,6 +520,14 @@ print hello there world > $tmp/foobar
 $SHELL -c "sed  -e 's/there //' $tmp/foobar  >; $tmp/foobar"
 [[ $(<$tmp/foobar) == 'hello world' ]] || err_exit '>; redirection not working with -c on a simple command'
 
+print hello there world > $tmp/foobar
+chmod a-w $tmp/foobar
+if	[[ ! -w $tmp/foobar ]]
+then	(: >; $tmp/foobar) 2> /dev/null && err_exit '>; should fail for a file without write permission'
+	[[ $(<$tmp/foobar) == 'hello there world' ]] || err_exit '>; clobbered a read-only file'
+fi
+chmod u+w $tmp/foobar
+
 binfalse=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p false)
 for	(( i=1; i < 50; i++ ))
 do	out=$("$binfalse" 2>/dev/null)
