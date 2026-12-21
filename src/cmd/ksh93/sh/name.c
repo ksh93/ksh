@@ -1214,7 +1214,7 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 #endif /* SHOPT_FIXEDARRAY */
 				if(!np)
 				{
-					if(!nq && *sp=='[' && *cp==0 && cp[-1]==']')
+					if(!nq && !sh.namref_root && *sp=='[' && *cp==0 && cp[-1]==']')
 					{
 						/*
 						 * for backward compatibility
@@ -3532,6 +3532,12 @@ void nv_setref(Namval_t *np, Dt_t *hp, nvflag_t flags)
 	}
 	if(hp)
 		hpnext = dtvnext(hp);
+	/*
+	 * While probing the target, resolve variables in any subscript
+	 * (e.g. the 'i' in 'ar[i++]') in the nameref's scope root, not
+	 * the current scope; see arith.c LOOKUP.
+	 */
+	sh.namref_root = hp;
 	if((nr=nv_open(cp, hp?hp:sh.var_tree, flags|NV_NOSCOPE|NV_NOADD|NV_NOFAIL)))
 		nq = nr;
 	else if(hpnext && dtvnext(hpnext)==sh.var_base && (nr=nv_open(cp,hpnext,flags|NV_NOSCOPE|NV_NOADD|NV_NOFAIL)))
@@ -3578,6 +3584,7 @@ void nv_setref(Namval_t *np, Dt_t *hp, nvflag_t flags)
 		if(sh.last_root)
 			hp = sh.last_root;
 	}
+	sh.namref_root = NULL;
 	if(sh.last_root == sh.var_tree && root!=sh.var_tree)
 	{
 		nv_unset(np,NV_RDONLY);

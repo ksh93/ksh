@@ -408,6 +408,7 @@ struct Shell_s
 	char		nv_putsub_already_called_sh_arith;
 	int		nv_putsub_idx;	/* saves array index obtained by nv_putsub() using sh_arith() */
 	Namval_t	**nodelist;	/* nodes assigned via the environment list, for declaration commands */
+	Dt_t		*namref_root;	/* scope root for resolving nameref target subscripts, while in nv_setref() */
 	int16_t		level;		/* ${.sh.level} */
 	int16_t		level_delta;	/* ${.sh.level} adjustment for DEBUG trap scope switching */
 #if SHOPT_STATS
