@@ -19,7 +19,7 @@
 ########################################################################
 : generate getconf and limits info
 #
-# @(#)conf.sh (ksh 93u+m) 2026-04-09
+# @(#)conf.sh (ksh 93u+m) 2026-12-21
 #
 # this script generates these files from the table file in the first arg
 # the remaining args are the C compiler name and flags
@@ -60,6 +60,7 @@ esac
 append=0
 debug=
 extra=0
+jobs=1
 keep_call='*'
 keep_name='*'
 trace=
@@ -69,11 +70,12 @@ do	case $1 in
 	-a)	append=1 ;;
 	-c*)	keep_call=${1#-?} ;;
 	-d*)	debug=$1 ;;
+	-j*)	jobs=$(( ${1#-?} )); test "$jobs" -lt 1 && jobs=1 ;;
 	-l)	extra=1 ;;
 	-n*)	keep_name=${1#-?} ;;
 	-t)	trace=1 ;;
 	-v)	verbose=1 ;;
-	-*)	echo "Usage: $command [-a] [-ccall-pattern] [-dN] [-l] [-nname_pattern] [-t] [-v] conf.tab" >&2; exit 2 ;;
+	-*)	echo "Usage: $command [-a] [-ccall-pattern] [-dN] [-jN] [-l] [-nname_pattern] [-t] [-v] conf.tab" >&2; exit 2 ;;
 	*)	break ;;
 	esac
 	shift
@@ -895,18 +897,19 @@ done
 name_max=1
 export tmp name standard call cc
 
-exec > $tmp.t
-for key in $keys
-do	eval name=\"'$'CONF_name_$key\"
+conf_probe_one() # key
+{
+	key=$1
+	eval name=\"'$'CONF_name_$key\"
 	case $name in
-	'')		continue ;;
+	'')		return ;;
 	$keep_name)	;;
-	*)		continue ;;
+	*)		return ;;
 	esac
 	eval call=\"'$'CONF_call_$key\"
 	case $call in
 	$keep_call)	;;
-	*)		continue ;;
+	*)		return ;;
 	esac
 	eval standard=\"'$'CONF_standard_$key\"
 	eval section=\"'$'CONF_section_$key\"
@@ -972,6 +975,7 @@ do	eval name=\"'$'CONF_name_$key\"
 	*)	standards="$standards $standard"
 		;;
 	esac
+	meta_std=$standard
 	conf_standard=CONF_${standard}
 	case $call in
 	CS)	conf_call=CONF_confstr
@@ -1418,7 +1422,92 @@ ${script}
 	if	test "$len" -ge "$name_max"
 	then	name_max=$((len + 1))
 	fi
-done
+}
+
+if	test "$jobs" -gt 1
+then	# parallel run
+	idx=0
+	njobs=0
+	pids=
+	pfail=
+	for key in $keys
+	do	(	wtmp=$tmp.w$idx
+			tmp=$wtmp
+			meta_std=
+			conf_probe_one $key
+			case $meta_std in
+			?*)	echo "$meta_std ${#conf_name}" > $wtmp.meta ;;
+			esac
+		) > $tmp.r$idx 2> $tmp.w$idx.err &
+		pids="$pids $!"
+		njobs=$((njobs + 1))
+		case $njobs in
+		$jobs)	case $pids in
+			' '*)	pids=${pids# } ;;
+			esac
+			case $pids in
+			*' '*)	first_pid=${pids%% *}
+				pids=" ${pids#* }"
+				;;
+			*)	first_pid=$pids
+				pids=
+				;;
+			esac
+			wait "$first_pid"
+			case $? in
+			0)	;;
+			*)	pfail=1 ;;
+			esac
+			njobs=$((njobs - 1))
+			;;
+		esac
+		idx=$((idx + 1))
+	done
+	wait
+	case $? in
+	0)	;;
+	*)	pfail=1 ;;
+	esac
+	: > $tmp.t
+	i=0
+	while	test $i -lt $idx
+	do
+		if	test -f $tmp.w$i.meta
+		then	IFS=' ' read -r meta_std meta_len < $tmp.w$i.meta
+			case $meta_len in
+			''|*[!0123456789]*) ;;
+			*)	if	test "$meta_len" -ge "$name_max"
+				then	name_max=$((meta_len + 1))
+				fi
+				;;
+			esac
+			case " $standards " in
+			*" $meta_std "*)
+				;;
+			*)	standards="$standards $meta_std"
+				;;
+			esac
+		fi
+		if	test -s $tmp.r$i
+		then	cat $tmp.r$i >> $tmp.t
+		fi
+		if	test -f $tmp.w$i.l
+		then	cat $tmp.w$i.l >> $tmp.l
+		fi
+		if	test -s $tmp.w$i.err
+		then	cat $tmp.w$i.err >&2
+		fi
+		i=$((i + 1))
+	done
+	case $pfail in
+	1)	exit 1 ;;
+	esac
+else	# serial run
+	exec > $tmp.t
+	for key in $keys
+	do	conf_probe_one $key
+	done
+fi
 exec > /dev/null
 case $debug in
 -d6)	exit ;;

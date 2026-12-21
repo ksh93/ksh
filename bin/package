@@ -767,8 +767,8 @@ hostinfo() # attribute ...
 			sysctl -n hw.ncpu ||
 			# GNU
 			gnproc || nproc ||
-			# Linux
-			grep -ic '^processor[ 	][ 	]*:[ 	]*[0123456789]' /proc/cpuinfo
+			# getconf(1); non-standard and does not respect quotas, so only as a fallback
+			getconf _NPROCESSORS_ONLN || getconf NPROCESSORS_ONLN
 		)
 		case $cpu in
 		*[!0123456789]*)
