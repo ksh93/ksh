@@ -2553,10 +2553,15 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				char *right = NULL;
 				char *trap;
 				char *argv[6];
+				int savexit = sh.savexit;
 				n = type>>TSHIFT;
 				left = sh_macpat(&(t->lst.lstlef->arg), flags & ARG_OPTIMIZE);
 				if(type&TBINARY)
 					right = sh_macpat(&(t->lst.lstrit->arg),((n==TEST_PEQ||n==TEST_PNE)?ARG_EXP:0)|(flags & ARG_OPTIMIZE));
+				/* Command substitutions in the expansions above update
+				 * $?, but $? must stay reserved while expanding a
+				 * [[...]] operand. */
+				sh.savexit = savexit;
 				if(trap=sh.st.trap[SH_DEBUGTRAP])
 					argv[0] = (type&TNEGATE)?((char*)e_tstbegin):"[[";
 				if(sh_isoption(SH_XTRACE))
