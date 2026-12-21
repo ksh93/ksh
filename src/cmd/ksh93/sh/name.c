@@ -533,6 +533,12 @@ Namval_t **nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 						}
 					}
 					nv_setvec(np,(arg->argflag&ARG_APPEND),argc,argv);
+					/*
+					 * An empty array assignment (argc==0, e.g. from an empty
+					 * array expansion) creates no elements; still mark the
+					 * target as an array so it displays as an empty array.
+					 */
+					nv_onattr(np,NV_ARRAY);
 					if(traceon || trap)
 					{
 						int n = -1;

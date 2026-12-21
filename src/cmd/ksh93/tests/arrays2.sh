@@ -349,4 +349,24 @@ got=$(typeset -p a)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Assigning an empty array expansion to an indexed array element must
+# create an empty array element that typeset -p displays correctly.
+typeset -a EMPTY_ARRAY=()
+typeset -a g_arr=()
+function initialize
+{
+	g_arr[0]=(11 22 33)
+	g_arr[1]=( "${EMPTY_ARRAY[@]}" )
+}
+initialize
+exp='typeset -a g_arr[1]'
+got=$(typeset -p g_arr[1])
+[[ $got == "$exp" ]] || err_exit 'typeset -p of element assigned an empty array expansion' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+exp='typeset -a g_arr=((11 22 33) () )'
+got=$(typeset -p g_arr)
+[[ $got == "$exp" ]] || err_exit 'typeset -p omits or mangles empty array element from empty expansion' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS
