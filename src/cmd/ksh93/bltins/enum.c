@@ -222,6 +222,8 @@ int b_enum(int argc, char** argv, Shbltin_t *context)
 	    Optdisc_t	opt;
 	    Namval_t	*np;
 	}			optdisc;
+	Dt_t			*save_root = sh.last_root;
+	Namval_t		*save_table = sh.last_table;
 
 	cmdinit(argc, argv, context, SH_DICT, ERROR_NOTIFY);
 	for (;;)
@@ -300,5 +302,9 @@ int b_enum(int argc, char** argv, Shbltin_t *context)
 		optdisc.np = tp;
 		nv_addtype(tp, enum_type, &optdisc.opt, sizeof(optdisc));
 	}
+	/* The searches above leave sh.last_root pointing at another tree;
+	 * restore the caller's so that e.g. ${!prefix*} searches correctly. */
+	sh.last_root = save_root;
+	sh.last_table = save_table;
 	return error_info.errors != 0;
 }

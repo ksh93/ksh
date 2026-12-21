@@ -220,7 +220,7 @@ int    b_typeset(int argc,char *argv[],Shbltin_t *context)
 	const char	*optstring = sh_opttypeset;
 	Namdecl_t 	*ntp = (Namdecl_t*)context->ptr;
 	Dt_t		*troot;
-	int		isfloat=0, isadjust=0, shortint=0, sflag=0;
+	int		isfloat=0, isadjust=0, shortint=0, sflag=0, is_type=0;
 
 	troot = sh.var_tree;
 	if(ntp)					/* type declaration command added using 'typeset -T' or 'enum' */
@@ -326,6 +326,7 @@ int    b_typeset(int argc,char *argv[],Shbltin_t *context)
 				break;
 			case 'T':
 				flag |= NV_TYPE;
+				is_type = 1;
 				tdata.prefix = opt_info.arg;
 				break;
 			case 'L': case 'Z': case 'R':
@@ -566,7 +567,16 @@ endargs:
 		errormsg(SH_DICT,ERROR_exit(1),e_nounattr);
 		UNREACHABLE();
 	}
-	return setall(argv,flag,troot,&tdata);
+	n = setall(argv,flag,troot,&tdata);
+	if(is_type)
+	{
+		/* Creating a type leaves sh.last_root/sh.last_table pointing
+		 * at the .sh.type tree; reset them so that later expansions
+		 * such as ${!prefix*} search the right tree. */
+		sh.last_root = sh.var_tree;
+		sh.last_table = NULL;
+	}
+	return n;
 }
 
 static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
