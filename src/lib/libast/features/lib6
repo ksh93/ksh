@@ -1,0 +1,11 @@
+# part 6 of the features/lib test list
+ref	-D_def_map_ast=1
+
+lib,npt	sigflag signal.h
+
+mem	direct.d_reclen sys/types.h sys/dir.h
+mem	dirent.d_fileno,dirent.d_ino,dirent.d_namlen,dirent.d_off,dirent.d_reclen,dirent.d_type sys/types.h dirent.h
+mem	DIR sys/types.h - dirent.h - sys/dir.h
+mem	DIR.dd_fd sys/types.h - dirent.h - sys/dir.h
+mem	inheritance.pgroup spawn.h
+mem	tm.tm_zone time.h

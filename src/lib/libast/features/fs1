@@ -1,0 +1,73 @@
+# part 1 of the features/fs test list
+lib	sync sys/types.h sys/stat.h
+mac	fstat,lstat,stat sys/types.h sys/stat.h
+
+header	sys/stat.h
+header	sys/mkdev.h
+
+extern	chmod		int	(const char*, mode_t)
+extern	fstat		int	(int, struct stat*)
+extern	lstat		int	(const char*, struct stat*)
+extern	stat		int	(const char*, struct stat*)
+
+define	FS_default	"ufs"
+
+macro{
+	#include <sys/types.h>
+	#include <sys/stat.h>
+	#ifndef major
+	#include <sys/param.h>
+	#ifndef major
+	#include <sys/sysmacros.h>
+	#endif
+	<<"#ifndef major">>
+	#ifdef major
+	<<"#define major(x)">> major((x))
+	#else
+	#ifndef L_BITSMAJOR
+	#define L_BITSMAJOR 8
+	#endif
+	#ifndef L_BITSMINOR
+	#define L_BITSMINOR 8
+	#endif
+	#ifndef L_MAXMAJ
+	#define L_MAXMAJ ((1<<L_BITSMAJOR)-1)
+	#endif
+	#ifndef L_MAXMIN
+	#define L_MAXMIN ((1<<L_BITSMINOR)-1)
+	#endif
+	<<"#define major(x)">> ((int)(((unsigned)(x)>>L_BITSMINOR)&L_MAXMAJ))
+	#endif
+	<<"#endif">>
+	<<"#ifndef minor">>
+	#ifdef minor
+	<<"#define minor(x)">> minor((x))
+	#else
+	<<"#define minor(x)">> ((int)((x)&L_MAXMIN))
+	#endif
+	<<"#endif">>
+	<<"#ifndef makedev">>
+	#ifdef makedev
+	<<"#define makedev(x,y)">> makedev((x),(y))
+	#else
+	<<"#define makedev(x,y)">> ((dev_t)((((x)&0377)<<8)|((y)&0377)))
+	#endif
+	<<"#endif">>
+	#endif
+}end fail{
+	cat <<!
+	#ifndef major
+	#define major(x)	((int)(((unsigned)(x)>>8)&0377))
+	#endif
+	#ifndef minor
+	#define minor(x)	((int)((x)&0377))
+	#endif
+	#ifndef makedev
+	#define makedev(x,y)	((dev_t)((((x)&0377)<<8)|((y)&0377)))
+	#endif
+	!
+}end
+
+hdr	mntent,mnttab stdio.h
+sys	mntent,mnttab stdio.h
+sys	fs_types,mount,statfs,vfs,vmount sys/param.h sys/ucred.h

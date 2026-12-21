@@ -1,0 +1,42 @@
+# part 7 of the features/lib test list
+ref	-D_def_map_ast=1
+
+sys	dir,filio,ioctl,jioctl,localedef,ptem,resource
+sys	socket,stream,systeminfo,universe
+
+tst	lib_poll note{ poll() args comply with the POSIX standard }end execute{
+	#include <poll.h>
+	#include <unistd.h>
+	extern int	pipe(int*);
+	int
+	main(void)
+	{	int		rw[2];
+		struct pollfd	fd;
+		if (pipe(rw) < 0) return 1;
+		fd.fd = rw[0];
+		fd.events = POLLIN;
+		fd.revents = 0;
+		if (poll(&fd, 1, 0) < 0 || fd.revents != 0) return 1;
+		if (write(rw[1], "x", 1) != 1) return 1;
+		if (poll(&fd, 1, 0) < 0 || fd.revents == 0) return 1;
+		return 0;
+	}
+}end
+
+tst	lib_select sys/select.h note{ select() has standard 5 arg interface }end link{
+	#include <sys/types.h>
+	#include <sys/time.h>
+	#include <sys/socket.h>
+	#include <string.h>
+	int
+	main(void)
+	{	struct timeval	tmb;
+		fd_set		rd;
+		FD_ZERO(&rd);
+		FD_SET(0,&rd);
+		tmb.tv_sec = 0;
+		tmb.tv_usec = 0;
+		select(1,&rd,NULL,NULL,&tmb);
+		return 0;
+	}
+}end

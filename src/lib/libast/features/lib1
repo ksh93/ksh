@@ -1,0 +1,29 @@
+# part 1 of the features/lib test list
+ref	-D_def_map_ast=1
+
+cmd	universe
+
+sys	mman
+hdr	dirent,direntry,jioctl,limits
+hdr	locale,ndir,nl_types,process,spawn,utime
+hdr	linux/fs,linux/msdos_fs
+hdr	wctype
+hdr	wchar note{ <wchar.h> and isw*() really work }end execute{
+	#include <wchar.h>
+	#if _hdr_wctype
+	#include <wctype.h>
+	#endif
+	int
+	main(void)
+	{
+		wchar_t	w = 'a';
+		return iswalnum((wint_t)w) == 0;
+	}
+}end
+
+dat	_tzname,tzname
+
+lib	confstr,dirread
+lib	fcntl,fnmatch
+lib	getconf,getdents,getdirentries,getdtablesize
+lib	gethostname,getpagesize,getrlimit,getuniverse
