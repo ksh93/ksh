@@ -41,6 +41,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Assigning an empty array expansion to an indexed array element (e.g.
     'a[1]=("${E[@]}")' with E empty) created a scalar empty element instead
     of an empty array, so 'typeset -p' omitted it or printed nothing for it.
+  - 'print -v' and 'typeset -p' of a compound array in a namespace,
+    referenced from outside it (e.g. '.sp1.c'), showed empty elements instead
+    of their contents.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

@@ -641,7 +641,16 @@ static void print_value(Sfio_t *iop, Namval_t *np, struct tdata *tp)
 		return;
 	if(nv_isarray(np) && nv_arrayptr(np) && !useSaved)
 	{
+		/*
+		 * For a namespace-qualified name, print in that namespace's
+		 * context so member lookups find their nodes.
+		 */
+		Namval_t *nspace = sh.namespace;
+		char *nm = nv_name(np);
+		if(nm[0]=='.' && memcmp(nm,".sh.",4) && sh.last_table)
+			sh.namespace = sh.last_table;
 		nv_outnode(np,iop,-1,0);
+		sh.namespace = nspace;
 		sfwrite(iop,")\n",2);
 	}
 	else if(useSaved)

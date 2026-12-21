@@ -348,4 +348,20 @@ exp='typeset -a foo=([1]=(x=7) [2]=(x=9))'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# print -v and typeset -p of a compound array in a namespace, referenced
+# from outside the namespace, must show the element contents.
+namespace sp1
+{
+	compound -a c=( [4]=( integer b=5) )
+}
+exp=$'(\n\t[4]=(\n\t\ttypeset -l -i b=5\n\t)\n)'
+got=$(print -v .sp1.c)
+[[ $got == "$exp" ]] || err_exit 'print -v .sp1.c where sp1 is a namespace and c a compound variable not correct' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+exp='typeset -C -a .sp1.c=([4]=(typeset -l -i b=5))'
+got=$(typeset -p .sp1.c)
+[[ $got == "$exp" ]] || err_exit 'typeset -p .sp1.c where sp1 is a namespace and c a compound variable not correct' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS

@@ -1057,6 +1057,20 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	else if(*stkptr(sh.stk,stktell(sh.stk)-1) == ']')
 		mp = np;
 	name = stkfreeze(sh.stk,1);
+	/*
+	 * Strip a namespace prefix (e.g. '.sp1' from '.sp1.c') when the
+	 * current table is that namespace: the walk below searches the
+	 * namespace's dictionary, whose names have no such prefix.
+	 */
+	if(sh.last_table && !nv_type(sh.last_table))
+	{
+		Namval_t *lt = sh.last_table;
+		char *nsp = nv_name(lt);
+		size_t nlen = strlen(nsp);
+		sh.last_table = lt;
+		if(strncmp(name,nsp,nlen)==0 && name[nlen]=='.')
+			name += nlen+1;
+	}
 	len = strlen(name);
 	sh.last_root = NULL;
 	dir = nv_diropen(mp,name,1);

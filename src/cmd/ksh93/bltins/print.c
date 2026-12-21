@@ -659,18 +659,30 @@ static ssize_t fmtbase64(Sfio_t *iop, char *string, int alt)
 	}
 	else if(nv_isarray(np) && (ap=nv_arrayptr(np)) && array_elem(ap) && (ap->flags&(ARRAY_UNDEF|ARRAY_SCAN)))
 	{
+		/*
+		 * For a namespace-qualified name, print the value in that
+		 * namespace's context so member lookups find their nodes.
+		 */
+		Namval_t *nspace = sh.namespace;
+		if(*string=='.' && memcmp(string,".sh.",4))
+			sh.namespace = sh.last_table;
 		nv_outnode(np,iop,(alt?-1:0),0);
+		sh.namespace = nspace;
 		if(sfputc(iop,')') < 0)
 			exitval = 1;
 		return (ssize_t)sftell(iop);
 	}
 	else
 	{
+		Namval_t *nspace = sh.namespace;
 		if(alt && nv_isvtree(np))
 			nv_onattr(np,NV_EXPORT);
 		else
 			alt = 0;
+		if(*string=='.')
+			sh.namespace = NULL;
 		cp = nv_getval(np);
+		sh.namespace = nspace;
 		if(alt)
 			nv_offattr(np,NV_EXPORT);
 		if(!cp)
