@@ -4,6 +4,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-21:
 
+- Backported and adapted fixes from the abandoned AT&T ksh 93v- beta for the
+  following bugs:
+  - 'print -v' on an integer (or float) array output raw binary garbage
+    instead of the array elements in the usual formatted form.
+
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
   when appending a compound value to an array there. Reproducer:

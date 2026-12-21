@@ -588,7 +588,7 @@ static ssize_t fmtbase64(Sfio_t *iop, char *string, int alt)
 		}
 		return 0;
 	}
-	if(nv_isattr(np,NV_INTEGER))
+	if(nv_isattr(np,NV_INTEGER) && !nv_isarray(np))
 	{
 		d = nv_getnum(np);
 		if(nv_isattr(np,NV_DOUBLE))

@@ -1705,4 +1705,15 @@ exp=$'inner=\nouter='
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# 'print -v' on an integer or float array must not output raw binary data
+unset ar
+integer -a ar
+ar+=( 4 )
+ar+=( 5 6 )
+exp=$'(\n\t4\n\t5\n\t6\n)'
+got=$(print -v ar)
+[[ $got == "$exp" ]] || err_exit 'print -v not working for integer arrays' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS
