@@ -323,4 +323,18 @@ got=$(FPATH=$tmp/autoload-ns "$SHELL" -c 'ulimit -c 0; autoload nsfunc; nsfunc; 
 	"(got status $e and output $(printf %q "$got"))"
 
 # ======
+# A compound value created inside a function defined in a namespace must
+# stringify correctly: its members are stored in the global variable tree,
+# but looking them up used to redirect the search to the namespace
+# dictionary and find nothing, giving an empty compound value.
+got=$("$SHELL" -c 'namespace ns_comvar { function f { bar=(x=7); print -r -- "${bar}"; }; f; }')
+exp=$'(\n\tx=7\n)'
+[[ $got == "$exp" ]] || err_exit "compound value in namespace function stringifies as empty" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+got=$("$SHELL" -c 'namespace ns_comvar { function f { foo[1]=(x=7); foo+=( (x=9) ); typeset -p foo; }; f; }')
+exp='typeset -a foo=([1]=(x=7) [2]=(x=9))'
+[[ $got == "$exp" ]] || err_exit "compound array elements in namespace function stringify as empty" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS

@@ -2,6 +2,13 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-21:
+
+- Fixed: when output as strings, compound values were stringified as empty
+  if they were created inside a function defined in a namespace, including
+  when appending a compound value to an array there. Reproducer:
+  namespace ns { function f { bar=(x=7); print -r -- "${bar}"; }; f; }
+
 2026-12-20:
 
 - Fixed an illegal instruction crash on x86_64 systems without BMI2
