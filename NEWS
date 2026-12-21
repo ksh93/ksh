@@ -9,6 +9,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   when appending a compound value to an array there. Reproducer:
   namespace ns { function f { bar=(x=7); print -r -- "${bar}"; }; f; }
 
+- Fixed a heap use-after-free crash and `zero byte' syntax errors when
+  part of an alias value remained unconsumed at a parse boundary, such
+  as an alias starting with a newline or an alias remainder following a
+  compound command. Bug introduced on 2026-06-14.
+
 2026-12-20:
 
 - Fixed an illegal instruction crash on x86_64 systems without BMI2
