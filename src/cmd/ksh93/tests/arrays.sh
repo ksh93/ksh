@@ -1716,4 +1716,23 @@ got=$(print -v ar)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Reading a nonexistent array element in arithmetic must not create it
+# (and must yield 0, not uninitialised memory).
+unset A
+integer -A A
+(( A[a] ))
+[[ -z ${!A[@]} ]] || err_exit '(( A[a] )) should not create element a of A' \
+	"(created elements: ${!A[@]})"
+[[ $((A[b])) == 0 ]] || err_exit 'reading a nonexistent associative element in arithmetic should give 0' \
+	"(got $((A[b])))"
+[[ -z ${!A[@]} ]] || err_exit 'reading a nonexistent associative element in arithmetic created it' \
+	"(created elements: ${!A[@]})"
+unset A
+integer -a A
+[[ $((A[3])) == 0 ]] || err_exit 'reading a nonexistent indexed element in arithmetic should give 0' \
+	"(got $((A[3])))"
+[[ -z ${!A[@]} ]] || err_exit 'reading a nonexistent indexed element in arithmetic created it' \
+	"(created elements: ${!A[@]})"
+
+# ======
 END_TESTS

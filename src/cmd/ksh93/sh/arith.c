@@ -175,9 +175,11 @@ static Namval_t *scope(Namval_t *np,struct lval *lvalue,nvflag_t assign)
 			}
 #if SHOPT_FIXEDARRAY
 			ap = nv_arrayptr(np);
-			cp = nv_endsubscript(np,sub,NV_ADD|(ap&&ap->fixed?NV_FARRAY:0));
+			/* For a read, evaluate the subscript (nv_putsub sets the
+			 * current subscript) but do not create the element. */
+			cp = nv_endsubscript(np,sub,assign?NV_ADD|(ap&&ap->fixed?NV_FARRAY:0):NV_NOADD);
 #else
-			cp = nv_endsubscript(np,sub,NV_ADD);
+			cp = nv_endsubscript(np,sub,assign?NV_ADD:NV_NOADD);
 #endif /* SHOPT_FIXEDARRAY */
 			if(*cp!='[')
 				break;
@@ -189,7 +191,7 @@ static Namval_t *scope(Namval_t *np,struct lval *lvalue,nvflag_t assign)
 				ap = nv_arrayptr(np);
 				if(ap && !ap->table)
 					ap->table = dtopen(&_Nvdisc,Dtoset);
-				if(ap && ap->table && (nq=nv_search(nv_getsub(np),ap->table,NV_ADD)))
+				if(ap && ap->table && (nq=nv_search(nv_getsub(np),ap->table,assign?NV_ADD:NV_NOADD)))
 					nq->nvmeta = np;
 				if(nq && nv_isnull(nq))
 					np = nv_arraychild(np,nq,0);

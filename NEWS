@@ -23,6 +23,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     truncate toward zero.
   - Appending ('+=') compound values to an empty or unset array of a type
     ('typeset -T') started at index 1 instead of index 0.
+  - Reading a nonexistent array element in an arithmetic expression created
+    the element and yielded uninitialised garbage instead of 0. Subscripts
+    are still evaluated (including side effects such as 'i++'); only the
+    element creation is suppressed.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
