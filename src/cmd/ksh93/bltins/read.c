@@ -336,7 +336,16 @@ int sh_readline(char **names, int fd, int _flags, int delim, ssize_t size, Sflon
 	{
 		if(nfp->disc && nfp->disc->readf)
 		{
-			Namval_t *mp = nv_open(name,sh.var_tree,oflags|NV_NOREF);
+			/*
+			 * For -C with a subscript, re-opening the target by its original name would
+			 * evaluate the subscript a second time (e.g. 'read -C a[i++]' would skip an
+			 * element). Re-open it by its evaluated name instead, which contains no
+			 * side-effect subscripts but still establishes the same scope context as the
+			 * original nv_open(). Without a subscript in the name, there is nothing to
+			 * re-evaluate. The re-open by name is needed to resolve the nameref.
+			 */
+			char *ename = ((flags&C_FLAG) && strchr(name,'[')) ? nv_name(np) : name;
+			Namval_t *mp = nv_open(ename,sh.var_tree,oflags|NV_NOREF);
 			if((c=(*nfp->disc->readf)(mp,iop,delim,nfp))>=0)
 				return (int)c;
 		}

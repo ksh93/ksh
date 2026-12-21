@@ -649,4 +649,17 @@ test_read_C_into_array
 test_read_C_special_shell_keywords
 
 # ======
+# subscripts should not be doubly evaluated
+compound -a sar
+printf $'( i=1 )\n(i=2)' | while read -C sar[nsar++]
+do :
+done
+exp='typeset -C -a sar=((i=1) (i=2))'
+got=$(typeset -p sar)
+[[ $got == "$exp" ]] || err_exit 'read -C foo[x++] not working' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+(( nsar == 2 )) || err_exit 'read -C foo[x++] incremented x too many times' \
+	"(nsar=$nsar)"
+
+# ======
 END_TESTS
