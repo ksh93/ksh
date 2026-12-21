@@ -17,6 +17,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - '$?' was not preserved while expanding the operands of a '[[...]]' test,
     so a second command substitution in the same test saw the first one's
     exit status instead of the status from before the test.
+  - Integer division and modulo on operands outside the signed 64-bit range
+    (such as '2**63') gave wrong results (and relied on undefined behaviour
+    when casting such operands to a signed type). Division continues to
+    truncate toward zero.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

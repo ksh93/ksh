@@ -1129,6 +1129,16 @@ got=$( set +x; ( ulimit -c 0; eval '{ (( $(( 1 )) )); }' ) 2>&1 )
 	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and $(printf %q "$got"))"
 
 # ======
+# Integer division and modulo with operands outside the signed range
+# (e.g. 2**63, whose result type is not marked unsigned) must not cast
+# those operands to Sflong_t, which overflows (undefined behaviour).
+(( (2**63) == 2*((2**63)/2) )) || err_exit 'integer division with numbers near intmax not working'
+$SHELL -c '(( (2**63 / -1) == -(2**63) ))' || err_exit 'integer division with denominator -1 fails'
+[[ $(( (2**63) % 3 )) == 2 ]] || err_exit 'integer modulo with operand 2**63 gives wrong result' \
+	"(got $(( (2**63) % 3 )))"
+[[ $(( (-9223372036854775807-1) % -1 )) == 0 ]] || err_exit 'intmax %% -1 should be 0'
+
+# ======
 # On ARM systems, division by negative threw an incorrect "divide by zero" error!
 # https://github.com/ksh93/ksh/issues/770
 got=$(let "10 / -10 == -1 && 10 / -1 == -10 && 10 / -2 == -5" 2>&1) || err_exit "division by negative (got $(printf %q "$got"))"
