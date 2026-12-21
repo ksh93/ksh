@@ -821,6 +821,24 @@ exp+=$'Function a3: typeset -A map3=([key1]=([key2]=([key3]=val3) ) )'
 unset -f a2 a2 a3 testit
 
 # ======
+# A nameref to a compound sub-variable that does not exist yet must work
+# when called from a function with static variables.
+function setref
+{
+	nameref obj=$1
+	obj=foo
+}
+function foo
+{
+	typeset -S static
+	compound v
+	setref v.s 2>/dev/null
+	[[ ${v.s} == foo ]] || err_exit 'nameref to v.s failed when called from function with static variables' \
+		"and v.s does not exist (got $(printf %q "${v.s}"))"
+}
+foo
+
+# ======
 # A nameref to arr[i++] must evaluate the subscript exactly once, in the
 # caller's scope; it used to hang in an infinite loop.
 got=$(typeset -a ar=( 2 3 4 )
