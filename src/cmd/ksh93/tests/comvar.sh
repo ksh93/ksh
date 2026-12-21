@@ -633,6 +633,17 @@ typeset -m "c.b[9]=c.a[1]"
 exp='typeset -C c=(typeset -C -a a;typeset -C -A b=( [2]=(bb=2;)[9]=(aa=1));)'
 [[ $(typeset -p c) == "$exp" ]] || err_exit 'moving compound indexed array element to a compound associative array element fails'
 
+unset c
+compound c
+compound -a c.car
+integer c.cari=0
+typeset -i c.car[c.cari++].int=99
+typeset -i c.car[c.cari++].int=44
+(( c.cari == 2 )) || err_exit 'typeset with incrementing compound subscript evaluated it twice' \
+	"(c.cari=$(printf %q "$c.cari"))"
+[[ ${#c.car[@]} == 2 && ${c.car[0].int} == 99 && ${c.car[1].int} == 44 ]] || err_exit 'typeset with incrementing compound subscript assigned to wrong elements' \
+	"(count=${#c.car[@]}, values=$(printf %q "${c.car[0].int}") $(printf %q "${c.car[1].int}")"
+
 zzz=(
 	foo=(
 		bar=4

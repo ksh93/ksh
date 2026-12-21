@@ -299,10 +299,11 @@ static int has_compound_word(struct argnod *arg)
  * Perform parameter assignment for a linked list of parameters
  * <flags> contains attributes for the parameters
  */
-void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
+Namval_t **nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 {
 	char		*cp;
 	Namval_t	*np, *mp;
+	Namval_t	**nodelist = NULL, **nlp = NULL;
 	struct argnod	*aq;
 	char		*eqp;
 	char		*trap=sh.st.trap[SH_DEBUGTRAP];
@@ -349,6 +350,18 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 	else
 		sh.prefix_root = sh.first_root = NULL;
 	vartree = sh.prefix_root ? sh.prefix_root : sh.var_tree;
+	{
+		/* Remember the nodes assigned to subscripted names, so that
+		 * a declaration command (typeset & friends) can reuse them
+		 * instead of opening the names again and evaluating the
+		 * subscripts a second time. Only subscripted names need
+		 * this; the list is in assignment order. */
+		struct argnod *ap2;
+		int n = 0;
+		for(ap2=arg; ap2; ap2=ap2->argnxt.ap)
+			n++;
+		nlp = nodelist = (Namval_t**)stkalloc(sh.stk,(size_t)(n+1)*sizeof(Namval_t*));
+	}
 	for(;arg; arg=arg->argnxt.ap)
 	{
 		sh.used_pos = 0;
@@ -405,6 +418,12 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 				/* For correct nested assignments, create the node either in sh.prefix_root or
 				 * in sh.var_tree, as previously determined and stored in the vartree variable. */
 				np = nv_open(cp,vartree,flag|NV_ASSIGN);
+				if(nlp)
+				{
+					char *eqp2 = strchr(cp,'=');
+					if(memchr(cp,'[',eqp2 ? (size_t)(eqp2-cp) : strlen(cp)))
+						*nlp++ = np;
+				}
 				/* An array of a type with no elements yet counts index 0
 				 * as covered, so nv_aimax() returns 0 for it; appending
 				 * must still start at index 0, not 1. */
@@ -744,6 +763,12 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 		 * Perform the assignment
 		 */
 		np = nv_open(cp,vartree,flags);
+		if(nlp)
+		{
+			char *eqp2 = strchr(cp,'=');
+			if(memchr(cp,'[',eqp2 ? (size_t)(eqp2-cp) : strlen(cp)))
+				*nlp++ = np;
+		}
 		if(!np->nvfun && (flags&NV_NOREF))
 		{
 			if(sh.used_pos)
@@ -811,6 +836,9 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 		sh.namespace = save_namespace;
 #endif
 	}
+	if(nlp)
+		*nlp = 0;
+	return nodelist;
 }
 
 /*

@@ -30,6 +30,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - 'read -C' with a subscripted target evaluated the subscript twice, so
     e.g. 'read -C a[i++]' in a loop skipped every other element (and created
     phantom empty ones).
+  - Subscript expressions on the left-hand side of assignments made by
+    declaration commands such as 'typeset' were evaluated twice, e.g.
+    'typeset -i a[i++]=v' skipped an element and 'typeset -i
+    c.car[c.cari++].int=v' created phantom elements.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
