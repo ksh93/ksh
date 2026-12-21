@@ -27,6 +27,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     the element and yielded uninitialised garbage instead of 0. Subscripts
     are still evaluated (including side effects such as 'i++'); only the
     element creation is suppressed.
+  - 'read -C' with a subscripted target evaluated the subscript twice, so
+    e.g. 'read -C a[i++]' in a loop skipped every other element (and created
+    phantom empty ones).
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

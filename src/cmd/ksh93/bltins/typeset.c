@@ -708,6 +708,8 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 {
 	char *name;
 	char *last = NULL;
+	struct argnod *eap = sh.envlist;
+	Namval_t **nlp = sh.nodelist;
 	nvflag_t nvflags=(flag&(NV_ARRAY|NV_NOARRAY|NV_VARNAME|NV_IDENT|NV_ASSIGN|NV_STATIC|NV_MOVE));
 	int r=0, ref=0;
 	nvflag_t comvar=(flag&NV_COMVAR);
@@ -838,7 +840,28 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 			}
 			if(troot==sh.alias_tree && sh.subshell && !sh.subshare && strchr(name,'='))
 				sh_subfork();	/* avoid affecting the parent shell's alias table */
-			np = nv_open(name,troot,nvflags|((nvflags&NV_ASSIGN)?0:NV_ARRAY)|((iarray|(nvflags&(NV_REF|NV_NOADD)==NV_REF))?NV_FARRAY:0));
+			/*
+			 * If this operand's assignment was already processed via the environment
+			 * lis, reuse the node it created instead of opening by name again, which
+			 * would evaluate the subscript a second time. The operand list and the
+			 * environment list are in the same order, so walk them in parallel; the
+			 * nodelist holds the nodes for subscripted assignments only.
+			 */
+			np = NULL;
+			if(troot==sh.var_tree && eap && nlp)
+			{
+				char *eqp = strchr(name,'=');
+				size_t nlen = eqp ? (size_t)(eqp-name) : strlen(name);
+				if(strncmp(eap->argval,name,nlen)==0 && (eap->argval[nlen]=='=' || eap->argval[nlen]==0))
+				{
+					char *eeqp = strchr(eap->argval,'=');
+					if(memchr(eap->argval,'[',eeqp ? (size_t)(eeqp-eap->argval) : strlen(eap->argval)) && *nlp)
+						np = *nlp++;
+					eap = eap->argnxt.ap;
+				}
+			}
+			if(!np)
+				np = nv_open(name,troot,nvflags|((nvflags&NV_ASSIGN)?0:NV_ARRAY)|((iarray|(nvflags&(NV_REF|NV_NOADD)==NV_REF))?NV_FARRAY:0));
 			if(!np || (troot==sh.track_tree && nv_isattr(np,NV_NOALIAS)))
 			{
 				if(troot==sh.alias_tree || troot==sh.track_tree)
