@@ -2481,6 +2481,7 @@ struct alias
 	int		nextc;
 	int		line;
 	char		buf[2];
+	char		*string;	/* heap copy of the alias value */
 	Lex_t		*lp;
 };
 
@@ -2506,7 +2507,10 @@ static int alias_exceptf(Sfio_t *iop,int type,void *data, Sfdisc_t *handle)
 				sfdisc(iop,dp);
 		}
 		else if(type==SFIO_DPOP || type==SFIO_FINAL)
+		{
+			free(ap->string);
 			free(ap);
+		}
 		goto done;
 	}
 	if(ap->nextc)
@@ -2549,10 +2553,13 @@ static void setupalias(Lex_t *lp, const char *string,Namval_t *np)
 	}
 	else
 		ap->nextc = 0;
-	/* copy alias value to stack to avoid use after free if alias redefines itself */
-	string = stkcopy(sh.stk, string);
+	/*
+	 * Copy the alias value to the heap to avoid a use-after-free if the alias redefines itself.
+	 * Do not copy it onto the stack; a stack copy may not survive the end of this parse => UAF.
+	 */
+	ap->string = sh_strdup(string);
 	/* set up input stream for alias value */
-	iop = sfopen(NULL, string, "s");
+	iop = sfopen(NULL, ap->string, "s");
 	sfdisc(iop, &ap->disc);
 	lp->lexd.nocopy++;
 	if(!(base=fcfile()))
