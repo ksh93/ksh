@@ -995,7 +995,11 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 				}
 			}
 #if SHOPT_NAMESPACE
-			if(!np && !noscope && *name!='.' && sh.namespace && root==sh.var_tree)
+			/*
+			 * Exclude sh.var_base from being redirected to the namespace dictionary; walk_tree()
+			 * would try to look up compound members there, but they're stored in sh.var_base.
+			 */
+			if(!np && !noscope && *name!='.' && sh.namespace && root==sh.var_tree && root!=sh.var_base)
 				root = nv_dict(sh.namespace);
 #endif /* SHOPT_NAMESPACE */
 			if(np ||  (np = nv_search(name,root,mode)))
