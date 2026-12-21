@@ -220,6 +220,12 @@ more recently than the current rule's target.
 For rules with the `virtual` attribute, which have no target, `%{?}` will
 list all previously processed prerequisites that contain a shell action.
 
+`%{MAMAKE_JOBS}` is the job count specified with the `-j` option, or 1
+if `-j` was not given (meaning no parallel building was requested).
+Mamfiles that invoke sub-tools doing their own parallel work should
+honour it, e.g. by passing `-j%{MAMAKE_JOBS}` to a sub-tool that
+accepts a `-j` option.
+
 ## Commands ##
 
 MAM commands have the following basic form:

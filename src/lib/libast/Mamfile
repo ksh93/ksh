@@ -325,9 +325,9 @@ make install virtual
 	note * Probe all manner of configuration values from conf.tab
 	note * These are used for astconf(3) and the getconf(1) built-in
 	note *
-	note * Unfortunately, parallelising this has proved extremely challenging:
-	note * the whole conf.sh process is too intricate to split in several jobs,
-	note * and it depends on all of the above, and all of the below depends on it
+	note * conf.sh parallelises its per-row probes internally (via -j,
+	note * with the job count from package host cpu), but it still
+	note * depends on all of the above, and all of the below depends on it
 	note *
 
 	make ast_limits.h
@@ -348,7 +348,7 @@ make install virtual
 						exec - EOF
 					done
 					makp comp/conf.tab
-					setv _run_conf_ conf -v %{<} %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO}
+					setv _run_conf_ conf -j%{MAMAKE_JOBS} -v %{<} %{CC} %{mam_cc_FLAGS} %{CCFLAGS} %{mam_cc_NOSTRICTALIASING} %{mam_cc_NOMATHERRNO}
 					exec - %{_run_conf_}
 				done
 				make conftab.h

@@ -76,7 +76,8 @@ static const char usage[] =
 "	Unless \b-c\b is given, each shell action's output is saved up and"
 "	then logged in one go when it finishes, avoiding chaotic logs."
 "	Rules with the \bvirtual\b attribute are never run in parallel."
-"	Ignored if \bMAMAKE_STRICT\b is unset or less than 5.]#[maxjobs]"
+"	Ignored if \bMAMAKE_STRICT\b is unset or less than 5. The value is"
+"	also available in Mamfiles as the \bMAMAKE_JOBS\b variable.]#[maxjobs]"
 "[k:?If an error occurs, keep going and build as much as possible."
 "	Rules that depend on rules that had errors"
 "	will not have their actions executed.]"
@@ -2907,6 +2908,7 @@ int main(int argc, char **argv)
 	state.rules = dictionary();
 	state.vars = dictionary();
 	setval(state.vars, "MAMAKE", *argv);
+	setval(state.vars, "MAMAKE_JOBS", "1");
 
 	/*
 	 * parse the options
@@ -2934,6 +2936,7 @@ int main(int argc, char **argv)
 			append(state.opt, " -j");
 			append(state.opt, opt_info.arg);
 			state.maxjobs = (int)opt_info.num;
+			setval(state.vars, "MAMAKE_JOBS", opt_info.num > 0 ? duplicate(opt_info.arg) : "1");
 			continue;
 		case 'k':
 			append(state.opt, " -k");
@@ -3099,6 +3102,7 @@ int main(int argc, char **argv)
 						append(state.opt, " -j");
 						append(state.opt, s);
 						state.maxjobs = atoi(s);
+						setval(state.vars, "MAMAKE_JOBS", state.maxjobs > 0 ? duplicate(s) : "1");
 						break;
 					case 'r':
 						state.recurse = s;
