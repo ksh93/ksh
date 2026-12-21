@@ -1,93 +1,5 @@
+# part 8 of the features/lib test list
 ref	-D_def_map_ast=1
-
-cmd	universe
-
-sys	mman
-hdr	dirent,direntry,jioctl,limits
-hdr	locale,ndir,nl_types,process,spawn,utime
-hdr	linux/fs,linux/msdos_fs
-hdr	wctype
-hdr	wchar note{ <wchar.h> and isw*() really work }end execute{
-	#include <wchar.h>
-	#if _hdr_wctype
-	#include <wctype.h>
-	#endif
-	int
-	main(void)
-	{
-		wchar_t	w = 'a';
-		return iswalnum((wint_t)w) == 0;
-	}
-}end
-
-dat	_tzname,tzname
-
-lib	confstr,dirread
-lib	fcntl,fnmatch
-lib	getconf,getdents,getdirentries,getdtablesize
-lib	gethostname,getpagesize,getrlimit,getuniverse
-lib	glob,iswblank,iswctype,killpg,link,localeconv,madvise
-lib	mbtowc,mbrtowc,memalign,memdup
-lib	opendir,openat,pathconf,pipe2,posix_close
-lib	rewinddir,setlocale
-lib	setpgrp,setpgrp2,setreuid,setuid
-lib	socketpair
-lib	clone,spawn,spawnve
-lib	strlcat,strlcpy,stpcpy
-lib	strcasestr
-lib	strmode,symlink,sysconf,sysinfo
-lib	telldir,tmpnam,tzset,universe,unlink,utime,wctype
-lib	ftruncate,truncate
-
-lib,npt	strtod,strtold,strtol,strtoll,strtoul,strtoull stdlib.h
-lib,npt	sigflag signal.h
-
-mem	direct.d_reclen sys/types.h sys/dir.h
-mem	dirent.d_fileno,dirent.d_ino,dirent.d_namlen,dirent.d_off,dirent.d_reclen,dirent.d_type sys/types.h dirent.h
-mem	DIR sys/types.h - dirent.h - sys/dir.h
-mem	DIR.dd_fd sys/types.h - dirent.h - sys/dir.h
-mem	inheritance.pgroup spawn.h
-mem	tm.tm_zone time.h
-
-sys	dir,filio,ioctl,jioctl,localedef,ptem,resource
-sys	socket,stream,systeminfo,universe
-
-tst	lib_poll note{ poll() args comply with the POSIX standard }end execute{
-	#include <poll.h>
-	#include <unistd.h>
-	extern int	pipe(int*);
-	int
-	main(void)
-	{	int		rw[2];
-		struct pollfd	fd;
-		if (pipe(rw) < 0) return 1;
-		fd.fd = rw[0];
-		fd.events = POLLIN;
-		fd.revents = 0;
-		if (poll(&fd, 1, 0) < 0 || fd.revents != 0) return 1;
-		if (write(rw[1], "x", 1) != 1) return 1;
-		if (poll(&fd, 1, 0) < 0 || fd.revents == 0) return 1;
-		return 0;
-	}
-}end
-
-tst	lib_select sys/select.h note{ select() has standard 5 arg interface }end link{
-	#include <sys/types.h>
-	#include <sys/time.h>
-	#include <sys/socket.h>
-	#include <string.h>
-	int
-	main(void)
-	{	struct timeval	tmb;
-		fd_set		rd;
-		FD_ZERO(&rd);
-		FD_SET(0,&rd);
-		tmb.tv_sec = 0;
-		tmb.tv_usec = 0;
-		select(1,&rd,NULL,NULL,&tmb);
-		return 0;
-	}
-}end
 
 tst	sys_select note{ select() requires <sys/select.h> }end link{
 	#include <sys/select.h>
@@ -375,7 +287,6 @@ tst	- output{
 
 		return 0;
 	}
-
 }end fail{
 	echo "$0: Output block failed to compile. Export IFFEFLAGS=-d1 to debug." >&2
 	exit 1

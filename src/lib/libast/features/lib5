@@ -1,0 +1,5 @@
+# part 5 of the features/lib test list
+ref	-D_def_map_ast=1
+
+lib	ftruncate,truncate
+lib,npt	strtod,strtold,strtol,strtoll,strtoul,strtoull stdlib.h

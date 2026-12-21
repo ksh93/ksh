@@ -1,0 +1,10 @@
+# part 4 of the features/fs test list
+
+mem	statfs.f_files,statfs.f_bavail sys/types.h - sys/statfs.h - sys/vfs.h - sys/param.h sys/mount.h
+mem	statvfs.f_basetype,statvfs.f_frsize sys/types.h sys/statvfs.h
+
+ary	f_reserved7 sys/types.h sys/statvfs.h note{ statvfs.f_reserved7 can double for statvfs.f_basetype }end compile{
+	int f(struct statvfs *vp){return vp->f_reserved7[0] = 1;}
+}end
+
+lib	getmntent,w_getmntent,getmntinfo,mntctl,mntopen,mntread,mntclose,setmntent

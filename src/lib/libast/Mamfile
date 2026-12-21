@@ -108,10 +108,20 @@ make install virtual
 		exec - invoke_iffe %{<}
 	done
 
-	note * Main feature test for system libraries
-	make FEATURE/lib
-		makp features/lib
-		exec - invoke_iffe %{<}
+	note * Parts for FEATURE/lib that can run in parallel
+	loop N 1 2 3 4 5 6 7 8
+		make FEATURE/lib%{N}
+			makp features/lib%{N}
+			exec - invoke_iffe %{<}
+		done
+	done
+
+	note * Parts for FEATURE/fs that can run in parallel
+	loop N 1 2 3 4 5
+		make FEATURE/fs%{N}
+			makp features/fs%{N}
+			exec - invoke_iffe %{<}
+		done
 	done
 
 	make FEATURE/eaccess
@@ -127,11 +137,6 @@ make install virtual
 	note * sig.h: AST replacement for <signal.h>
 	make FEATURE/sig
 		makp features/sig.sh
-		exec - invoke_iffe %{<}
-	done
-
-	make FEATURE/fs
-		makp features/fs
 		exec - invoke_iffe %{<}
 	done
 
@@ -153,11 +158,33 @@ make install virtual
 		exec - sed '/define _def_map_ast/d' < %{<} > %{@}
 	done ast_common.h
 	make ast_lib.h
-		prev FEATURE/lib
+		note * Main feature test for system libraries -- assemble from parts here
+		make FEATURE/lib
+			loop N 1 2 3 4 5 6 7 8
+				prev FEATURE/lib%{N}
+			done
+			exec - {
+			exec - sed -n -e '1,3p' FEATURE/lib1 | sed -e 's|features/lib1|features/lib|' -e 's|_def_lib1_|_def_lib_|g'
+			exec - for n in 1 2 3 4 5 6 7 8; do sed -e '1,3d' -e '$d' FEATURE/lib$n; done
+			exec - echo '#endif'
+			exec - } > %{@}.new
+			exec - mv -f %{@}.new %{@}
+		done
 		exec - cp -f %{<} %{@}
 	done
 	make ast_fs.h
-		prev FEATURE/fs
+		note * File systems related feature test -- assemble from parallel parts here
+		make FEATURE/fs
+			loop N 1 2 3 4 5
+				prev FEATURE/fs%{N}
+			done
+			exec - {
+			exec - sed -n -e '2,3p' -e 's|fs1|fs|g' FEATURE/fs1
+			exec - for n in 1 2 3 4 5; do sed -e '2,3d' -e '$d' FEATURE/fs$n; done
+			exec - echo '#endif'
+			exec - } > %{@}.new
+			exec - mv -f %{@}.new %{@}
+		done
 		exec - cp -f %{<} %{@}
 	done
 	make sig.h

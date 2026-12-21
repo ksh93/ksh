@@ -33,7 +33,7 @@ esac
 set -o noglob
 
 command=iffe
-version=2026-12-20
+version=2026-12-21
 
 # DEFPATH should be inherited from package(1), but just in case...
 case $DEFPATH in
@@ -1014,8 +1014,11 @@ case $( (getopts '[-][123:xyz]' opt --xyz; echo 0$opt) 2>/dev/null ) in
 	[+lib \aname\a?Defines \b_lib_\b\aname\a if \aname\a is an external
 		symbol in the default libraries.]
 	[+mac \aname\a?Defines \b_mac_\b\aname\a if \aname\a is a macro.]
-	[+mem \astruct.member\a?Defines \b_mem_\b\amember\a\b_\b\astruct\a
-		if \amember\a is a member of the structure \astruct\a.]
+	[+mem \astruct.member\a | \astruct\a?Defines
+		\b_mem_\b\amember\a\b_\b\astruct\a if \amember\a is a member
+		of the structure \astruct\a. Without \b.\b\amember\a, defines
+		\b_mem_\b\astruct\a if \astruct\a is a complete (non-opaque)
+		structure type.]
 	[+mth \aname\a?Defines \b_mth_\b\aname\a if \aname\a is an external
 		symbol in the math library.]
 	[+nop \aname\a?If this is the first test then \aname\a may be used
@@ -1045,6 +1048,19 @@ case $( (getopts '[-][123:xyz]' opt --xyz; echo 0$opt) 2>/dev/null ) in
 		package \apkg\a with optional versions. If no operands are
 		specified then the default PATH directories are used. The
 		\b--config\b macro name is \aNAME\a\b_PATH\b.]
+	[+ref \aprereq\a ...?Supplies \aprereq\a operands that apply to all
+		subsequent tests in this invocation. These are handled just
+		like prerequisites of any other statement: \b-I\b, \b-D\b and
+		other flags are added to the compiler command for every test;
+		library operands (\b-l\b\aname\a and library paths such as
+		\b*.a\b) are probed as libraries and header operands (\b*.h\b)
+		are probed as headers, emitting the usual \b_LIB_\b and
+		\b_hdr_\b defines ahead of the output of the first test.
+		Successful headers and libraries are then included and linked
+		into every subsequent link, execute and run test. Typically
+		used once, before the first test, e.g. \bref\b \b-I\adir\b
+		\alibrary.a\b \b-lm\b \b:\b \brun\b \afile\a. Note that a
+		following \bset out\b discards the \bref\b state.]
 	[+run \afile\a?Runs the tests in \afile\a based on the \afile\a
 		suffix:]{
 		[+.c?\afile\a is compiled and executed and the output is copied
@@ -1057,7 +1073,8 @@ case $( (getopts '[-][123:xyz]' opt --xyz; echo 0$opt) 2>/dev/null ) in
 			statements.]
 	}
 	[+set \aoption value\a?Sets option values. The options are described
-		above.]
+		above. The negations \bnodebug\b and \bnodefine\b, and
+		\boptimize\b (the inverse of \bnooptimize\b), are also accepted.]
 	[+siz \aname\a?Defines \b_siz_\b\aname\a to be \bsizeof\b(\aname\a) if
 		\aname\a is a type in any of \b<sys/types.h>, <times.h>,
 		<stddef.h>, <stdlib.h>\b. Any \b.\b characters in \aname\a are
