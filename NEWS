@@ -38,6 +38,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     as 'nameref n=ar[i++]' inside a function, evaluated the subscript in the
     wrong scope (and more than once), which could hang the shell in an
     infinite loop.
+  - Assigning an empty array expansion to an indexed array element (e.g.
+    'a[1]=("${E[@]}")' with E empty) created a scalar empty element instead
+    of an empty array, so 'typeset -p' omitted it or printed nothing for it.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
