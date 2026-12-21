@@ -14,6 +14,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - The '>; ' rewrite redirection replaced a read-only file (by renaming its
     temporary file over it) instead of failing with a permission error like
     '>' does, silently destroying the file's contents.
+  - '$?' was not preserved while expanding the operands of a '[[...]]' test,
+    so a second command substitution in the same test saw the first one's
+    exit status instead of the status from before the test.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

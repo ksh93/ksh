@@ -358,6 +358,11 @@ test ! ! '' 2> /dev/null && err_exit 'test ! ! "" should return non-zero'
 x=10
 ([[ x -eq 10 ]]) 2> /dev/null || err_exit 'x -eq 10 fails in [[...]] with x=10'
 
+false
+x=$( [[ -z $(printf $? >&2) && -z $(printf $? >&2) ]] 2>&1)
+[[ $x$? == 110 ]] || err_exit '$? not reserved when expanding [[...]]' \
+	"(got $(printf %q "$x$?"))"
+
 # ======
 # Tests for 'test -t'
 # Use our own pty(1) to get a pseudo-tty in case the system doesn't have a tty configured
