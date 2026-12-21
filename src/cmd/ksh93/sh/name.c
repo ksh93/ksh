@@ -3575,7 +3575,25 @@ void nv_setref(Namval_t *np, Dt_t *hp, nvflag_t flags)
 	if(nq)
 		hp = sh.last_root;
 	else
+	{
+		char *xp;
+		/*
+		 * The full target name was not found in the caller's scope (e.g. a compound subvariable that does not
+		 * exist yet, when the caller has static variables). If the parent exists there as a compound variable,
+		 * open the full name there without NV_NOADD so the subvariable can be created on assignment.
+		 */
+		if(hp && (xp = strchr(cp,'.')))
+		{
+			*xp = 0;
+			nr = nv_open(cp,hp,flags|NV_NOSCOPE|NV_NOADD|NV_NOFAIL);
+			*xp = '.';
+			if(nr && nv_isvtree(nr) && (nr = nv_open(cp,hp,flags|NV_NOSCOPE|NV_NOFAIL)))
+				nq = nr;
+			else
+				nr = 0;
+		}
 		hp = hp?(openmatch?openmatch:sh.var_base):sh.var_tree;
+	}
 	if(nr==np)
 	{
 		if(sh.namespace && nv_dict(sh.namespace)==hp)

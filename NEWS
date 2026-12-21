@@ -44,6 +44,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - 'print -v' and 'typeset -p' of a compound array in a namespace,
     referenced from outside it (e.g. '.sp1.c'), showed empty elements instead
     of their contents.
+  - A nameref to a compound sub-variable that does not exist yet failed with
+    'no parent' when called from a function with static variables.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
