@@ -1183,7 +1183,29 @@ Namval_t *nv_create(const char *name,  Dt_t *root, nvflag_t flags, Namfun_t *dp)
 					static char null[1] = "";
 #endif /* SHOPT_FIXEDARRAY */
 					ptrdiff_t z = (cp-sp);
-					copy = (ptrdiff_t)strlen(cp=nv_name(np));
+					/*
+					 * Eliminate a namespace prefix from the copied name when the current
+					 * table is that namespace (but not for types); the copied name is used
+					 * to build the full name for further subscript/member lookup in that
+					 * namespace's dictionary. The namespace name is copied first because
+					 * both nv_name() calls may return sh.strbuf contents.
+					 */
+					{
+						char *xp = NULL;
+						size_t xlen = 0;
+						if(sh.last_table && !nv_type(sh.last_table))
+						{
+							Namval_t *lt = sh.last_table;
+							xp = sh_strdup(nv_name(lt));
+							sh.last_table = lt;
+							xlen = strlen(xp);
+						}
+						cp = nv_name(np);
+						if(xp && strncmp(cp,xp,xlen)==0 && cp[xlen]=='.')
+							cp += xlen+1;
+						free(xp);
+					}
+					copy = (ptrdiff_t)strlen(cp);
 					dp->namflags |= NAMFUN_NOFREE;
 #if SHOPT_FIXEDARRAY
 					if(*sp==0)
