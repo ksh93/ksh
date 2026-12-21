@@ -342,10 +342,23 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 		    case A_MOD:
 			if(!(Sflong_t)num)
 				arith_error(e_divzero,ep->expr);
-			if(type==2 || tp[-1]==2)
+			if(type==2 || tp[-1]==2 || ((sp[-1] > LDBL_LLONG_MAX || num > LDBL_LLONG_MAX) && sp[-1] >= 0 && num >= 0))
 				num = U2F(F2U(sp[-1]) % F2U(num));
+			else if(sp[-1] < LDBL_LLONG_MIN || sp[-1] > LDBL_LLONG_MAX || num < LDBL_LLONG_MIN || num > LDBL_LLONG_MAX)
+			{
+				/*
+				 * operands outside the signed range (e.g. from **):
+				 * casting them to Sflong_t would overflow
+				 */
+				num = sp[-1] - truncl(sp[-1]/num)*num;
+			}
 			else
-				num = (Sflong_t)(sp[-1]) % (Sflong_t)(num);
+			{
+				Sflong_t x = (Sflong_t)sp[-1];
+				Sflong_t y = (Sflong_t)num;
+				/* avoid SIGFPE on x86_64 upon LLONG_MIN % -1 */
+				num = (x==LLONG_MIN && y==-1) ? 0 : (Sfdouble_t)(x % y);
+			}
 			break;
 		    case A_DIV:
 			if(type==1 || tp[-1]==1)
@@ -355,8 +368,19 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			}
 			else if(F2U(num)==0)
 				arith_error(e_divzero,ep->expr);
-			else if(type==2 || tp[-1]==2)
-				num = U2F(F2U(sp[-1]) / F2U(num));
+			else if(type==2 || tp[-1]==2 || sp[-1] > LDBL_LLONG_MAX || sp[-1] < LDBL_LLONG_MIN || num > LDBL_LLONG_MAX || num < LDBL_LLONG_MIN)
+			{
+				/*
+				 * Operands outside the signed range (e.g. 2**63, whose type is not marked
+				 * unsigned) must not be cast to Sflong_t to avoid overflow (UB). Divide in
+				 * long double instead, truncating toward zero like integer division. For
+				 * two non-negative operands the unsigned path below is exact.
+				 */
+				if(sp[-1] < 0 || num < 0)
+					num = truncl(sp[-1]/num);
+				else
+					num = U2F(F2U(sp[-1]) / F2U(num));
+			}
 			else
 			{
 				Sflong_t x = (Sflong_t)sp[-1];
