@@ -34,6 +34,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     declaration commands such as 'typeset' were evaluated twice, e.g.
     'typeset -i a[i++]=v' skipped an element and 'typeset -i
     c.car[c.cari++].int=v' created phantom elements.
+  - Creating a nameref to an array element with a side-effect subscript, such
+    as 'nameref n=ar[i++]' inside a function, evaluated the subscript in the
+    wrong scope (and more than once), which could hang the shell in an
+    infinite loop.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

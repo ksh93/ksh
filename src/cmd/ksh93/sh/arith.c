@@ -413,10 +413,22 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 					}
 					np = &NaNnod;
 				}
-				else if(!(np = nv_open(*ptr,root,NV_NOREF|NV_VARNAME|dot)))
+				else
 				{
-					lvalue->value = (char*)*ptr;
-					lvalue->sub_idx = str - lvalue->value;
+					/*
+					 * While probing a nameref target (nv_setref()), resolve
+					 * variables in the nameref's scope root first, so that
+					 * subscripts such as i++ operate on the caller's variables.
+					 */
+					if(sh.namref_root && !(lvalue->flags&ARITH_COMP))
+						np = nv_open(*ptr,sh.namref_root,NV_NOREF|NV_VARNAME|NV_NOSCOPE|NV_NOADD|dot);
+					if(!np)
+						np = nv_open(*ptr,root,NV_NOREF|NV_VARNAME|dot);
+					if(!np)
+					{
+						lvalue->value = (char*)*ptr;
+						lvalue->sub_idx = str - lvalue->value;
+					}
 				}
 				if(saveptr != stkptr(sh.stk,0))
 					stkset(sh.stk,saveptr,offset);

@@ -821,4 +821,24 @@ exp+=$'Function a3: typeset -A map3=([key1]=([key2]=([key3]=val3) ) )'
 unset -f a2 a2 a3 testit
 
 # ======
+# A nameref to arr[i++] must evaluate the subscript exactly once, in the
+# caller's scope; it used to hang in an infinite loop.
+got=$(typeset -a ar=( 2 3 4 )
+function fn
+{
+	nameref n=$1
+	print -- "$n"
+}
+function main
+{
+	integer i
+	for ((i=0 ; i < ${#ar[@]} ;))
+	do fn ar[i++]
+	done
+}
+main)
+[[ $got == $'2\n3\n4' ]] || err_exit 'nameref n=ar[i++] hangs or gives wrong value' \
+	"(got $(printf %q "$got"))"
+
+# ======
 END_TESTS
