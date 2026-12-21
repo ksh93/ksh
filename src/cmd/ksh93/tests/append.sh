@@ -217,5 +217,19 @@ exp='typeset -a foo=(1 2 (3 (4 5) 6) 7)'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 [[ ${foo[2][1][*]} == '4 5' ]] || err_exit 'multidimensional array value in += not appended intact'
 
+# Appending to an empty or unset array of a type must start at index 0,
+# not at index 1 (the covered index 0 of a type array was miscounted).
+typeset -T Foo_t=(integer x y)
+Foo_t -a afoo
+afoo+=(x=1 y=2)
+afoo+=(x=3 y=4)
+[[ ${!afoo[@]} == '0 1' ]] || err_exit 'append to empty array of types not working' \
+	"(got indices ${!afoo[@]})"
+afoo=()
+afoo+=(x=1 y=2)
+afoo+=(x=3 y=4)
+[[ ${!afoo[@]} == '0 1' ]] || err_exit 'append to unset array of types not working' \
+	"(got indices ${!afoo[@]})"
+
 # ======
 END_TESTS

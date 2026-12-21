@@ -409,7 +409,10 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 				/* For correct nested assignments, create the node either in sh.prefix_root or
 				 * in sh.var_tree, as previously determined and stored in the vartree variable. */
 				np = nv_open(cp,vartree,flag|NV_ASSIGN);
-				if((arg->argflag&ARG_APPEND) && nv_isarray(np) && nv_aimax(np)>=0)
+				/* An array of a type with no elements yet counts index 0
+				 * as covered, so nv_aimax() returns 0 for it; appending
+				 * must still start at index 0, not 1. */
+				if((arg->argflag&ARG_APPEND) && nv_isarray(np) && nv_aimax(np)>=0 && (ap=nv_arrayptr(np)) && array_elem(ap)>0)
 					sub = nv_aimax(np)+1;
 				if ( (arg->argflag & ARG_APPEND) &&
 				     (tp->tre.tretyp & COMMSK)==TCOM &&
@@ -621,7 +624,10 @@ void nv_setlist(struct argnod *arg,nvflag_t flags, Namval_t *typ)
 								errormsg(SH_DICT,ERROR_exit(1),e_badappend,nv_name(np));
 								UNREACHABLE();
 							}
-							if(sub>=0)
+							/* Empty typed arrays count index 0 as
+							 * covered (nv_aimax() returns 0); appending
+							 * still starts at index 0. */
+							if(sub>0 || ((ap=nv_arrayptr(np)) && array_elem(ap)>0))
 								sub++;
 						}
 						if(!nv_isnull(np) && np->nvalue!=Empty && !nv_isvtree(np))

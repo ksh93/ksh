@@ -21,6 +21,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     (such as '2**63') gave wrong results (and relied on undefined behaviour
     when casting such operands to a signed type). Division continues to
     truncate toward zero.
+  - Appending ('+=') compound values to an empty or unset array of a type
+    ('typeset -T') started at index 1 instead of index 0.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including
