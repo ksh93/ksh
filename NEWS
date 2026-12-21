@@ -8,6 +8,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   following bugs:
   - 'print -v' on an integer (or float) array output raw binary garbage
     instead of the array elements in the usual formatted form.
+  - Prefix expansion (${!name*}) returned nothing immediately after creating
+    a type with 'enum' or 'typeset -T', because type creation left the
+    shell's variable-tree search context pointing at the wrong tree.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

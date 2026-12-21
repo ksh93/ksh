@@ -801,6 +801,8 @@ void nv_addtype(Namval_t *np, const char *optstr, Optdisc_t *op, size_t optsz)
 	Optdisc_t	*dp = (Optdisc_t*)(cp+1);
 	Namval_t	*bp;
 	char		*name;
+	Dt_t		*save_root = sh.last_root;
+	Namval_t	*save_table = sh.last_table;
 	if(optstr)
 		cp->optstring = optstr;
 	else
@@ -833,6 +835,10 @@ void nv_addtype(Namval_t *np, const char *optstr, Optdisc_t *op, size_t optsz)
 		nv_onattr(bp,nv_isattr(SYSTYPESET,NV_PUBLIC));
 	}
 	nv_onattr(np, NV_RDONLY);
+	/* Registering the type command searches other trees and leaves
+	 * sh.last_root pointing at one of them; restore the caller's. */
+	sh.last_root = save_root;
+	sh.last_table = save_table;
 }
 
 void nv_newtype(Namval_t *mp)
@@ -1244,6 +1250,11 @@ Namval_t *nv_mktype(Namval_t **nodes, int numnodes)
 	if(mnodes!=nodes)
 		free(mnodes);
 	nv_newtype(mp);
+	/* Creating the type searches other trees and leaves sh.last_root
+	 * pointing at one of them; reset it to the variable tree so that
+	 * later expansions such as ${!prefix*} search the right tree. */
+	sh.last_root = sh.var_tree;
+	sh.last_table = NULL;
 	return mp;
 }
 

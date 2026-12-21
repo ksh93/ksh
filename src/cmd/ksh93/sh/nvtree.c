@@ -164,6 +164,11 @@ void *nv_diropen(Namval_t *np, const char *name, int in_walk_tree)
 	dp->root = sh.last_root?sh.last_root:sh.var_tree;
 	while(1)
 	{
+		/* Ignore a stale sh.last_table left over from searching another
+		 * tree (e.g. .sh.type after 'typeset -T'): it would make
+		 * nv_name() qualify the names found here with a wrong prefix. */
+		if(sh.last_table && !in_walk_tree && nv_dict(sh.last_table)!=dp->root)
+			sh.last_table = NULL;
 		dp->table = sh.last_table;
 		sh.last_table = NULL;
 		if(*(last=(char*)name)==0)

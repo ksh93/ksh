@@ -216,4 +216,10 @@ got=$(typeset -T foo; typeset -a \[foo] bar 2>&1)
 	"(expected status 1, match of *$(printf %q "$exp"); got status $e, $(printf %q "$got"))"
 
 # ======
+pfxvar_c=foo
+enum _XX=(foo bar)
+[[ ${!pfxvar_*} == pfxvar_c ]] || err_exit '${!pfxvar_*} does not expand after enum' \
+	"(got $(printf %q "${!pfxvar_*}"))"
+
+# ======
 END_TESTS

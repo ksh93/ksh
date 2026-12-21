@@ -572,6 +572,11 @@ got=$("$SHELL" -c 'typeset -T foo; typeset -T' 2>&1)
 { z=$($SHELL 2> /dev/null 'typeset -T foo=bar; typeset -T') ;} 2> /dev/null
 [[ $z ]] && err_exit '"typeset -T foo=bar" should not creates type foo'
 
+pfxvar_c=foo
+typeset -T _XX_t=(integer x)
+[[ ${!pfxvar_*} == pfxvar_c ]] || err_exit '${!pfxvar_*} does not expand after typeset -T' \
+	"(got $(printf %q "${!pfxvar_*}"))"
+
 {
 $SHELL << \EOF
 	typeset -T board_t=(
