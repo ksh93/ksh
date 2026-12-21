@@ -165,7 +165,7 @@ Upper:setStart [[:digit:]]+ startingLower
 Lower:endStart endingLower
 Ending the start process in mv=lower val t=middle 1L$'
 
-[[ $got =~ $exp ]] || err_exit "TheTime_T test script (expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
+[[ $got =~ $exp ]] || err_exit "The Time_T test script (expected match of $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
 END_TESTS

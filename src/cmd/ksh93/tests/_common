@@ -30,8 +30,6 @@ alias warning='_message "$LINENO" "warning:"'
 unset _reinit_script
 if	((SHELL_LSAN))
 then	typeset -x _reinit_script=$tmp/reinit.$$.ksh
-	echo ':' > "${_reinit_script}"
-	chmod +x "${_reinit_script}"
 fi
 
 # Exit a regression tests script, setting the exit status to the number of failed tests
@@ -40,9 +38,13 @@ function test_exit
 {
 	# The shell forks and reinits before running a script without a #!
 	# path. For the LeakSanitizer, test the sh_reinit routine for memory
-	# leaks before closing the test script itself.
+	# leaks outside of the enclosures before closing the test script itself.
 	if	((SHELL_LSAN))
-	then	"${_reinit_script}"
+	then	if [[ ! -v _SETUP_TESTS ]]
+		then	echo ':' > "${_reinit_script}"
+			chmod +x "${_reinit_script}"
+		fi
+		${_reinit_script}
 	fi
 	exit "$((Errors < 125 ? Errors : 125))"
 }
@@ -67,7 +69,7 @@ fi
 # dummy functions are used while the enclosures remain disabled
 # for shcomp testing.
 SETUP_TESTS() { :;}
-END_TESTS() { :;}
+END_TESTS() { test_exit;}
 if	[[ ${_SUBSHELL_ENCLOSE} == 1 ]]
 then	_SETUP_TESTS+="("
 fi
@@ -78,7 +80,9 @@ if	[[ ${_FUNCTION_ENCLOSE} == 1 ]]
 then	_SETUP_TESTS+=$'\nfunction _test_enclosure {'
 fi
 if	((SHELL_LSAN)) && [[ -v _SETUP_TESTS ]]
-then	_END_TESTS=$'\n"${_reinit_script}"'  # Additionally run the dummy script inside the enclosure
+then	# Create the reinit script at the end of the tests,
+	# then run it inside of the enclosures.
+	_END_TESTS=$'\n'"echo ':' > \"${_reinit_script}\"; chmod +x \"${_reinit_script}\"; ${_reinit_script}"
 fi
 if	[[ ${_FUNCTION_ENCLOSE} == 1 ]]
 then	_END_TESTS+=$'\n}\n_test_enclosure'
