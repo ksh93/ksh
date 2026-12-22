@@ -22,6 +22,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     that already held a scalar value kept the scalar as a single type
     instance instead of discarding it and starting a fresh, empty typed
     array, so later appends overwrote index 0.
+  - 'set -o nounset' triggered unset-variable errors merely from reading a
+    function definition whose body references unset variables in an
+    arithmetic subscript.
 
 2026-12-21:
 
