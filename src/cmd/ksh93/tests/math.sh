@@ -271,4 +271,12 @@ got=$(printf '%.8f %.8f %.8f' $((jn(1,2))) $((yn(1,2))) $((scalbn(1.5,3))))
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# isinf()/isnan()/signbit() must return 0 or 1; some libms return -1
+# for -inf/-nan, which must be normalized.
+exp='1 1 0 1 1 0'
+got="$((isinf(inf))) $((isinf(-inf))) $((isinf(0))) $((isnan(-nan))) $((signbit(-1))) $((signbit(1)))"
+[[ $got == $exp ]] || err_exit 'isinf()/isnan()/signbit() not normalized to 0 or 1' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS

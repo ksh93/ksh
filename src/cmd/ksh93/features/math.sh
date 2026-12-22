@@ -401,6 +401,20 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name}
 	float|int)	x=0 y=1 ;;
 	esac
 	F=local_$name
+	case $name in
+	isinf|isnan|signbit)
+		# Some libms return -1 for these when the sign bit is
+		# set (-inf, -nan); normalize the result to 0 or 1.
+		case $x:$y in
+		1:*)	f=${name}l ;;
+		*:1)	f=${name} ;;
+		*)		continue ;;
+		esac
+		echo "static int $F(Sfdouble_t a1) { return $f(a1) != 0; }"
+		tab="$tab$nl$ht\"\\0${R}${a}${name}\",$ht(Math_f)${F},"
+		continue
+		;;
+	esac
 	case $x:$y in
 	1:*)	case $name:$y in
 		jn:1|yn:1|scalbn:1)
