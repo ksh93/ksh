@@ -12,6 +12,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - The arithmetic functions jn(), yn() and scalbn() took an integer argument
     but were called through the floating-point-only table convention, passing
     garbage for that argument: jn() looped forever and scalbn() returned 0.
+  - The arithmetic functions isinf(), isnan() and signbit() returned -1 for
+    -inf and -nan on some libm versions instead of 0 or 1.
 
 2026-12-21:
 
