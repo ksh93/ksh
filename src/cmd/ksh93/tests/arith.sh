@@ -700,6 +700,17 @@ got=$($SHELL 2> /dev/null -c 'compound -a x;compound -a x[0].y; integer -a x[0].
 exp='typeset -C -a x=((typeset -C -a y=( [0]=(typeset -a -l -i z=([2]=3);));))'
 [[ $got == "$exp" ]] || err_exit '(( x[0].y[0].z[2]=3 )) not working'
 
+# x[i].member in a loop must be re-evaluated when i changes, even after
+# a prior arithmetic evaluation of the same expression.
+integer count=0 i
+compound -a x=( (pid=1) (pid=2) )
+for	((i=0; i < 2; i++))
+do	(( x[i].pid == x[0].pid )) && ((count++))
+	print "i=$i x[i].pid=$((x[i].pid)) count=$count" >/dev/null
+done
+(( count==1 )) || err_exit 'x[i].pid==x[0].pid should be true only once' \
+	"(count=$count)"
+
 unset x
 let x=010
 [[ $x == 10 ]] || err_exit 'let treating 010 as octal'
