@@ -142,14 +142,14 @@ function tst
 		export HISTFILE=$tmp/pty_history_fg_$fgtests
 		{
 			print $1  # lineno
-			pty $debug --dialogue --messages='/dev/fd/1' --delay=50 --timeout=4000 \
+			pty $debug --dialogue --no-inherit-size --messages='/dev/fd/1' --delay=50 --timeout=4000 \
 				--tty='erase ^H kill ^X' "$SHELL"
 		} | chk
 	else	((bgtests++))
 		export HISTFILE=$tmp/pty_history_bg_$bgtests
 		{
 			print $1  # lineno
-			pty $debug --dialogue --messages='/dev/fd/1' --delay=50 --timeout=4000 \
+			pty $debug --dialogue --no-inherit-size --messages='/dev/fd/1' --delay=50 --timeout=4000 \
 				--tty='erase ^H kill ^X' "$SHELL" &
 		} >pty_$bgtests.out
 	fi
@@ -2210,6 +2210,30 @@ p :test-5:
 !
 else	warning "'ps' does not support required -o tpgid/-o pgid options -- test skipped"
 fi
+
+# With --no-inherit-size (passed by tst() above), the pseudoterminal pty
+# creates must have a fixed size, independent of pty's own terminal and
+# of COLUMNS/LINES in the environment. Export wrong values here so the
+# child shell would inherit them if pty passed them on, and check in the
+# child that its size is the fixed 24x80. Parent terminal size leaking
+# in cannot be tested here (there is no terminal in the test harness),
+# but the same fixed-size assertions catch it when run manually from a
+# terminal of a different size.
+export COLUMNS=114 LINES=99
+tst $LINENO <<"!"
+L pty pseudoterminal size is fixed and independent of parent terminal
+
+p :test-1:
+w stty size
+r stty size\r?\n$
+r ^24 80\r?\n$
+p :test-2:
+w echo $COLUMNS $LINES
+r COLUMNS \$LINES\r?\n$
+r ^80 24\r?\n$
+p :test-3:
+!
+unset COLUMNS LINES
 
 # ^^^^^^ ADD NEW TESTS ABOVE THIS LINE ^^^^^^
 

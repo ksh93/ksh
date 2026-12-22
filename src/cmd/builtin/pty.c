@@ -18,7 +18,7 @@
 ***********************************************************************/
 
 static const char usage[] =
-"[-?\n@(#)pty (ksh 93u+m) 2026-12-19\n]"
+"[-?\n@(#)pty (ksh 93u+m) 2026-12-22\n]"
 "[-author?Glenn Fowler <gsf@research.att.com>]"
 "[-author?David Korn <dgk@research.att.com>]"
 "[-author?Martijn Dekker <martijn@inlv.org>]"
@@ -43,7 +43,14 @@ static const char usage[] =
     "creates becomes the terminal of the command. At init time, \bpty\b "
     "assigns it default attributes corresponding to a login session: "
     "line editing in canonical mode, echoing of typed input, and signals "
-    "from the keyboard.]"
+    "from the keyboard. By default, the pseudoterminal inherits the "
+    "window size of \bpty\b's own terminal (if any), like \bscript\b(1); "
+    "with the \b--no-inherit-size\b option it is instead fixed at "
+    "24 rows by 80 columns, independent of the invoking terminal. The "
+    "\bCOLUMNS\b and \bLINES\b environment variables are not passed on "
+    "to the command, so the pseudoterminal's size is authoritative "
+    "either way; use the \b-T\b option to override the size, e.g. "
+    "\b-T 'cols 132 rows 40'\b.]"
 "[+?If the \b-d\b option is not given and the standard input of \bpty\b "
     "itself is a terminal, then the terminal is put in raw mode while the "
     "\bcommand\b runs, so that any typed input to the command is passed on as "
@@ -90,6 +97,10 @@ static const char usage[] =
     "}"
 "[D:debug?Set the debug trace \alevel\a, higher levels produce more "
     "output, disabled for level 0.]#[level]"
+"[02:inherit-size?Inherit the window size of \bpty\b's own terminal "
+    "(if any) for the pseudoterminal. Enabled by default. With "
+    "\b--no-inherit-size\b, the size is instead fixed at 24 rows by "
+    "80 columns.]"
 "[l:log?Log the master stdout and stderr to \afile\a.]:[file]"
 "[m:messages?Redirect diagnostic message output to \afile\a.]:[file]"
 "[s!:session?Create a separate session for the process started by "
@@ -114,6 +125,12 @@ static const char usage[] =
     "}"
 "[+SEE ALSO?\bcommand\b(1), \bexec\b(1), \bopenpty\b(3), \bposix_openpt\b(3)]"
 ;
+
+/*
+ * This program is linked against libcmd (extra ksh built-in commands) only
+ * so that it can incorporate and use the stty(1) built-in via (b_stty());
+ * it is not actually compiled or intended as a built-in command to ksh.
+ */
 
 #include <cmd.h>
 #include <error.h>
@@ -242,7 +259,7 @@ sleepms(unsigned long long ms)
 #endif
 
 static int
-mkpty(int* master, int* minion)
+mkpty(int* master, int* minion, int inherit_size)
 {
 	struct termios	tty;
 #ifdef TIOCGWINSZ
@@ -260,13 +277,22 @@ mkpty(int* master, int* minion)
 #endif
 	alarm(6);
 #ifdef TIOCGWINSZ
-	if (ioctl(sffileno(sfstderr), TIOCGWINSZ, &win) < 0)
+	/*
+	 * By default, inherit the window size of pty's own terminal (via
+	 * standard error), subject to a 24x80 minimum and falling back to
+	 * 24x80 if pty has no terminal. With --no-inherit-size, always use
+	 * the fixed 24x80 size instead, so the pseudoterminal is
+	 * independent of the invoking terminal (the parent terminal's size
+	 * leaking in makes the command's behaviour, e.g. line editing,
+	 * depend on the invoking terminal). The --tty option can override
+	 * either via 'stty cols rows ...'.
+	 */
+	memset(&win, 0, sizeof(win));
+	if (inherit_size && ioctl(sffileno(sfstderr), TIOCGWINSZ, &win) < 0)
 	{
 		if (errno != ENOTTY)
 			error(-1, "unable to get standard error window size");
-		win.ws_row = 0;
-		win.ws_col = 0;
-		winp = NULL;
+		memset(&win, 0, sizeof(win));
 	}
 	if (win.ws_row < 24)
 		win.ws_row = 24;
@@ -1526,6 +1552,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	int		session = 1;
 	int		timeout = 1000;
 	int		run_dialogue = 0;
+	int		inherit_size = 1;
 
 	/*
 	 * In case pty was invoked as a background job, unignore SIGINT
@@ -1545,6 +1572,9 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 			continue;
 		case 'D':
 			error_info.trace = -(int)opt_info.num;
+			continue;
+		case -2:
+			inherit_size = !!opt_info.num;
 			continue;
 		case 'l':
 			log = opt_info.arg;
@@ -1577,7 +1607,7 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 		error(ERROR_exit(1), "command must be specified");
 		UNREACHABLE();
 	}
-	if (mkpty(&master, &minion) < 0)
+	if (mkpty(&master, &minion, inherit_size) < 0)
 	{
 		error(ERROR_system(1), "unable to create pty");
 		UNREACHABLE();
@@ -1626,6 +1656,11 @@ b_pty(int argc, char** argv, Shbltin_t* context)
 	{
 		error(ERROR_system(1), "%s: cannot write", log);
 		UNREACHABLE();
+	}
+	if (!inherit_size)
+	{
+		unsetenv("COLUMNS");
+		unsetenv("LINES");
 	}
 	if (!(proc = runcmd(argv, minion, session)))
 	{
