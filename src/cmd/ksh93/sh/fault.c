@@ -38,7 +38,6 @@
 #define abortsig(sig)	(sig==SIGABRT || sig==SIGBUS || sig==SIGILL || sig==SIGSEGV)
 
 static char	indone;
-static int	cursig = -1;
 
 #define SIGQSIZE		SH_TRAP
 static volatile sig_atomic_t	sigq[SIGQSIZE];
@@ -669,6 +668,9 @@ void	sh_chktrap(void)
 		sh_sigprocess();
 	if(sh.trapnote&SH_SIGALRM)
 		sh_timetraps();
+	/* Defer traps arriving during a trap action until it completes. */
+	if(sh.intrap)
+		return;
 	if(!(sh.trapnote & SH_SIGTRAPBITS))
 		sig=0;
 	sh.trapnote &= ~SH_SIGTRAP;
@@ -701,8 +703,6 @@ void	sh_chktrap(void)
 #endif /* SHOPT_BGX */
 	while(--sig>=0)
 	{
-		if(sig==cursig)
-			continue;
 #if SHOPT_BGX
 		if(sig==SIGCHLD)
 			continue;
@@ -712,9 +712,7 @@ void	sh_chktrap(void)
 			sh.sigflag[sig] &= ~SH_SIGTRAP;
 			if(trap=sh.st.trapcom[sig])
 			{
-				cursig = sig;
 				sh_trap(trap,0);
-				cursig = -1;
 				/* If we're in a PS2 prompt, then we just parsed and executed a trap in the middle of parsing
 				 * another command, so the lexer state is overwritten. Escape to avoid crashing the lexer. */
 				if(sh.nextprompt == 2)
@@ -830,8 +828,6 @@ void sh_exit(int xno)
 	if(xno==SH_EXITSIG)
 		sh.exitval |= (sig=sh.lastsig);
 	sh.savexit = sh.exitval; /* update $? */
-	if(pp && pp->mode>1)
-		cursig = -1;
 	sh_offstate(SH_EXEC);
 	if((sh.trapnote&SH_SIGTSTP) && job.jobcontrol)
 	{
