@@ -7,6 +7,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed a crash caused by an invalid memory free when an empty EXIT trap
   was set inside a KornShell function or a subshell, as in
   `function f { trap '' EXIT; }; f` or `( trap '' EXIT; )`.
+- Backported and adapted fixes from the abandoned AT&T ksh2020 release for
+  the following bugs:
+  - The arithmetic functions jn(), yn() and scalbn() took an integer argument
+    but were called through the floating-point-only table convention, passing
+    garbage for that argument: jn() looped forever and scalbn() returned 0.
 
 2026-12-21:
 

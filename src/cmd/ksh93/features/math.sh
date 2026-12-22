@@ -402,14 +402,28 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name}
 	esac
 	F=local_$name
 	case $x:$y in
-	1:*)	f=${name}l
-		t=Sfdouble_t
-		local=
+	1:*)	case $name:$y in
+		jn:1|yn:1|scalbn:1)
+			# jn/yn take an int first argument and scalbn an int
+			# second argument, so calling the long double
+			# variants through Math_f (all floating-point)
+			# passes garbage for the int argument. Go via a
+			# local wrapper around the plain libm function
+			# instead; its prototype converts the arguments.
+			f=$name
+			t=double
+			local=1
+			;;
+		*)	f=${name}l
+			t=Sfdouble_t
+			local=
+			;;
+		esac
 		;;
 	*:1)	f=${name}
 		t=double
 		case $name in
-		float|int)	local=1 ;;
+		float|int|jn|yn|scalbn)	local=1 ;;
 		*)		local=$_typ_long_double ;;
 		esac
 		;;
@@ -511,7 +525,7 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name}
 		sep=
 		for p in 1 2 3 4 5 6 7
 		do	case $p:$f in
-			2:ldexp*)	code="$code${sep}int" ;;
+			1:jn*|1:yn*|2:ldexp*|2:scalbn*)	code="$code${sep}int" ;;
 			*)		code="$code${sep}$t" ;;
 			esac
 			case $a in
