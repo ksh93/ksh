@@ -3423,6 +3423,7 @@ make install virtual
 				prev sig.h
 				prev include/wait.h
 				prev std/stdio.h
+				prev %{INCLUDE_AST}/tv.h
 			done
 			exec - compile %{<} -D_PACKAGE_ast
 		done
