@@ -937,6 +937,7 @@ Arith_t *arith_compile(const char *string,char **last,Sfdouble_t(*fun)(const cha
 {
 	Arith_t *ep;
 	ptrdiff_t offset;
+	int nounset = sh_isoption(SH_NOUNSET);
 	struct vars cur = {
 		.expr = string,
 		.nextchr = string,
@@ -945,6 +946,12 @@ Arith_t *arith_compile(const char *string,char **last,Sfdouble_t(*fun)(const cha
 		.errmsg = { .flags = flags }
 	};
 	stkseek(sh.stk,(ssize_t)sizeof(Arith_t));
+	/*
+	 * Compiling must not trigger nounset errors for variables that are only referenced
+	 * now and evaluated later, such as in a function definition that is only being read.
+	 */
+	if(nounset)
+		sh_offoption(SH_NOUNSET);
 	if(!expr(&cur,0) && cur.errmsg.value)
 	{
 		if(cur.errstr)
@@ -953,6 +960,8 @@ Arith_t *arith_compile(const char *string,char **last,Sfdouble_t(*fun)(const cha
 		{
 			stkseek(sh.stk,0);
 			*last = (char*)Empty;
+			if(nounset)
+				sh_onoption(SH_NOUNSET);
 			return NULL;
 		}
 		cur.nextchr = cur.errchr;
@@ -969,6 +978,8 @@ Arith_t *arith_compile(const char *string,char **last,Sfdouble_t(*fun)(const cha
 	ep->staksize = cur.stakmaxsize+1;
 	if(last)
 		*last = (char*)(cur.nextchr);
+	if(nounset)
+		sh_onoption(SH_NOUNSET);
 	return ep;
 }
 

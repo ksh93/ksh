@@ -1661,4 +1661,18 @@ unset crasharr
 ) || err_exit 'self-unsetting get discipline function fails in subshell'
 
 # ======
+# Reading a function definition must not trigger nounset errors for
+# variables referenced in its body; they are only checked when the
+# function is called.
+(
+	set -u
+	typeset -T My_t=( float x)
+	My_t -a A=( (x=1) )
+	foo()
+	{
+		(( (A[i-1].x != A[i].x) ))
+	}
+) || err_exit 'nounset error when reading function definition'
+
+# ======
 END_TESTS
