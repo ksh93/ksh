@@ -258,6 +258,15 @@ exp=9
 (trap 'false; exit' EXIT; exit 9)
 let "(got=$?)==exp" || err_exit "explicit exit status outside trap not honoured (got $got, expected $exp)"
 
+# An empty EXIT trap set in a KornShell function or subshell must not crash.
+# Run each case in a separate shell so a crash does not abort this script.
+got=$("$SHELL" -c 'function f { trap "" EXIT; }; f; echo ok' 2>&1)
+[[ $got == ok ]] || err_exit "empty EXIT trap set in a function (expected ok, got $got)"
+got=$("$SHELL" -c '(trap "" EXIT); echo ok' 2>&1)
+[[ $got == ok ]] || err_exit "empty EXIT trap set in a subshell (expected ok, got $got)"
+got=$("$SHELL" -c 'v=$(trap "" EXIT; trap); echo ok' 2>&1)
+[[ $got == ok ]] || err_exit "empty EXIT trap set in a command substitution (expected ok, got $got)"
+
 # https://github.com/ksh93/ksh/issues/1006
 got=$("$SHELL" 2>&1 -c 'unset nounset; set -o nounset -o errexit; trap "echo \$?" EXIT;
 	[[ -n $nounset ]] || echo Wot?' && echo "Clean." || echo "Exit code $?")

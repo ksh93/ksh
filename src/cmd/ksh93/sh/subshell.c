@@ -2006,7 +2006,8 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	/* free the EXIT trap action outside of the block above; sh_trap() may longjmp back to the sigsetjmp further up */
 	if(exittrap)
 	{
-		free(exittrap);
+		if(exittrap != Empty)
+			free(exittrap);
 		exittrap = NULL;
 	}
 	if(sh.subshell==0)	/* we must have forked with sh_subfork(); this is the child process */
