@@ -661,6 +661,11 @@ maintain Mamfiles by hand. The following lists the important changes.
   variable value fields. The fields are either written to the script's
   standard input as lines, or passed as positional parameters.
 * The `force` attribute has been added.
+* File modification timestamps are compared at nanosecond resolution
+  where the platform provides them: via `tv(3)` in the libast build,
+  or via `st_mtim`/`clock_gettime` in the standalone build when
+  compiled with `MAMAKE_NANOSECONDS` (which `bin/package` probes for,
+  falling back to one-second granularity).
 * **At strict level 1 and up:**
     * Appending attributes to `done` instead of `make` is deprecated
       and produces a warning.

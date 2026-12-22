@@ -28,7 +28,7 @@
  * coded for portability
  */
 
-#define RELEASE_DATE "2026-08-14"
+#define RELEASE_DATE "2026-12-22"
 static char id[] = "\n@(#)$Id: mamake (ksh 93u+m) " RELEASE_DATE " $\0\n";
 
 #if _PACKAGE_ast
@@ -37,6 +37,7 @@ static char id[] = "\n@(#)$Id: mamake (ksh 93u+m) " RELEASE_DATE " $\0\n";
 #include <error.h>
 #include <sfdisc.h>
 #include <sig.h>
+#include <tv.h>
 #include <wait.h>
 
 static const char usage[] =
@@ -225,6 +226,62 @@ typedef struct List_s			/* Rule_t list			*/
 	struct Rule_s	*rule;		/* list item			*/
 } List_t;
 
+/*
+ * Use file modification timestamps since the epoch with nanosecond
+ * granularity where the platform provides them. One-second resolution
+ * is not enough for fast automated processes: a prerequisite edited
+ * within the same second as its target was built would incorrectly
+ * compare as not newer, so a stale target may not be rebuilt.
+ *
+ * The libast build uses tv(3), which already contains all the platform
+ * detection and fallbacks. The standalone build uses st_mtim and
+ * clock_gettime() only if MAMAKE_NANOSECONDS is defined as nonzero,
+ * which the bin/package bootstrap build probes for (see checkaout()
+ * there); otherwise it falls back to 1-second granularity.
+ */
+
+/* long long is at least 64 bits in C99; do not use int64_t as it
+ * requires <stdint.h>, which old systems like Solaris 9 don't have. */
+typedef long long Mamtime_t;
+
+#if _PACKAGE_ast
+static Mamtime_t mamtime_of(const struct stat *st)
+{
+	Tv_t tv;
+	tvgetmtime(&tv, st);
+	return (Mamtime_t)tv.tv_sec * 1000000000 + tv.tv_nsec;
+}
+
+static Mamtime_t mamtime_now(void)
+{
+	Tv_t tv = { 0, 0 };
+	tvgettime(&tv);
+	return (Mamtime_t)tv.tv_sec * 1000000000 + tv.tv_nsec;
+}
+#elif MAMAKE_NANOSECONDS
+static Mamtime_t mamtime_of(const struct stat *st)
+{
+	return (Mamtime_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec;
+}
+
+static Mamtime_t mamtime_now(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	return (Mamtime_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+}
+#else
+static Mamtime_t mamtime_of(const struct stat *st)
+{
+	return (Mamtime_t)st->st_mtime * 1000000000;
+}
+
+static Mamtime_t mamtime_now(void)
+{
+	return (Mamtime_t)time(NULL) * 1000000000;
+}
+#endif
+
 typedef struct Rule_s			/* rule item			*/
 {
 	char		*name;		/* unbound name			*/
@@ -233,9 +290,9 @@ typedef struct Rule_s			/* rule item			*/
 	struct Rule_s	*leaf;		/* recursion leaf alias		*/
 	int		flags;		/* RULE_* flags			*/
 	int		making;		/* currently make()ing		*/
-	time_t		time;		/* modification time		*/
-	time_t		parenttime;	/* parent's modification time	*/
-	time_t		origtime;	/* pre-existing modific. time	*/
+	Mamtime_t	time;		/* modification time		*/
+	Mamtime_t	parenttime;	/* parent's modification time	*/
+	Mamtime_t	origtime;	/* pre-existing modific. time	*/
 	unsigned int	line;		/* starting line in Mamfile	*/
 	unsigned int	endline;	/* ending line in Mamfile	*/
 	pid_t		pid;		/* PID of parallel bg job	*/
@@ -259,7 +316,7 @@ typedef struct View_s			/* viewpath level		*/
 
 typedef struct Makestate_s		/* make() shareable state	*/
 {
-	time_t		modtime;	/* preliminary last-mod time	*/
+	Mamtime_t	modtime;	/* preliminary last-mod time	*/
 	Buf_t		*cmd;		/* shell action			*/
 	List_t		*bg;		/* list of rules with bg jobs	*/
 } Makestate_t;
@@ -1348,7 +1405,7 @@ static void bindfile(Rule_t *r)
 	{
 		if (s != r->name)
 			r->path = reduplicate(r->path, s);
-		r->time = r->origtime = st.st_mtime;
+		r->time = r->origtime = mamtime_of(&st);
 		r->flags |= RULE_exists;
 	}
 	drop(buf);
@@ -1496,10 +1553,10 @@ static void check_shellaction(Rule_t *r, int e)
 	else if (status(NULL, 0, r->name, &fstat))	/* target file exists? */
 	{
 		char	existed = (r->flags & RULE_exists) && !(r->flags & RULE_dontcare);
-		char	notnew = fstat.st_mtime <= r->origtime && !(r->flags & RULE_force);
+		char	notnew = mamtime_of(&fstat) <= r->origtime && !(r->flags & RULE_force);
 		if (existed && notnew && S_ISREG(fstat.st_mode) && state.strict >= 5)
 			error_making(r, -2);		/* "target not updated" */
-		r->time = fstat.st_mtime;
+		r->time = mamtime_of(&fstat);
 		r->flags |= RULE_exists;
 	}
 	else if (!(r->flags & RULE_dontcare))
@@ -1850,7 +1907,7 @@ static void run(Rule_t *r, char *s)
 		fprintf(stdout, "%s\n", s);
 		if (state.debug)
 			fflush(stdout);
-		r->time = time(NULL); /* now */
+		r->time = mamtime_now(); /* now */
 		r->flags |= RULE_exists;
 	}
 	drop(buf);
@@ -1884,7 +1941,7 @@ static void probe(Rule_t *r, Makestate_t *stp)
 {
 	char		*cc, *s, *cmd;
 	unsigned long	h;
-	time_t		cmd_time, output_time;
+	Mamtime_t	cmd_time, output_time;
 	Buf_t		*buf;
 	struct stat	st;
 
@@ -1894,10 +1951,10 @@ static void probe(Rule_t *r, Makestate_t *stp)
 	append(buf, state.installroot), append(buf, "/bin/mamprobe");
 	cmd = duplicate(use(buf));
 	reap(getval(state.rules, cmd), 0);  /* we may need to wait for mamprobe to be generated */
-	cmd_time = stat(cmd, &st) ? 0 : st.st_mtime;
+	cmd_time = stat(cmd, &st) ? 0 : mamtime_of(&st);
 	if (stat(cmd, &st) < 0)
 		error_out("not found", cmd);
-	cmd_time = st.st_mtime;
+	cmd_time = mamtime_of(&st);
 	/* make a hash from $CC's absolute path */
 	if (*cc != '/')
 	{
@@ -1916,7 +1973,7 @@ static void probe(Rule_t *r, Makestate_t *stp)
 		add(buf, "0123456789ABCDEF"[h & 0xf]);
 	s = use(buf);
 	/* generate probe info if it is nonexistent or older than mamprobe */
-	output_time = stat(s, &st) ? 0 : st.st_mtime;
+	output_time = stat(s, &st) ? 0 : mamtime_of(&st);
 	if (output_time < cmd_time || !include(r, stp, s, 0))
 	{
 		Buf_t	*tmp = buffer();
@@ -2151,7 +2208,7 @@ static void update_allprev(Rule_t *r, char *all, char *upd)
  * propagate last-modified timestamp and error flag from child rule to current rule
  */
 
-static void propagate(Rule_t *q, Rule_t *r, time_t *modtime)
+static void propagate(Rule_t *q, Rule_t *r, Mamtime_t *modtime)
 {
 	report(-5, q->name, "propagate", q);
 	if (!(q->flags & RULE_ignore) && *modtime < q->time)
