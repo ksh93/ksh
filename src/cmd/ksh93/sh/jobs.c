@@ -1535,6 +1535,19 @@ int	job_wait(pid_t pid)
 #if !SHOPT_BGX
 	pwfg = NULL;
 #endif /* !SHOPT_BGX */
+	if(pid==1 && nochild)
+	{
+		/*
+		 * All children have been reaped: clear the job table so
+		 * that 'jobs' does not list stale entries afterwards.
+		 */
+		for(pw=job.pwlist; pw; pw=px)
+		{
+			px = pw->p_nxtjob;
+			pw->p_flag |= P_DONE;
+			job_unpost(pw,1);
+		}
+	}
 	job_unlock();
 	if(pid==1)
 		return nochild;
