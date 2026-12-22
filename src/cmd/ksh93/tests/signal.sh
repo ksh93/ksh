@@ -859,6 +859,30 @@ n=1'
 [[ $got == "$exp" ]] || err_exit 'trap signal interrupts a subshell' \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
+# ======
+# A trapped signal arriving while a trap action runs is deferred until
+# the action completes, then delivered (ksh 93v- semantics): this holds
+# for a different signal, and for a resend of the same signal (which
+# re-runs its trap action after the current one).
+got=$("$SHELL" -c '
+	trap "print foo; kill -s USR2 $$; print bar" USR1
+	trap "print USR2" USR2
+	kill -s USR1 $$
+	print after
+' 2>&1)
+exp=$'foo\nbar\nUSR2\nafter'
+[[ $got == "$exp" ]] || err_exit 'different-signal trap during trap action not deferred until trap action completes' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+got=$("$SHELL" -c '
+	n=0
+	trap "((n++)); print handler\$n; ((n<2)) && kill -s USR1 $$; print end\$n" USR1
+	kill -s USR1 $$
+	print after$n
+' 2>&1)
+exp=$'handler1\nend1\nhandler2\nend2\nafter2'
+[[ $got == "$exp" ]] || err_exit 'same-signal resend during trap action not deferred until trap action completes' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # checks tests run in parallel (see top)
 for pid in "${parallel[@]}"
