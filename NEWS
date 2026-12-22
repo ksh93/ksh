@@ -25,6 +25,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - 'set -o nounset' triggered unset-variable errors merely from reading a
     function definition whose body references unset variables in an
     arithmetic subscript.
+  - 'jobs -l' listed stale "Running" entries for background jobs after a
+    plain 'wait' had reaped all of them.
 
 2026-12-21:
 

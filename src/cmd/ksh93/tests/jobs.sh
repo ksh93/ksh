@@ -150,4 +150,13 @@ else
 fi
 
 # ======
+# After 'wait' reaps all background jobs, 'jobs -l' must not list
+# stale entries for them.
+for ((i=0; i<5; i++)); do sleep 0.2 & done
+while ! wait; do true; done
+got=$(jobs -l)
+[[ -z "$got" ]] || err_exit 'jobs -l lists stale entries after wait' \
+	"(got $(printf %q "$got"))"
+
+# ======
 END_TESTS
