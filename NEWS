@@ -18,6 +18,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     elements of a float-typed compound array) failed with an 'invalid
     variable name' error showing the source element's value, and copied
     instead of moving.
+  - Applying a type with 'typeset -a' (or a type name with -a) to a variable
+    that already held a scalar value kept the scalar as a single type
+    instance instead of discarding it and starting a fresh, empty typed
+    array, so later appends overwrote index 0.
 
 2026-12-21:
 
