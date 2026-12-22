@@ -1792,8 +1792,18 @@ skip:
 					}
 				}
 				nv_unset(np,NV_EXPORT);
+				/*
+				 * For typed/compound destinations, storing the source name raw avoids nv_putval()
+				 * expanding it to the source value through the discipline. Plain destinations
+				 * keep the nv_putval() below, which also creates a missing array element.
+				 */
+				if(nv_isvtree(np) || nv_type(np) || nv_isattr(np,NV_INTEGER))
+					np->nvalue = strdup(cp);
+				else
+					nv_putval(np, cp, f);
 			}
-			nv_putval(np, cp, f);
+			else
+				nv_putval(np, cp, f);
 			if(isref)
 			{
 				if(nv_search((char*)np,sh.var_base,NV_REF))
@@ -3418,7 +3428,7 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 {
 	Namval_t		*mp = NULL, *nr = NULL;
 	char			*cp;
-	int			arraynp=0,arraynr;
+	int			arraynp=0,arraynr,owncp=0;
 	int			index= -1;
 	Namval_t		*last_table = sh.last_table;
 	Dt_t			*last_root = sh.last_root;
@@ -3435,23 +3445,47 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 		nvmeta = np->nvmeta;
 	if(nvmeta || (cp = nv_name(np)) && nv_isarray(np) && cp[strlen(cp)-1] == ']')
 		arraynp = 1;
-	if(!(cp=nv_getval(np)))
-	{
-		if(flags&NV_MOVE)
-		{
-			errormsg(SH_DICT,ERROR_exit(1),e_varname,"");
-			UNREACHABLE();
-		}
+	if(!(flags&NV_MOVE) && !(cp=nv_getval(np)))
 		return 0;
-	}
-	if(lastdot(cp,0) && nv_isattr(np,NV_MINIMAL))
+	if(!(flags&NV_MOVE) && lastdot(cp,0) && nv_isattr(np,NV_MINIMAL))
 	{
 		errormsg(SH_DICT,ERROR_exit(1),e_varname,nv_name(np));
 		UNREACHABLE();
 	}
-	arraynr = cp[strlen(cp)-1] == ']';
+	if(!(flags&NV_MOVE))
+		arraynr = cp[strlen(cp)-1] == ']';
 	if(nv_isarray(np) && !(mp=nv_opensub(np)))
 		index=nv_aindex(np);
+	if(flags&NV_MOVE)
+	{
+		Namval_t *tp = mp ? mp : np;
+		/*
+		 * For typed/compound/integer destinations, nv_open() stored the source name raw; so steal it without going
+		 * through nv_getval(), which would expand it through any discipline on the destination node. In other
+		 * cases, nv_open() assigned it with nv_putval(), so read it back the usual way and leave it owned by np.
+		 */
+		if(nv_isvtree(tp) || nv_type(tp) || nv_isattr(tp,NV_INTEGER))
+		{
+			if(!(cp = (char*)tp->nvalue))
+			{
+				errormsg(SH_DICT,ERROR_exit(1),e_varname,"");
+				UNREACHABLE();
+			}
+			tp->nvalue = NULL;
+			owncp = 1;
+		}
+		else if(!(cp = nv_getval(np)))
+		{
+			errormsg(SH_DICT,ERROR_exit(1),e_varname,"");
+			UNREACHABLE();
+		}
+		if(lastdot(cp,0) && nv_isattr(np,NV_MINIMAL))
+		{
+			errormsg(SH_DICT,ERROR_exit(1),e_varname,nv_name(np));
+			UNREACHABLE();
+		}
+		arraynr = cp[strlen(cp)-1] == ']';
+	}
 	sh.prefix = NULL;
 	if(!hp)
 		hp = sh.var_tree;
@@ -3471,6 +3505,8 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 	sh.prefix = prefix;
 	if(!nr)
 	{
+		if(owncp)
+			free(cp);
 		if(!nv_isvtree(np))
 			nv_unset(np,0);
 		return 0;
@@ -3486,10 +3522,16 @@ int nv_rename(Namval_t *np, nvflag_t flags)
 			 * The new node replaces the element's scalar value.
 			 * Free that value unless the new node inherited it.
 			 */
-			if(oldval && oldval!=Empty && oldval!=AltEmpty && mp->nvalue!=oldval)
+			if(oldval && oldval!=Empty && oldval!=AltEmpty && mp->nvalue!=oldval && !(flags&NV_MOVE))
 				free(oldval);
 			mp->nvmeta = nvmeta = np;
 		}
+	}
+	if(flags&NV_MOVE)
+	{
+		if(owncp && (!mp || mp->nvalue!=cp))
+			free(cp);
+		cp = NULL;
 	}
 	if(mp)
 	{

@@ -203,4 +203,27 @@ typeset -m "mv_d=mv_s"
 unset mv_a mv_c mv_s mv_d
 
 # ======
+# Moving elements of a typed array must move, not copy through the
+# discipline: the source name must not be expanded to its value first.
+got=$("$SHELL" -c '
+	typeset -T mvkey_t=(float i)
+	compound mvc=(
+		mvkey_t -a ar=(
+			( i=7 )
+			( i=1 )
+			( i=11 )
+		)
+	)
+	nameref ar=mvc.ar
+	typeset -m "mvtmp=ar[1]"
+	typeset -m "ar[1]=ar[2]"
+	typeset -m "ar[2]=mvtmp"
+	typeset -p mvc.ar
+' 2>&1)
+exp='mvkey_t -a mvc.ar=((typeset -l -E i=7) (typeset -l -E i=11) (typeset -l -E i=1))'
+[[ $got == $exp ]] || err_exit 'typeset -m of typed array elements failed' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset mvc ar mvtmp
+
+# ======
 END_TESTS
