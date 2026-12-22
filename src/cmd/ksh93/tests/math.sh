@@ -260,4 +260,15 @@ got="$(typeset -s foo=30000; echo $foo)"
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# jn() and yn() take an int argument, scalbn() an int second argument.
+# They must go through wrappers that convert via the libm prototypes;
+# calling the long double variants through the all-floating-point
+# Math_f convention passes garbage for the int argument (jn() then
+# loops forever computing a Bessel function of huge order).
+exp='0.57672481 -0.10703243 12.00000000'
+got=$(printf '%.8f %.8f %.8f' $((jn(1,2))) $((yn(1,2))) $((scalbn(1.5,3))))
+[[ $got == $exp ]] || err_exit 'jn()/yn()/scalbn() with int arguments not working' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS
