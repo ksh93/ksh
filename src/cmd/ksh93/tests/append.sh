@@ -230,6 +230,19 @@ afoo+=(x=1 y=2)
 afoo+=(x=3 y=4)
 [[ ${!afoo[@]} == '0 1' ]] || err_exit 'append to unset array of types not working' \
 	"(got indices ${!afoo[@]})"
+unset afoo
+
+# Applying a type with -a to an existing scalar variable must discard
+# the scalar value and start a fresh, empty typed array.
+afoo=a
+Foo_t -a afoo
+[[ $(typeset -p afoo) == 'Foo_t -a afoo=()' ]] || err_exit 'type -a on existing scalar does not discard its value' \
+	"(got $(typeset -p afoo))"
+afoo+=(x=1 y=2)
+afoo+=(x=3 y=4)
+[[ ${!afoo[@]} == '0 1' ]] || err_exit 'append to typed array created from scalar not working' \
+	"(got indices ${!afoo[@]})"
+unset afoo
 
 # ======
 END_TESTS

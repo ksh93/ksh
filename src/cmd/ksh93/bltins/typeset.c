@@ -962,6 +962,22 @@ static int     setall(char **argv,nvflag_t flag,Dt_t *troot,struct tdata *tp)
 					else if(!nv_isattr(np,NV_NODISC|NV_ARRAY) && !nv_isvtree(np))
 						sh_assignok(np,1);
 				}
+				/*
+				 * Applying a type to an existing scalar variable discards its value;
+				 * the variable starts out as a fresh, empty instance (or empty typed
+				 * array with -a). Skip this for assignment operands in the envlist.
+				 */
+				if(!nv_isarray(np) && !strchr(name,'=') && tp->tp && tp->tp!=nv_type(np)
+				&& (flag&(NV_HOST|NV_INTEGER))!=NV_HOST)
+				{
+					struct argnod *eap2;
+					size_t nlen = strlen(name);
+					for(eap2=sh.envlist; eap2; eap2=eap2->argnxt.ap)
+						if(strncmp(eap2->argval,name,nlen)==0 && (eap2->argval[nlen]=='=' || eap2->argval[nlen]==0))
+							break;
+					if(!eap2)
+						nv_unset(np,NV_EXPORT);
+				}
 				if(iarray)
 				{
 					if(tp->tname)
