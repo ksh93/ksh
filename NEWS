@@ -58,6 +58,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     signal then re-runs its trap action sequentially). Note that a trap
     action that unconditionally resends its own signal without unsetting
     itself first now loops forever.
+  - 'x[i].member' in arithmetic inside a loop kept using the element found
+    when the expression was first parsed, instead of re-evaluating the
+    subscript when i changes.
 
 - Fixed: when output as strings, compound values were stringified as empty
   if they were created inside a function defined in a namespace, including

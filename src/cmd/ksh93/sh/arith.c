@@ -369,26 +369,35 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 				ptrdiff_t offset = stktell(sh.stk);
 				char *saveptr = stkfreeze(sh.stk,0);
 				Dt_t  *root = (lvalue->flags & ARITH_COMP) ? sh.var_base : sh.var_tree;
+				int seen_sub = 0, dot_after_sub = 0, rewound = 0, sub_count = 0;
+				char *name_end = str;
 				*str = (char)c;
 				cp = str;
 				while(c=='[' || c=='.')
 				{
 					if(c=='[')
 					{
+						seen_sub = 1;
+						sub_count++;
 						str = nv_endsubscript(np,str,0);
+						name_end = str;
 						if((c= *str)!='[' &&  c!='.')
 						{
 							str = cp;
 							c = '[';
+							rewound = 1;
 							break;
 						}
 					}
 					else
 					{
+						if(seen_sub)
+							dot_after_sub = 1;
 						dot = NV_NOADD|NV_NOFAIL;
 						str++;
 						while(xp=str, c=mbchar(str), isaname(c));
 						str = xp;
+						name_end = str;
 					}
 				}
 				*str = 0;
@@ -428,6 +437,20 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 					{
 						lvalue->value = (char*)*ptr;
 						lvalue->sub_idx = str - lvalue->value;
+					}
+					else if(dot_after_sub && sub_count==1)
+					{
+						/* Member after a subscript: defer binding to
+						 * execution time; else the compiled-in node goes stale. */
+						char *brk = memchr((char*)*ptr,'[',(size_t)(name_end-(char*)*ptr));
+						lvalue->value = (char*)*ptr;
+						lvalue->sub_idx = name_end - lvalue->value;
+						np = NULL;
+						if(brk)
+							*brk = '[';
+						if(rewound)
+							c = *name_end;
+						str = name_end;
 					}
 				}
 				if(saveptr != stkptr(sh.stk,0))
