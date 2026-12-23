@@ -1231,4 +1231,12 @@ then	([[ $(( ~(2**63) )) == 9223372036854775807 ]]) || err_exit 'bitwise NOT of 
 fi
 
 # ======
+# Integral arithmetic expansion results outside the signed range must be
+# formatted as full integer strings, not floating point/exponential notation.
+([[ $((2**63)) == 9223372036854775808 ]]) || err_exit 'arithmetic expansion of 2**63 is not an integer string' \
+	"(got $(printf %q "$((2**63))"))"
+([[ $((-9223372036854775807-1)) == -9223372036854775808 ]]) || err_exit 'arithmetic expansion of intmin is not an integer string' \
+	"(got $(printf %q "$((-9223372036854775807-1))"))"
+
+# ======
 END_TESTS

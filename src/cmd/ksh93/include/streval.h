@@ -66,6 +66,10 @@
 #   define LDBL_DIG DBL_DIG
 #endif
 
+/* Exact integral range limits: 2**63 and 2**64, avoiding rounded LDBL_*_MAX */
+#define LDBL_LLONG_LIMIT	(-LDBL_LLONG_MIN)
+#define LDBL_ULLONG_LIMIT	(2 * LDBL_LLONG_LIMIT)
+
 struct lval
 {
 	char		isenum;		/* set if the lvalue is of an enum type */
