@@ -585,7 +585,7 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 		}
 		r = nv_getnum(np);
 		if(nv_isattr(np,NV_INTEGER|NV_BINARY)==(NV_INTEGER|NV_BINARY))
-			lvalue->isfloat= (r!=(Sflong_t)r);
+			lvalue->isfloat = !isfinite(r) || truncl(r) != r;
 		else if(nv_isattr(np,NV_DOUBLE)==NV_DOUBLE)
 			lvalue->isfloat=1;
 		if((lvalue->flags&ARITH_ASSIGNOP) && nv_isarray(np))
