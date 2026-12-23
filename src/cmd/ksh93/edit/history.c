@@ -173,10 +173,34 @@ static const Sfdisc_t hist_disc = { .writef = hist_write, .exceptf = hist_except
 static int hist_setlock(int fd, short type)
 {
 	struct flock lock = { .l_type = type, .l_whence = SEEK_SET };
-	while (fcntl(fd, F_SETLKW, &lock) == -1)
-		if (errno != EINTR)
+	int n;
+	if (type == F_UNLCK)
+	{
+		while (fcntl(fd, F_SETLKW, &lock) == -1)
+			if (errno != EINTR)
+				return -1;
+		errno = 0;
+		return 0;
+	}
+	/*
+	 * Poll F_SETLK with a bounded wait instead of blocking in F_SETLKW
+	 * forever on a stopped, wedged or leaked lock; on timeout the
+	 * callers proceed unlocked. No traps are run here, only sigcheck.
+	 */
+	for (n = 0; ; n++)
+	{
+		if (fcntl(fd, F_SETLK, &lock) == 0)
+		{
+			errno = 0;
+			return 0;
+		}
+		if (errno != EACCES && errno != EAGAIN && errno != EINTR)
 			return -1;
-	return 0;
+		if (n >= 200)	/* ~2 seconds at 10ms per poll */
+			return -1;
+		sh_delay(0.01, 1);
+		sh_sigcheck();
+	}
 }
 
 static void hist_lock(History_t *hp)
@@ -193,6 +217,7 @@ static void hist_lock(History_t *hp)
 	if (!warned)
 	{
 		errormsg(SH_DICT, ERROR_system(0), "%s: history file cannot be locked", hp->histname);
+		errno = 0;
 		warned = 1;
 	}
 
@@ -205,6 +230,16 @@ static void hist_unlock(History_t *hp)
 	if (--hp->histlockcnt > 0)
 		return;
 	hist_setlock(hp->histlockfd, F_UNLCK);
+}
+
+/*
+ * Called in a forked child: POSIX locks are not inherited across
+ * fork(), so reset the lock count to match the unlocked kernel state.
+ */
+void hist_forkchild(History_t *hp)
+{
+	if (hp)
+		hp->histlockcnt = 0;
 }
 
 static void hist_touch(void *handle)
@@ -274,28 +309,6 @@ int  sh_histinit(void)
 			fd=n;
 		}
 	}
-	if (hist_setlock(fd, F_WRLCK) == 0)
-		lockfd = fd;
-	hsize = lseek(fd, 0, SEEK_END);
-	if (hsize < 0)
-		hsize = 0;
-	/* make sure that file has history file format */
-	if(hsize && hist_check(fd))
-	{
-		if (ftruncate(fd, 0) >= 0)
-		{
-			lseek(fd, 0, SEEK_SET);
-			hsize = 0;
-		}
-		else
-		{
-			if (lockfd >= 0)
-				hist_setlock(lockfd, F_UNLCK);
-			sh_close(fd);
-			fd = -1;
-			lockfd = -1;
-		}
-	}
 	if(!(sh.fdstatus[fd]&IOCLEX))
 		sh_fcntl(fd,F_SETFD,FD_CLOEXEC);  /* set the file to close-on-exec */
 	if(cp=nv_getval(HISTSIZE))
@@ -313,8 +326,11 @@ int  sh_histinit(void)
 		maxlines = HIST_DFLT;
 	for(histmask=16;histmask <= maxlines; histmask <<=1 );
 	histmask--;
+	/*
+	 * Allocate before locking: the sh_*alloc() wrappers longjmp on
+	 * failure, which after locking would leak the fd and the lock.
+	 */
 	hp = sh_calloc(1, sizeof(History_t) + (size_t)(histmask + 2) * sizeof(off_t));
-	sh.hist_ptr = hist_ptr = hp;
 	hp->histsize = maxlines;
 	hp->histmask = histmask;
 	sh.fdstatus[fd] = IOHIST;  /* tell sftrack to set IOCLEX (close-on-exec bit) */
@@ -323,16 +339,48 @@ int  sh_histinit(void)
 	{
 		free(hp);
 		sh_close(fd);
-		goto initfail;
+		return 0;
 	}
 	memset((char*)hp->histcmds,0,sizeof(off_t)*(size_t)(hp->histmask+1));
 	hp->histind = 1;
 	hp->histcmds[1] = 2;
 	hp->histcnt = 2;
-	hp->histlockfd = lockfd;
-	hp->histlockcnt = lockfd >= 0;
-	hp->histname = sh_strdup(histname);
+	hp->histlockfd = -1;
+	hp->histlockcnt = 0;
+	if (!(hp->histname = strdup(histname)))
+	{
+		sfclose(hp->histfp);
+		free(hp);
+		return 0;
+	}
 	hp->histdisc = hist_disc;
+	sh.hist_ptr = hist_ptr = hp;
+	if (hist_setlock(fd, F_WRLCK) == 0)
+	{
+		lockfd = fd;
+		hp->histlockfd = fd;
+		hp->histlockcnt = 1;
+	}
+	else
+	{
+		errormsg(SH_DICT, ERROR_system(0), "%s: history file cannot be locked", hp->histname);
+		errno = 0;
+	}
+	hsize = lseek(fd, 0, SEEK_END);
+	if (hsize < 0)
+		hsize = 0;
+	/* make sure that file has history file format */
+	if(hsize && hist_check(fd))
+	{
+		/* truncating is destructive: it requires holding the lock */
+		if (lockfd < 0 || ftruncate(fd, 0) < 0)
+		{
+			hist_close(hp);
+			return 0;
+		}
+		lseek(fd, 0, SEEK_SET);
+		hsize = 0;
+	}
 	if(hsize==0)
 	{
 		/* put special characters at front of file */
@@ -366,7 +414,7 @@ int  sh_histinit(void)
 		}
 		histinit = 0;
 	}
-	if(hist_clean(fd) && hist_start>1 && hsize > HIST_MAX)
+	if(lockfd >= 0 && hist_clean(fd) && hist_start>1 && hsize > HIST_MAX)
 	{
 #ifdef DEBUG
 		sfprintf(sfstderr,"%jd: hist_trim hsize=%jd\n",(Sflong_t)sh.current_pid,(intmax_t)hsize);

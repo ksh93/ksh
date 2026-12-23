@@ -2,6 +2,16 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-23:
+
+- Fixed a possible indefinite hang when starting a shell whose $HISTFILE
+  lock is held by another process that never releases it, such as a
+  stopped or wedged shell sharing the history file. Acquiring the
+  history lock now times out after about two seconds, after which the
+  shell proceeds without locking, with a warning, instead of blocking
+  forever. This could previously deadlock outright when the lock holder
+  was a parent shell waiting for the new shell to finish starting.
+
 2026-12-22:
 
 - Fixed a crash caused by an invalid memory free when an empty EXIT trap

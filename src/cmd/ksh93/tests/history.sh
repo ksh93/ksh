@@ -24,6 +24,92 @@ SETUP_TESTS
 HISTSIZE=16384
 
 # ======
+# The following tests are run in parallel because they are slow; they are checked at the end
+# note: Errors is known to be 0 upon invoking these
+
+typeset -a parallel=( )  # array of PIDs
+
+(
+	Errors=0
+	# A $HISTFILE lock wedged by another process must not hang a new shell
+	# forever: acquisition times out after ~2s and proceeds unlocked. The
+	# holder is a C program using fcntl locks (flock(1) uses flock(2)).
+	cc=${CC:-cc}
+	if	command -v "$cc" >/dev/null 2>&1
+	then
+		histfile=$tmp/hist_lockwait/history
+		mkdir -p "${histfile%/*}" || exit
+		printf '\201\001oldcmd\n\0\0' >"$histfile"
+		cat >"${histfile%/*}/holder.c" <<-'CEOF'
+		#include <fcntl.h>
+		#include <stdio.h>
+		#include <unistd.h>
+		int main(int argc, char *argv[])
+		{
+			int fd;
+			struct flock fl;
+			if (argc < 2 || (fd = open(argv[1], O_RDWR)) < 0)
+				return 1;
+			fl.l_type = F_WRLCK;
+			fl.l_whence = SEEK_SET;
+			fl.l_start = 0;
+			fl.l_len = 0;
+			fl.l_pid = 0;
+			if (fcntl(fd, F_SETLKW, &fl) < 0)
+				return 1;
+			printf("LOCKED\n");
+			fflush(stdout);
+			sleep(60);
+			return 0;
+		}
+		CEOF
+		if	! (unset C_INCLUDE_PATH CPATH; "$cc" -o "${histfile%/*}/holder" "${histfile%/*}/holder.c") 2>/dev/null
+		then	warning "compiling history lock holder failed -- history lock wait test skipped"
+		else
+			"${histfile%/*}/holder" "$histfile" >"${histfile%/*}/holder.out" 2>&1 &
+			holder=$!
+			for ((i = 0; i < 100; i++))
+			do	grep -q LOCKED "${histfile%/*}/holder.out" 2>/dev/null && break
+				sleep .05
+			done
+			fifo=$histfile.fifo
+			mkfifo -m 600 "$fifo" || { warning "mkfifo failed; skipping history lock wait test"; fifo=
+				kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; holder=; }
+			if	[[ -n $fifo ]]
+			then	HISTFILE=$histfile "$SHELL" -i <$fifo >$histfile.out 2>&1 &
+				hpid=$!
+				exec 9>$fifo	# keep the fifo open: the shell must not see EOF yet
+				print -u9 'echo LOCKWAIT_STARTED'
+				# lock acquisition should time out after about 2s, then proceed
+				for ((i = 0; i < 300; i++))
+				do	grep -q LOCKWAIT_STARTED "$histfile.out" 2>/dev/null && break
+					sleep .05
+				done
+				got=$(<$histfile.out)
+				if	[[ $got == *LOCKWAIT_STARTED* ]]
+				then	print -u9 exit
+				else	kill -9 "$hpid" 2>/dev/null
+					err_exit "interactive shell hung acquiring a wedged \$HISTFILE lock" \
+						"(output: $(printf %q "$got"))"
+				fi
+				exec 9>&-
+				kill "$holder" 2>/dev/null
+				wait "$holder" 2>/dev/null
+				wait "$hpid" 2>/dev/null
+				[[ $got == *LOCKWAIT_STARTED* ]] || got=$(<$histfile.out)
+				[[ $got == *"history file cannot be locked"* ]] || err_exit "no lock failure warning when \$HISTFILE lock times out" \
+					"(output: $(printf %q "$got"))"
+				unset hpid
+			fi
+		fi
+		unset cc holder fifo i histfile got
+	else	warning "no C compiler available -- history lock wait test skipped"
+	fi
+	exit "$Errors"
+) &
+parallel+=( $! )
+
+# ======
 # Between 2025-05-30 and 2026-09-02, 'print -s' failed to write to the history file.
 # https://github.com/ksh93/ksh/issues/1019
 exp=hello$$
@@ -63,6 +149,7 @@ got=$(HISTFILE=$histfile; fc -l -N 5 2>&1)
 histfile=$tmp/hist_concurrent
 typeset -i n_sessions=64 n_lines=255 present total
 typeset -Z3 s i
+typeset -a bgpids=( )
 for ((s=0; s<n_sessions; s++))
 do	(
 		HISTFILE=$histfile
@@ -71,8 +158,10 @@ do	(
 		do	print -s "session_${s}_cmd_${i}"
 		done
 	) &
+	bgpids+=( $! )
 done
-wait
+wait "${bgpids[@]}"
+unset bgpids
 # read back
 ((total = n_sessions * n_lines))
 got=$(
@@ -156,10 +245,13 @@ HISTFILE=/dev/null
 # Stress test 1: many concurrent sessions each writing one line, history file reinitialised for each line
 histfile=$tmp/hist_stress_1
 typeset -i total=200 present s
+typeset -a bgpids=( )
 for ((s=0; s<total; s++))
 do	(HISTFILE=$histfile; print -s "stress_cmd_$s") &
+	bgpids+=( $! )
 done
-wait
+wait "${bgpids[@]}"
+unset bgpids
 got=$(HISTFILE=$histfile; fc -l -N 1 2>&1)
 [[ e=$? -eq 0 && -n $got ]] || err_exit "ksh produced no history output after $total concurrent sessions" \
 	"(got status $e, $(printf %q "$got")"
@@ -184,10 +276,13 @@ unset total present s histfile
 # Stress test 2: many concurrent sessions each writing one line, history file initialised once
 HISTFILE=$tmp/hist_stress_2
 typeset -i total=200 present s
+typeset -a bgpids=( )
 for ((s=0; s<total; s++))
 do	print -s "stress_cmd_$s" &
+	bgpids+=( $! )
 done
-wait
+wait "${bgpids[@]}"
+unset bgpids
 got=$(fc -l -N 1 2>&1)
 [[ e=$? -eq 0 && -n $got ]] || err_exit "ksh produced no history output after $total concurrent sessions" \
 	"(got status $e, $(printf %q "$got")"
@@ -298,6 +393,12 @@ got=$(
 [[ $got == *hist_nearend_test* ]] || err_exit "history file overrun in hist_nearend" \
 	"(got $(printf %q "$got"))"
 unset i histfile got
+
+# ======
+# check tests run in parallel (see near the top)
+for pid in "${parallel[@]}"
+do	wait "$pid" || ((Errors += $?))
+done
 
 # ======
 END_TESTS

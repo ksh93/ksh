@@ -2948,6 +2948,11 @@ pid_t _sh_fork(pid_t parent,int flags,int *jobid)
 		sh_sigreset(2);
 	}
 	sh_clear_subshell_pwdfd();
+#if !SHOPT_SCRIPTONLY
+	/* POSIX locks are not inherited across fork(): reset the history lock count to match */
+	if (sh.hist_ptr)
+		hist_forkchild(sh.hist_ptr);
+#endif
 	sh.realsubshell++;		/* increase ${.sh.subshell} */
 	sh.subshell = 0;		/* zero virtual subshells */
 	/* sh.comsub is deliberately *not* reset here; a forked command substitution is still a command substitution */
