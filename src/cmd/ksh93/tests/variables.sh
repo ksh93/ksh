@@ -1523,6 +1523,16 @@ exp=5
 got=$($SHELL "$lineno_subshell")
 [[ $exp == $got ]] || err_exit "LINENO corrupted after leaving virtual subshell (expected $exp, got $got)"
 
+# Integer attributes of special variables must be restored exactly on leaving
+# a virtual subshell, without converting through Sfdouble_t.
+typeset -uli ENV=18446744073709551614
+(ENV=7)
+[[ $ENV == 18446744073709551614 ]] || err_exit "unsigned long integer special variable corrupted after subshell (got $ENV)"
+typeset -li ENV=9223372036854774807
+(ENV=7)
+[[ $ENV == 9223372036854774807 ]] || err_exit "signed long integer special variable corrupted after subshell (got $ENV)"
+unset ENV
+
 # ======
 # Check if ${.sh.file} is set to correct value after sourcing a file
 # https://github.com/att/ast/issues/472
