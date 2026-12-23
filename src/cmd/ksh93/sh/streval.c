@@ -340,17 +340,23 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			num = pow(sp[-1],num);
 			break;
 		    case A_MOD:
-			if(!(Sflong_t)num)
+			if(F2U(num)==0)
 				arith_error(e_divzero,ep->expr);
-			if(type==2 || tp[-1]==2 || ((sp[-1] > LDBL_LLONG_MAX || num > LDBL_LLONG_MAX) && sp[-1] >= 0 && num >= 0))
+			/* -LDBL_LLONG_MIN is exact (2**63) even where LDBL_LLONG_MAX rounds to it */
+			if(type==2 || tp[-1]==2 ||
+				((sp[-1] >= -LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN) && sp[-1] >= 0 && num >= 0))
 				num = U2F(F2U(sp[-1]) % F2U(num));
-			else if(sp[-1] < LDBL_LLONG_MIN || sp[-1] > LDBL_LLONG_MAX || num < LDBL_LLONG_MIN || num > LDBL_LLONG_MAX)
+			else if(sp[-1] < LDBL_LLONG_MIN || sp[-1] >= -LDBL_LLONG_MIN ||
+				num < LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN)
 			{
-				/*
-				 * operands outside the signed range (e.g. from **):
-				 * casting them to Sflong_t would overflow
-				 */
-				num = sp[-1] - truncl(sp[-1]/num)*num;
+				/* compute with unsigned magnitudes to avoid loss of precision */
+				Sfulong_t	ux = sp[-1] < 0 ? F2U(-sp[-1]) : F2U(sp[-1]);
+				Sfulong_t	uy = num < 0 ? F2U(-num) : F2U(num);
+				Sfulong_t	r = ux % uy;
+				int		neg = sp[-1] < 0;
+				num = U2F(r);
+				if(r && neg)
+					num = -num;
 			}
 			else
 			{
@@ -368,18 +374,17 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			}
 			else if(F2U(num)==0)
 				arith_error(e_divzero,ep->expr);
-			else if(type==2 || tp[-1]==2 || sp[-1] > LDBL_LLONG_MAX || sp[-1] < LDBL_LLONG_MIN || num > LDBL_LLONG_MAX || num < LDBL_LLONG_MIN)
+			else if(type==2 || tp[-1]==2 || sp[-1] >= -LDBL_LLONG_MIN ||
+				sp[-1] < LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN || num < LDBL_LLONG_MIN)
 			{
-				/*
-				 * Operands outside the signed range (e.g. 2**63, whose type is not marked
-				 * unsigned) must not be cast to Sflong_t to avoid overflow (UB). Divide in
-				 * long double instead, truncating toward zero like integer division. For
-				 * two non-negative operands the unsigned path below is exact.
-				 */
-				if(sp[-1] < 0 || num < 0)
-					num = truncl(sp[-1]/num);
-				else
-					num = U2F(F2U(sp[-1]) / F2U(num));
+				/* compute with unsigned magnitudes to avoid overflow (UB) and loss of precision */
+				Sfulong_t	ux = sp[-1] < 0 ? F2U(-sp[-1]) : F2U(sp[-1]);
+				Sfulong_t	uy = num < 0 ? F2U(-num) : F2U(num);
+				Sfulong_t	q = ux / uy;
+				int		neg = (sp[-1] < 0) != (num < 0);
+				num = U2F(q);
+				if(q && neg)
+					num = -num;
 			}
 			else
 			{

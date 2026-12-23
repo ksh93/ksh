@@ -1147,6 +1147,10 @@ got=$( set +x; ( ulimit -c 0; eval '{ (( $(( 1 )) )); }' ) 2>&1 )
 $SHELL -c '(( (2**63 / -1) == -(2**63) ))' || err_exit 'integer division with denominator -1 fails'
 [[ $(( (2**63) % 3 )) == 2 ]] || err_exit 'integer modulo with operand 2**63 gives wrong result' \
 	"(got $(( (2**63) % 3 )))"
+[[ $(( (2**63) % -3 )) == 2 ]] || err_exit 'integer modulo with negative operand 2**63 gives wrong result' \
+	"(got $(( (2**63) % -3 )))"
+[[ $(( (-9223372036854775807-1) % 3 )) == -2 ]] || err_exit 'integer modulo with negative intmax gives wrong result' \
+	"(got $(( (-9223372036854775807-1) % 3 )))"
 [[ $(( (-9223372036854775807-1) % -1 )) == 0 ]] || err_exit 'intmax %% -1 should be 0'
 
 # ======
