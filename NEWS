@@ -15,6 +15,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     64-bit range, such as $((2**63)), are now formatted as full integer
     strings instead of scientific notation on systems where long double is
     the same as double (such as macOS/arm64).
+  - Assigning to unsigned integer variables and reading their values now
+    correctly handles the full unsigned 64-bit range, including values
+    greater than or equal to 2**63, instead of saturating or triggering
+    undefined behaviour.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a

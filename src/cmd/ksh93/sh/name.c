@@ -1837,6 +1837,29 @@ static char *savep;
 static char savechars[8+1];
 
 /*
+ * Convert an Sfdouble_t to its 64-bit unsigned integer representation,
+ * truncating toward zero and wrapping modulo 2**64. This avoids undefined
+ * float-to-integer casts for negative, fractional or out-of-range values.
+ */
+static Sfulong_t d2u64(Sfdouble_t d)
+{
+	Sfulong_t	u;
+	if(!isfinite(d))
+		return 0;
+	if(d < 0)
+	{
+		d = -d;
+		if(d >= LDBL_ULLONG_LIMIT)
+			d = fmodl(d, LDBL_ULLONG_LIMIT);
+		u = (Sfulong_t)d;
+		return -u;
+	}
+	if(d >= LDBL_ULLONG_LIMIT)
+		d = fmodl(d, LDBL_ULLONG_LIMIT);
+	return (Sfulong_t)d;
+}
+
+/*
  * Put value <sp> into name-value node <np>.
  * If <np> is an array, then the element given by the
  *   current index is assigned to.
@@ -1978,107 +2001,125 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 		{
 			if(nv_isattr(np, NV_LONG) && sizeof(int32_t)<sizeof(Sflong_t))
 			{
-				Sflong_t ll=0,oll=0;
-				if(flags&NV_INTEGER)
+				if(nv_isattr(np, NV_UNSIGN))
 				{
-					if((flags&NV_DOUBLE) == NV_DOUBLE)
+					Sfulong_t ul=0, oul=0;
+					if(flags&NV_INTEGER)
 					{
-						if(flags&NV_LONG)
-							ll = *((Sfdouble_t*)sp);
+						if((flags&NV_DOUBLE) == NV_DOUBLE)
+						{
+							Sfdouble_t d;
+							if(flags&NV_LONG)
+								d = *((Sfdouble_t*)sp);
+							else if(flags&NV_SHORT)
+								d = *((float*)sp);
+							else
+								d = *((double*)sp);
+							ul = d2u64(d);
+						}
+						else if(flags&NV_LONG)
+							ul = *((Sfulong_t*)sp);
 						else if(flags&NV_SHORT)
-							ll = *((float*)sp);
+							ul = *((uint16_t*)sp);
 						else
-							ll = *((double*)sp);
+							ul = *((uint32_t*)sp);
 					}
-					else if(nv_isattr(np,NV_UNSIGN))
+					else if(sp)
+						ul = d2u64(sh_arith(sp));
+					if(!*vpp)
+						*vpp = sh_malloc(sizeof(Sfulong_t));
+					else if(flags&NV_APPEND)
+						oul = *(Sfulong_t*)*vpp;
+					*(Sfulong_t*)*vpp = ul + oul;
+				}
+				else
+				{
+					Sflong_t ll=0, oll=0;
+					if(flags&NV_INTEGER)
 					{
-						if(flags&NV_LONG)
-							ll = (Sflong_t)(*((Sfulong_t*)sp));
-						else if(flags&NV_SHORT)
-							ll = *((uint16_t*)sp);
-						else
-							ll = *((uint32_t*)sp);
-					}
-					else
-					{
-						if(flags&NV_LONG)
+						if((flags&NV_DOUBLE) == NV_DOUBLE)
+						{
+							Sfdouble_t d;
+							if(flags&NV_LONG)
+								d = *((Sfdouble_t*)sp);
+							else if(flags&NV_SHORT)
+								d = *((float*)sp);
+							else
+								d = *((double*)sp);
+							ll = (Sflong_t)d2u64(d);
+						}
+						else if(flags&NV_LONG)
 							ll = *((Sflong_t*)sp);
 						else if(flags&NV_SHORT)
 							ll = *((int16_t*)sp);
 						else
 							ll = *((int32_t*)sp);
 					}
+					else if(sp)
+						ll = (Sflong_t)d2u64(sh_arith(sp));
+					if(!*vpp)
+						*vpp = sh_malloc(sizeof(Sflong_t));
+					else if(flags&NV_APPEND)
+						oll = *(Sflong_t*)*vpp;
+					*(Sflong_t*)*vpp = (Sflong_t)((Sfulong_t)ll + (Sfulong_t)oll);
 				}
-				else if(sp)
-					ll = (Sflong_t)sh_arith(sp);
-				if(!*vpp)
-					*vpp = sh_malloc(sizeof(Sflong_t));
-				else if(flags&NV_APPEND)
-					oll = *(Sflong_t*)*vpp;
-				*(Sflong_t*)*vpp = ll + oll;
 			}
 			else
 			{
-				int32_t l=0;
+				Sfulong_t u=0;
 				if(flags&NV_INTEGER)
 				{
-					Sflong_t ll;
 					if((flags&NV_DOUBLE) == NV_DOUBLE)
 					{
+						Sfdouble_t d;
 						if(flags&NV_LONG)
-							ll = *((Sfdouble_t*)sp);
+							d = *((Sfdouble_t*)sp);
 						else if(flags&NV_SHORT)
-							ll = *((float*)sp);
+							d = *((float*)sp);
 						else
-							ll = *((double*)sp);
+							d = *((double*)sp);
+						u = d2u64(d);
 					}
 					else if(nv_isattr(np,NV_UNSIGN))
 					{
 						if(flags&NV_LONG)
-							ll = (Sflong_t)(*((Sfulong_t*)sp));
+							u = *((Sfulong_t*)sp);
 						else if(flags&NV_SHORT)
-							ll = *((uint16_t*)sp);
+							u = *((uint16_t*)sp);
 						else
-							ll = *(uint32_t*)sp;
+							u = *((uint32_t*)sp);
 					}
 					else
 					{
 						if(flags&NV_LONG)
-							ll = *((Sflong_t*)sp);
+							u = (Sfulong_t)*((Sflong_t*)sp);
 						else if(flags&NV_SHORT)
-							ll = *((int16_t*)sp);
+							u = (Sfulong_t)*((int16_t*)sp);
 						else
-							ll = *(int32_t*)sp;
+							u = (Sfulong_t)*((int32_t*)sp);
 					}
-					l = (int32_t)ll;
 				}
 				else if(sp)
-				{
-					Sfdouble_t ld = sh_arith(sp);
-					if(ld<0)
-						l = (int32_t)ld;
-					else
-						l = (int32_t)((uint32_t)ld);
-				}
+					u = d2u64(sh_arith(sp));
 				if(nv_size(np) <= 1)
 					nv_setsize(np,10);
 				if(nv_isattr(np,NV_SHORT))
 				{
-					int16_t os=0;
+					uint16_t us=0;
 					if(!*vpp)
 						*vpp = sh_malloc(sizeof(int16_t));
 					else if(flags&NV_APPEND)
-						os = *(int16_t*)*vpp;
-					*(int16_t*)*vpp = os + (int16_t)l;
+						us = *(uint16_t*)*vpp;
+					*(uint16_t*)*vpp = (uint16_t)(us + (uint16_t)u);
 				}
 				else
 				{
-					int32_t ol=0;
+					uint32_t ul=0;
 					if(!*vpp)
 						*vpp = sh_malloc(sizeof(int32_t));
 					else if(flags&NV_APPEND)
-						ol = *(int32_t*)*vpp;
-					*(int32_t*)*vpp = l + ol;
+						ul = *(uint32_t*)*vpp;
+					*(uint32_t*)*vpp = ul + (uint32_t)u;
 				}
 			}
 		}
@@ -2980,6 +3021,7 @@ char *nv_getval(Namval_t *np)
 	if(nv_isattr(np,NV_INTEGER))
 	{
 		Sflong_t  ll;
+		Sfulong_t ul;
 		size_t base;
 		if(!vp)
 			return "0";
@@ -3013,11 +3055,11 @@ char *nv_getval(Namval_t *np)
 		else if(nv_isattr(np,NV_UNSIGN))
 		{
 			if(nv_isattr(np,NV_LONG))
-				ll = (Sflong_t)(*(Sfulong_t*)vp);
+				ul = *(Sfulong_t*)vp;
 			else if(nv_isattr(np,NV_SHORT))
-				ll = *(uint16_t*)vp;
+				ul = *(uint16_t*)vp;
 			else
-				ll = *(uint32_t*)vp;
+				ul = *(uint32_t*)vp;
 		}
 		else if(nv_isattr(np,NV_LONG))
 			ll = *(Sflong_t*)vp;
@@ -3027,9 +3069,12 @@ char *nv_getval(Namval_t *np)
 			ll = *(int32_t*)vp;
 		base = nv_size(np);
 		if(base==10)
-			return fmtint(ll, nv_isattr(np,NV_UNSIGN));
+			return nv_isattr(np,NV_UNSIGN) ? fmtint((intmax_t)ul, 1) : fmtint(ll, 0);
 		/* render a possibly signed non-base-10 integer with its base# prefix */
-		sfprintf(sh.strbuf, nv_isattr(np,NV_UNSIGN) ? "%#..*I*u" : "%#..*I*d", base, sizeof ll, ll);
+		if(nv_isattr(np,NV_UNSIGN))
+			sfprintf(sh.strbuf, "%#..*I*u", base, sizeof ul, ul);
+		else
+			sfprintf(sh.strbuf, "%#..*I*d", base, sizeof ll, ll);
 		return sh_struse(sh.strbuf);
 	}
 done:
@@ -3099,11 +3144,11 @@ Sfdouble_t nv_getnum(Namval_t *np)
 		else if(nv_isattr(np, NV_UNSIGN))
 		{
 			if(nv_isattr(np, NV_LONG))
-				r = (Sflong_t)*(Sfulong_t*)vp;
+				r = *(Sfulong_t*)vp;
 			else if(nv_isattr(np, NV_SHORT))
-				r = (Sflong_t)*(uint16_t*)vp;
+				r = *(uint16_t*)vp;
 			else
-				r = *((uint32_t*)vp);
+				r = *(uint32_t*)vp;
 		}
 		else
 		{
