@@ -279,7 +279,7 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 			Namfun_t *fp = nv_hasdisc(np, &ENUM_disc);
 			if(fp && (n < 0.0 || n > (Sfdouble_t)(b_enum_nelem(fp) - 1)))
 			{
-				errormsg(SH_DICT, ERROR_exit(1), "%s: value %ld out of enum range", nv_name(np), (long)n);
+				errormsg(SH_DICT, ERROR_exit(1), "%s: value %Lg out of enum range", nv_name(np), n);
 				UNREACHABLE();
 			}
 		}
