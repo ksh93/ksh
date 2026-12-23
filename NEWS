@@ -28,6 +28,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     maximum.
   - Evaluation of integer variables with the binary attribute no longer
     invokes undefined behaviour when classifying large values.
+  - Assigning integer literals to integer variables now preserves their exact
+    values on systems where long double is the same as double (such as
+    macOS/arm64).
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a
