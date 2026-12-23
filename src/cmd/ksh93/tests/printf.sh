@@ -776,4 +776,16 @@ printf -v got %.0f 18446744073709551616
 [[ $got == "$exp" ]] || err_exit "%.0f corrupts 2^64 (expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Formatting values with the high bit set in %x, %X or %o must use
+# unsigned arithmetic; the signed loop used to overflow the buffer.
+got=$(ulimit -c 0; printf '%x' -1)
+[[ $got == ffffffffffffffff ]] || err_exit "%x of -1 gives wrong result (got $got)"
+got=$(ulimit -c 0; printf '%X' -1)
+[[ $got == FFFFFFFFFFFFFFFF ]] || err_exit "%X of -1 gives wrong result (got $got)"
+got=$(ulimit -c 0; printf '%o' -1)
+[[ $got == 1777777777777777777777 ]] || err_exit "%o of -1 gives wrong result (got $got)"
+got=$(ulimit -c 0; printf '%..7u' -1)
+[[ $got == 45012021522523134134601 ]] || err_exit "%..7u of -1 gives wrong result (got $got)"
+
+# ======
 END_TESTS

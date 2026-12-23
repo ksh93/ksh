@@ -1018,13 +1018,13 @@ loop_fmt :
 				}
 				else if(n_s > 0) /* base power-of-2 */
 				{	do
-					{	*--sp = ssp[lv&n_s];
-					} while((lv = (Sflong_t)((Sfulong_t)lv) >> n) );
+					{	*--sp = ssp[(Sfulong_t)lv&(Sfulong_t)n_s];
+					} while((lv = (Sflong_t)((Sfulong_t)lv >> n)) );
 				}
 				else		/* general base */
 				{	do
 					{	*--sp = ssp[((Sfulong_t)lv)%(Sfulong_t)base];
-					} while(lv = (Sflong_t)(lv/base) );
+					} while((lv = (Sflong_t)((Sfulong_t)lv/(Sfulong_t)base)) );
 				}
 			} else
 #endif
