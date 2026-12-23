@@ -1227,6 +1227,12 @@ let "(((x | 0) & 0)) == 0" || err_exit 'integer operation after unsigned result 
 let "(((x | x) | 0)) == 2**63" || err_exit 'bitwise OR after unsigned result gives wrong result'
 let "(((x + x) | 0)) == 0" || err_exit 'bitwise OR of 2**64 does not wrap to 0'
 unset x
+# Decimal integer constants in the unsigned range must be integer constants,
+# not floating point, so integer operators accept them.
+([[ $((9223372036854775808 | 0)) == 9223372036854775808 ]]) || err_exit 'bitwise OR of literal 2**63 gives wrong result'
+([[ $((9223372036854775808 >> 63)) == 1 ]]) || err_exit 'right shift of literal 2**63 gives wrong result'
+([[ $((9223372036854775808 << 1)) == 0 ]]) || err_exit 'left shift of literal 2**63 gives wrong result'
+([[ $((10#9223372036854775808 | 0)) == 9223372036854775808 ]]) || err_exit 'bitwise OR of base# literal 2**63 gives wrong result'
 typeset -li x=9223372036854775807
 [[ $x == 9223372036854775807 ]] || err_exit "signed long int assignment of intmax gives wrong value (got $x)"
 let "(x | 0) == x" || err_exit 'bitwise OR of signed longmax variable gives wrong result'
@@ -1237,6 +1243,9 @@ if	(( sizeof_ld >= 12 ))
 then	([[ $(( ~(2**63) )) == 9223372036854775807 ]]) || err_exit 'bitwise NOT of 2**63 gives wrong result'
 	([[ $(( (2**63) | 0 )) == 9223372036854775808 ]]) || err_exit 'bitwise OR of 2**63 prints wrong result'
 	([[ $(( (2**63) & (3*2**62) )) == 9223372036854775808 ]]) || err_exit 'bitwise AND of 2**63 prints wrong result'
+	([[ $(( ~9223372036854775808 )) == 9223372036854775807 ]]) || err_exit 'bitwise NOT of literal 2**63 gives wrong result'
+	([[ $(( 18446744073709551615 & 0 )) == 0 ]]) || err_exit 'bitwise AND of literal intmax gives wrong result'
+	([[ $(( 18446744073709551615 | 0 )) == 18446744073709551615 ]]) || err_exit 'bitwise OR of literal intmax gives wrong result'
 fi
 
 # ======

@@ -42,6 +42,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     results.
   - Assigning an out-of-range value to an enum variable now reports the value
     correctly in the error message instead of a saturated integer.
+  - Decimal integer constants in the unsigned 64-bit range (from 2**63 to
+    2**64-1) are now treated as integer constants instead of floating point
+    values, so integer operators such as bitwise operations accept them.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a
