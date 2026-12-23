@@ -135,19 +135,6 @@ static Sfdouble_t U2F(Sfulong_t u)
 #endif
 
 /*
- * Safely cast a float f to an unsigned integer. Casting a float to an unsigned integer is undefined
- * behaviour if it is negative (and the real-world behaviour in fact differs between x86_64 and ARM
- * architectures). So, if f is negative, we invert the sign using the unary minus, do the typecast on
- * that, and then do another unary minus operation -- at which point we're performing a unary minus on
- * a positive unsigned integer value, which is well-defined behaviour in C and yields a positive
- * wrapped-around unsigned integer value, which is fine to typecast back to a float type.
- */
-static inline Sfulong_t F2U(Sfdouble_t f)
-{
-	return f < 0 ? -((Sfulong_t)-f) : (Sfulong_t)f;
-}
-
-/*
  * Convert an integer-valued Sfdouble_t to its 64-bit unsigned
  * representation, wrapping modulo 2**64 if necessary. Unlike a direct
  * float-to-integer cast, this is well defined for all finite values.
@@ -394,18 +381,18 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			num = pow(sp[-1],num);
 			break;
 		    case A_MOD:
-			if(F2U(num)==0)
+			if(F2U_mod(num)==0)
 				arith_error(e_divzero,ep->expr);
 			/* -LDBL_LLONG_MIN is exact (2**63) even where LDBL_LLONG_MAX rounds to it */
 			if(type==2 || tp[-1]==2 ||
 				((sp[-1] >= -LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN) && sp[-1] >= 0 && num >= 0))
-				num = U2F(F2U(sp[-1]) % F2U(num));
+				num = U2F(F2U_mod(sp[-1]) % F2U_mod(num));
 			else if(sp[-1] < LDBL_LLONG_MIN || sp[-1] >= -LDBL_LLONG_MIN ||
 				num < LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN)
 			{
 				/* compute with unsigned magnitudes to avoid loss of precision */
-				Sfulong_t	ux = sp[-1] < 0 ? F2U(-sp[-1]) : F2U(sp[-1]);
-				Sfulong_t	uy = num < 0 ? F2U(-num) : F2U(num);
+				Sfulong_t	ux = sp[-1] < 0 ? F2U_mod(-sp[-1]) : F2U_mod(sp[-1]);
+				Sfulong_t	uy = num < 0 ? F2U_mod(-num) : F2U_mod(num);
 				Sfulong_t	r = ux % uy;
 				int		neg = sp[-1] < 0;
 				num = U2F(r);
@@ -426,14 +413,14 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 				num = sp[-1]/num;
 				type = 1;
 			}
-			else if(F2U(num)==0)
+			else if(F2U_mod(num)==0)
 				arith_error(e_divzero,ep->expr);
 			else if(type==2 || tp[-1]==2 || sp[-1] >= -LDBL_LLONG_MIN ||
 				sp[-1] < LDBL_LLONG_MIN || num >= -LDBL_LLONG_MIN || num < LDBL_LLONG_MIN)
 			{
 				/* compute with unsigned magnitudes to avoid overflow (UB) and loss of precision */
-				Sfulong_t	ux = sp[-1] < 0 ? F2U(-sp[-1]) : F2U(sp[-1]);
-				Sfulong_t	uy = num < 0 ? F2U(-num) : F2U(num);
+				Sfulong_t	ux = sp[-1] < 0 ? F2U_mod(-sp[-1]) : F2U_mod(sp[-1]);
+				Sfulong_t	uy = num < 0 ? F2U_mod(-num) : F2U_mod(num);
 				Sfulong_t	q = ux / uy;
 				int		neg = (sp[-1] < 0) != (num < 0);
 				num = U2F(q);

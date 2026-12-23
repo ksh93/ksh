@@ -1158,6 +1158,10 @@ $SHELL -c '(( (2**63 / -1) == -(2**63) ))' || err_exit 'integer division with de
 [[ $(( (-9223372036854775807-1) % 3 )) == -2 ]] || err_exit 'integer modulo with negative intmax gives wrong result' \
 	"(got $(( (-9223372036854775807-1) % 3 )))"
 [[ $(( (-9223372036854775807-1) % -1 )) == 0 ]] || err_exit 'intmax %% -1 should be 0'
+([[ $(( (2**64) / 2 )) == 0 ]]) || err_exit 'division of 2**64 by 2 does not wrap to 0' \
+	"(got $(( (2**64) / 2 )))"
+([[ $(( (2**64) % 3 )) == 0 ]]) || err_exit 'modulo of 2**64 by 3 does not wrap to 0' \
+	"(got $(( (2**64) % 3 )))"
 
 # ======
 # On ARM systems, division by negative threw an incorrect "divide by zero" error!
