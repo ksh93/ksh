@@ -36,6 +36,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   interrupted by a trapped signal; the 'wait built-in was returning status 1
   instead. Bug introduced on 2022-06-18.
 
+- 'typeset -p' and 'print -v' for compound arrays whose elements are
+  anonymous compounds showed the elements as quoted strings of their compound
+  text (which did not even re-parse) instead of nested compound literals. Bug
+  introduced on 2026-09-21.
+
 2026-12-21:
 
 - Backported and adapted fixes from the abandoned AT&T ksh 93v- beta for the

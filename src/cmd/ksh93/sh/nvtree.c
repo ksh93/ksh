@@ -626,7 +626,7 @@ void nv_outnode(Namval_t *np, Sfio_t* out, int indent, int special)
 		}
 		if(ap && !array_assoc(ap))
 			scan = ap->flags&ARRAY_SCAN;
-		if(mp && nv_isarray(mp))
+		if(mp && nv_isarray(mp) && (nv_arrayptr(mp) || !nv_isvtree(mp)))
 		{
 			if(nv_arrayptr(mp) || nv_isvtree(mp))
 				nv_outnode(mp, out, indent, 0);

@@ -794,4 +794,22 @@ exp=$'typeset -C a=(typeset -A a=([a]=b);)\ntypeset -C a=(typeset -A a=([a]=b);)
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# 'typeset -p'/'print -v' of a compound array whose elements are
+# anonymous compounds must show the nested compounds directly (not
+# as quoted strings), and the output must re-parse to the same value.
+compound -a carr=(
+	( float i=4 )
+	( float i=7 )
+)
+exp='typeset -C -a carr=((typeset -l -E i=4) (typeset -l -E i=7))'
+got=$(typeset -p carr)
+[[ $got == "$exp" ]] || err_exit "typeset -p of compound array not nested" \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+unset carr
+eval "$got"
+[[ ${carr[0].i} == 4 && ${carr[1].i} == 7 ]] || err_exit "typeset -p of compound array does not round-trip" \
+	"(got ${carr[0].i} ${carr[1].i})"
+unset carr
+
+# ======
 END_TESTS
