@@ -1261,7 +1261,13 @@ typeset -ui u=9223372036854775808
 [[ $u == 0 ]] || err_exit "unsigned int assignment of 2**63 gives wrong value (got $u)"
 typeset -ui v=4294967296
 [[ $v == 0 ]] || err_exit "unsigned int assignment wrap-around gives wrong value (got $v)"
-unset x y w z u v t
+unset z t u v
+# assignment result must match the converted variable value
+typeset -li z
+([[ $((z = 2**63)) == -9223372036854775808 ]]) || err_exit "signed long int assignment result for 2**63 gives wrong value (got $((z = 2**63)))"
+typeset -ui u
+([[ $((u = 2**64)) == 0 ]]) || err_exit "unsigned int assignment result for 2**64 gives wrong value (got $((u = 2**64)))"
+unset x y w z u
 
 # ======
 END_TESTS

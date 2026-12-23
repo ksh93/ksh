@@ -38,6 +38,29 @@
 
 typedef Sfdouble_t (*Math_f)(Sfdouble_t, ...);
 
+/*
+ * Convert an Sfdouble_t to its 64-bit unsigned integer representation,
+ * truncating toward zero and wrapping modulo 2**64. This avoids undefined
+ * float-to-integer casts for negative, fractional or out-of-range values.
+ */
+static Sfulong_t n2u64(Sfdouble_t d)
+{
+	Sfulong_t	u;
+	if(!isfinite(d))
+		return 0;
+	if(d < 0)
+	{
+		d = -d;
+		if(d >= LDBL_ULLONG_LIMIT)
+			d = fmodl(d, LDBL_ULLONG_LIMIT);
+		u = (Sfulong_t)d;
+		return -u;
+	}
+	if(d >= LDBL_ULLONG_LIMIT)
+		d = fmodl(d, LDBL_ULLONG_LIMIT);
+	return (Sfulong_t)d;
+}
+
 extern const Namdisc_t	ENUM_disc;
 static Sfdouble_t	NaN, Inf, Fun;
 static Namval_t Infnod =
@@ -278,20 +301,19 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 			r = (float)n;
 		else if((attr & NV_DOUBLE)==NV_DOUBLE)		/* normal float */
 			r = (double)n;
-		/* Avoid typecasting a negative float (Sfdouble_t) to an
-		 * unsigned integer (uint*_t), which is undefined behaviour */
+		/* Avoid undefined float-to-integer casts on assignment */
 		else if((attr & NV_UINT64)==NV_UINT64)		/* long unsigned integer */
-			r = n < 0 ? -((uintmax_t)(-n)) : (uintmax_t)n;
+			r = n2u64(n);
 		else if((attr & NV_UINT16)==NV_UINT16)		/* short unsigned integer */
-			r = n < 0 ? -((uint16_t)(-n)) : (uint16_t)n;
+			r = (uint16_t)n2u64(n);
 		else if((attr & NV_UINT32)==NV_UINT32)		/* normal unsigned integer */
-			r = n < 0 ? -((uint32_t)(-n)) : (uint32_t)n;
+			r = (uint32_t)n2u64(n);
 		else if((attr & NV_INT64)==NV_INT64)		/* long signed integer */
-			r = (intmax_t)n;
+			r = (Sflong_t)n2u64(n);
 		else if((attr & NV_INT16)==NV_INT16)		/* short signed integer */
-			r = (int16_t)((intmax_t)n);
+			r = (int16_t)(uint16_t)n2u64(n);
 		else if((attr & NV_INT32)==NV_INT32)		/* normal signed integer */
-			r = (int32_t)((intmax_t)n);
+			r = (int32_t)(uint32_t)n2u64(n);
 #if _AST_release
 		else	r = n;					/* should never happen */
 #else
