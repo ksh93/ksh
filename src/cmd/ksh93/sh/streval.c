@@ -151,12 +151,7 @@ static inline Sfulong_t F2U(Sfdouble_t f)
  * Convert an integer-valued Sfdouble_t to its 64-bit unsigned
  * representation, wrapping modulo 2**64 if necessary. Unlike a direct
  * float-to-integer cast, this is well defined for all finite values.
- * Note that -LDBL_LLONG_MIN (2**63) and twice that (2**64) are exact even
- * on platforms where Sfdouble_t is double and LDBL_LLONG_MAX rounds up.
  */
-#define LDBL_LLONG_LIMIT	(-LDBL_LLONG_MIN)
-#define LDBL_ULLONG_LIMIT	(2 * LDBL_LLONG_LIMIT)
-
 static inline Sfulong_t F2U_mod(Sfdouble_t f)
 {
 	Sfulong_t	u;

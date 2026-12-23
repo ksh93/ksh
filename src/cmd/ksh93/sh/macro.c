@@ -2400,13 +2400,16 @@ static void comsubst(Mac_t *mp,Shnode_t* t, char type)
 		out_offset:
 			stkset(stkp,savptr,savtop);
 			*mp = savemac;
-			/* must use <= >= not < >, as we have reduced precision at these sizes */
-			if(isinf(num) || isnan(num) || num <= LDBL_LLONG_MIN || num >= LDBL_LLONG_MAX || (Sflong_t)num!=num)
+			if(isinf(num) || isnan(num))
 				sfprintf(sh.strbuf,"%.*Lg",LDBL_DIG,num);
-			else if(num)
-				sfprintf(sh.strbuf,"%jd",(Sflong_t)num);
-			else
+			else if(num == 0)
 				sfprintf(sh.strbuf,"%Lg",num);
+			else if(num >= LDBL_LLONG_MIN && num < LDBL_LLONG_LIMIT && (Sflong_t)num == num)
+				sfprintf(sh.strbuf,"%jd",(intmax_t)(Sflong_t)num);
+			else if(num > 0 && num < LDBL_ULLONG_LIMIT && (Sfulong_t)num == num)
+				sfprintf(sh.strbuf,"%ju",(uintmax_t)(Sfulong_t)num);
+			else
+				sfprintf(sh.strbuf,"%.*Lg",LDBL_DIG,num);
 			str = sh_struse(sh.strbuf);
 			mac_copy(mp,str,(ptrdiff_t)strlen(str));
 			sh.st.staklist = saveslp;
