@@ -1856,6 +1856,58 @@ static Sfulong_t d2u64(Sfdouble_t d)
 }
 
 /*
+ * Parse a string that consists entirely of an integer literal into its
+ * 64-bit unsigned bit pattern. Return 1 on success, 0 to fall back to
+ * arithmetic evaluation (for expressions, variables, floats, etc.).
+ */
+static int str2u64(const char *sp, Sfulong_t *up)
+{
+	char		*end, *uend;
+	char		base = 0;
+	const char	*p = sp;
+	long long	r;
+	int		oerrno = errno;
+	/* let sh_arith() handle leading zeros, which may be octal or decimal */
+	while(isspace((unsigned char)*p))
+		p++;
+	if(*p == '+' || *p == '-')
+		p++;
+	if(*p == '0' && p[1])
+		return 0;
+	errno = 0;
+	r = strtonll(sp, &end, &base, -1);
+	if(end != sp && *end == '\0' && !errno)
+	{
+		*up = (Sfulong_t)r;
+		errno = oerrno;
+		return 1;
+	}
+	if(end != sp && *end == '\0' && r == LLONG_MAX && errno == ERANGE)
+	{
+		/* positive decimal in (LLONG_MAX, ULLONG_MAX] */
+		errno = 0;
+		*up = strtoull(sp, &uend, 10);
+		if(!errno && uend == end)
+		{
+			errno = oerrno;
+			return 1;
+		}
+	}
+	errno = oerrno;
+	return 0;
+}
+
+/*
+ * Convert a numeric string to a 64-bit unsigned bit pattern. Simple integer
+ * literals are parsed exactly; other strings are evaluated arithmetically.
+ */
+static Sfulong_t str2u64val(const char *sp)
+{
+	Sfulong_t	u;
+	return str2u64(sp, &u) ? u : d2u64(sh_arith(sp));
+}
+
+/*
  * Put value <sp> into name-value node <np>.
  * If <np> is an array, then the element given by the
  *   current index is assigned to.
@@ -2021,7 +2073,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 							ul = *((uint32_t*)sp);
 					}
 					else if(sp)
-						ul = d2u64(sh_arith(sp));
+						ul = str2u64val(sp);
 					if(!*vpp)
 						*vpp = sh_malloc(sizeof(Sfulong_t));
 					else if(flags&NV_APPEND)
@@ -2052,7 +2104,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 							ll = *((int32_t*)sp);
 					}
 					else if(sp)
-						ll = (Sflong_t)d2u64(sh_arith(sp));
+						ll = (Sflong_t)str2u64val(sp);
 					if(!*vpp)
 						*vpp = sh_malloc(sizeof(Sflong_t));
 					else if(flags&NV_APPEND)
@@ -2096,7 +2148,7 @@ void nv_putval(Namval_t *np, const char *sp, nvflag_t flags)
 					}
 				}
 				else if(sp)
-					u = d2u64(sh_arith(sp));
+					u = str2u64val(sp);
 				if(nv_size(np) <= 1)
 					nv_setsize(np,10);
 				if(nv_isattr(np,NV_SHORT))

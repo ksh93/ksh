@@ -1220,6 +1220,7 @@ let "(((x | x) | 0)) == 2**63" || err_exit 'bitwise OR after unsigned result giv
 let "(((x + x) | 0)) == 0" || err_exit 'bitwise OR of 2**64 does not wrap to 0'
 unset x
 typeset -li x=9223372036854775807
+[[ $x == 9223372036854775807 ]] || err_exit "signed long int assignment of intmax gives wrong value (got $x)"
 let "(x | 0) == x" || err_exit 'bitwise OR of signed longmax variable gives wrong result'
 typeset -li y=-9223372036854775808
 let "(y | 0) == y && (y >> 1) == -(2**62)" || err_exit 'bitwise operations on signed longmin variable give wrong result'
@@ -1246,17 +1247,21 @@ typeset -uli x=-1
 [[ $(typeset -p x) == 'typeset -l -u -i x=18446744073709551615' ]] || err_exit "unsigned long int typeset -p gives wrong value (got $(typeset -p x))"
 typeset -uli y=9223372036854775808
 [[ $y == 9223372036854775808 ]] || err_exit "unsigned long int 2**63 assignment gives wrong value (got $y)"
+typeset -uli t=18446744073709551615
+[[ $t == 18446744073709551615 ]] || err_exit "unsigned long int assignment of intmax gives wrong value (got $t)"
 typeset -uli w=2**63+2048
 [[ $w == 9223372036854777856 ]] || err_exit "unsigned long int 2**63+2048 assignment gives wrong value (got $w)"
 let "(y | 0) == 2**63" || err_exit 'arithmetic read of unsigned long int 2**63 gives wrong value'
 let "(y >> 1) == 2**62" || err_exit 'shift of unsigned long int 2**63 gives wrong value'
 typeset -li z=9223372036854775808
 [[ $z == -9223372036854775808 ]] || err_exit "signed long int assignment of 2**63 gives wrong value (got $z)"
+typeset -li t=18446744073709551615
+[[ $t == -1 ]] || err_exit "signed long int assignment of unsigned intmax gives wrong value (got $t)"
 typeset -ui u=9223372036854775808
 [[ $u == 0 ]] || err_exit "unsigned int assignment of 2**63 gives wrong value (got $u)"
 typeset -ui v=4294967296
 [[ $v == 0 ]] || err_exit "unsigned int assignment wrap-around gives wrong value (got $v)"
-unset x y w z u v
+unset x y w z u v t
 
 # ======
 END_TESTS
