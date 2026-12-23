@@ -90,7 +90,8 @@ fmtint(intmax_t ll, int unsign)
 		n = (uintmax_t)ll;
 	else
 	{
-		n = (uintmax_t)-ll;
+		/* avoid signed overflow when ll is INTMAX_MIN */
+		n = (uintmax_t)(-(ll + 1)) + 1;
 		j = 1;
 	}
 	if(n<10)
