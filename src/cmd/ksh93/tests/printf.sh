@@ -788,4 +788,18 @@ got=$(ulimit -c 0; printf '%..7u' -1)
 [[ $got == 45012021522523134134601 ]] || err_exit "%..7u of -1 gives wrong result (got $got)"
 
 # ======
+# Unsigned integer conversions must handle the full unsigned 64-bit range
+# without casting through Sflong_t.
+printf -v got '%u' 9223372036854775808
+[[ $got == 9223372036854775808 ]] || err_exit "%u of 2**63 gives wrong result (got $got)"
+printf -v got '%u' 9223372036854777856
+[[ $got == 9223372036854777856 ]] || err_exit "%u of 2**63+2048 gives wrong result (got $got)"
+printf -v got '%x' 9223372036854775808
+[[ $got == 8000000000000000 ]] || err_exit "%x of 2**63 gives wrong result (got $got)"
+printf -v got '%x' 9223372036854777856
+[[ $got == 8000000000000800 ]] || err_exit "%x of 2**63+2048 gives wrong result (got $got)"
+printf -v got '%o' 9223372036854775808
+[[ $got == 1000000000000000000000 ]] || err_exit "%o of 2**63 gives wrong result (got $got)"
+
+# ======
 END_TESTS

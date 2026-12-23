@@ -23,6 +23,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     behaviour.
   - Fixed a crash when printf formatted values with the high bit set using
     the %x, %X or %o conversion specifiers.
+  - The printf builtin now handles unsigned integer arguments in the range
+    from 2**63 to 2**64-1 correctly instead of saturating them at the signed
+    maximum.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a

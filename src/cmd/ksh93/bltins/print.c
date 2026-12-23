@@ -732,6 +732,29 @@ static const char *mapformat(Sffmt_t *fe)
 }
 
 /*
+ * Convert an Sfdouble_t to its 64-bit unsigned integer representation,
+ * truncating toward zero and wrapping modulo 2**64. This avoids undefined
+ * float-to-integer casts for negative, fractional or out-of-range values.
+ */
+static Sfulong_t d2u64(Sfdouble_t d)
+{
+	Sfulong_t	u;
+	if(!isfinite(d))
+		return 0;
+	if(d < 0)
+	{
+		d = -d;
+		if(d >= LDBL_ULLONG_LIMIT)
+			d = fmodl(d, LDBL_ULLONG_LIMIT);
+		u = (Sfulong_t)d;
+		return -u;
+	}
+	if(d >= LDBL_ULLONG_LIMIT)
+		d = fmodl(d, LDBL_ULLONG_LIMIT);
+	return (Sfulong_t)d;
+}
+
+/*
  * extend() is an Sfio discipline function called by sfvprintf().
  * This function must return normally. Do not use any error handling
  * method that longjmps out of it; doing this would make it
@@ -742,9 +765,10 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 	char*		lastchar = "";
 	Sfdouble_t	d;
 	Sfdouble_t	longmin = LDBL_LLONG_MIN;
-	Sfdouble_t	longmax = LDBL_LLONG_MAX;
+	Sfdouble_t	longmax = LDBL_LLONG_LIMIT;
 	int		format = fe->fmt;
 	int		n;
+	int		isunsigned = 0;
 	ptrdiff_t	m;
 	int		fold = (int)fe->base;
 	union types_t*	value = (union types_t*)v;
@@ -906,7 +930,8 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 		case 'X':
 		case 'u':
 		case 'U':
-			longmax = LDBL_ULLONG_MAX;
+			isunsigned = 1;
+			longmax = LDBL_ULLONG_LIMIT;
 			/* FALLTHROUGH */
 		case '.':
 			if(fe->size==2 && strchr("bcsqHPRQTZ",*fe->form))
@@ -950,15 +975,16 @@ static int extend(Sfio_t* sp, void* v, Sffmt_t* fe)
 				{
 					errormsg(SH_DICT,ERROR_warn(0),e_overflow,argp);
 					pp->err = 1;
-					d = longmin;
+					value->ll = -(Sflong_t)LLONG_MAX - 1;
 				}
-				else if(d>longmax)
+				else if(d>=longmax)
 				{
 					errormsg(SH_DICT,ERROR_warn(0),e_overflow,argp);
 					pp->err = 1;
-					d = longmax;
+					value->ll = isunsigned ? (Sflong_t)-1 : (Sflong_t)LLONG_MAX;
 				}
-				value->ll = (Sflong_t)d;
+				else
+					value->ll = (Sflong_t)d2u64(d);
 				break;
 			}
 			fe->size = sizeof(value->ll);
