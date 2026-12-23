@@ -315,6 +315,14 @@ int job_reap(int sig)
 			if(sh.trapnote & SH_SIGSET)
 				sh_exit(SH_EXITSIG);
 		}
+		else if(pid<0 && errno==EINTR && (sh.trapnote&SH_SIGTRAPBITS) && sh.lastsig)
+		{
+			/* A trapped signal interrupted the waitpid: leave the
+			 * trap action pending for job_wait(), which returns
+			 * the signal-interrupted exit status. */
+			job.savesig = sh.lastsig;
+			errno = 0;
+		}
 		else
 			sh_sigcheck();
 		if(pid<0)
@@ -1531,7 +1539,11 @@ int	job_wait(pid_t pid)
 			break;
 	}
 	if(intr && (sh.trapnote & SH_SIGTRAPBITS))
-		sh.exitval = 1;
+	{
+		sh.exitval = sh.lastsig ? (SH_EXITSIG|sh.lastsig) : 1;
+		if(sh.lastsig)
+			sh.chldexitsig = 1;	/* for the portable 128+sig exit conversion */
+	}
 #if !SHOPT_BGX
 	pwfg = NULL;
 #endif /* !SHOPT_BGX */
