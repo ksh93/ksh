@@ -510,6 +510,7 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 		{
 			char	lastbase=0, *val = xp;
 			int	oerrno = errno;
+			int	isunsigned = 0;
 			lvalue->isenum = 0;
 			errno = 0;
 			r = strtonll(val,&str, &lastbase,-1);
@@ -530,7 +531,33 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 					val--;
 			}
 			if(r==LLONG_MAX && errno)
-				c='e';
+			{
+				/* exact positive decimal in (LLONG_MAX, ULLONG_MAX] is unsigned */
+				if(lastbase==10 && *str != sh.radixpoint && *str != 'e' && *str != 'E')
+				{
+					char *uend;
+					char *num = val;
+					unsigned long long u;
+					if(num[0]=='1' && num[1]=='0' && num[2]=='#')
+						num += 3;
+					errno = 0;
+					u = strtoull(num,&uend,10);
+					if(!errno && uend==str && uend!=num)
+					{
+						Sfdouble_t rr = (Sfdouble_t)u;
+						if(n2u64(rr) == (Sfulong_t)u)
+						{
+							r = rr;
+							lvalue->isfloat = 2;
+							isunsigned = 1;
+						}
+					}
+				}
+				if(isunsigned)
+					c = *str;
+				else
+					c='e';
+			}
 			else
 				c = *str;
 			if(c=='.' && sh.radixpoint!='.')
@@ -544,7 +571,7 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 				lvalue->isfloat=1;
 				r = strtold(val,&str);
 			}
-			else if(lastbase==10 && val[1])
+			else if(!isunsigned && lastbase==10 && val[1])
 			{
 				if(val[2]=='#')
 					val += 3;
