@@ -2376,7 +2376,6 @@ static int slowexcept(Sfio_t *iop,int type,void *data,Sfdisc_t *handle)
 {
 	int	fno, m;
 	ssize_t	n;
-	NOT_USED(data);
 	if(type==SFIO_DPOP || type==SFIO_FINAL)
 		free(handle);
 	if(type==SFIO_WRITE && ERROR_PIPE(errno))
@@ -2385,6 +2384,12 @@ static int slowexcept(Sfio_t *iop,int type,void *data,Sfdisc_t *handle)
 		return -1;
 	}
 	if(type!=SFIO_READ)
+		return 0;
+	/*
+	 * EOF (data == 0): errno is meaningless; a stale EAGAIN/EINTR from
+	 * an unrelated call must not be taken as a transient read failure.
+	 */
+	if(data && *(ssize_t*)data == 0)
 		return 0;
 	if(sh.trapnote & SH_SIGPENDING)
 		sh_sigprocess();

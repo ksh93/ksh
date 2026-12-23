@@ -85,6 +85,7 @@ extern int		hist_copy(char*, int, int, int);
 extern void 		hist_eof(History_t*);
 extern Histloc_t	hist_find(History_t*,char*,int, int, int);
 extern int 		hist_flush(History_t*);
+extern void 		hist_forkchild(History_t*);
 extern void 		hist_list(History_t*,Sfio_t*, off_t, int, char*);
 extern int		hist_match(History_t*,off_t, char*, ptrdiff_t*);
 extern off_t		hist_tell(History_t*,int);
