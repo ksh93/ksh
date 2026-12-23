@@ -34,6 +34,11 @@ fi
 bool HAVE_posix=false
 (set -o posix) 2>/dev/null && HAVE_posix=true	# not using [[ -o ?posix ]] as it's broken on 93v-
 
+sizeof_ld=$(awk '/^#define _ast_sizeof_long_double/ { print $3; exit; }' "$INSTALLROOT/include/ast/ast_common.h")
+if	((sizeof_ld < 12))
+then	warning "sizeof(long double) < 12; tests requiring higher precision are skipped"
+fi
+
 trap '' FPE # NOTE: osf.alpha requires this (no ieee math)
 
 integer x=1 y=2 z=3
@@ -322,9 +327,8 @@ $SHELL -c 'i=0;(( ofiles[i] != -1 && (ofiles[i] < mins || mins == -1) ));exit 0'
 $SHELL -c '(( +1 == 1))' 2> /dev/null || err_exit 'unary + not working'
 
 sizeof_ld=$(awk '/^#define _ast_sizeof_long_double/ { print $3; exit; }' "$INSTALLROOT/include/ast/ast_common.h")
-if	((sizeof_ld < 12))
-then	warning "sizeof(long double) < 12; skipping rounding error test"
-else	typeset -lE20 val=123.01234567890
+if	((sizeof_ld >= 12))
+then	typeset -lE20 val=123.01234567890
 	[[ $val == 123.0123456789 ]] || err_exit "rounding error val=$val"
 fi
 
@@ -1199,6 +1203,32 @@ got=$(set +x; { LANG=C "$SHELL" -c "printf $'%\\'d\\n' 1,2m34"; } 2>&1)
 [[ $(( (2**32) << 67 )) == 0 ]] || err_exit 'left shift count 67 is non-zero'
 [[ $(( 1 << 64 )) == 0 ]] || err_exit 'left shift count 64 is non-zero'
 [[ $(( 1 >> 64 )) == 0 ]] || err_exit 'right shift count 64 is non-zero'
+
+# ======
+# Integer operations on values outside the signed range must use the
+# unsigned 64-bit representation instead of casting to Sflong_t (UB).
+let "(2**63 >> 63) == 1" || err_exit 'right shift of 2**63 by 63 does not give 1'
+let "(2**63 >> 1) == 2**62" || err_exit 'right shift of 2**63 by 1 gives wrong result'
+let "(2**63 << 1) == 0" || err_exit 'left shift of 2**63 by 1 does not wrap to 0'
+let "((2**63) | 0) == 2**63" || err_exit 'bitwise OR of 2**63 gives wrong result'
+let "((2**63) & (3*2**62)) == 2**63" || err_exit 'bitwise AND of 2**63 gives wrong result'
+let "(~(2**63)) >= 0" || err_exit 'bitwise NOT of 2**63 gives negative result'
+unset x
+x=2**63
+let "(((x | 0) & 0)) == 0" || err_exit 'integer operation after unsigned result fails'
+let "(((x | x) | 0)) == 2**63" || err_exit 'bitwise OR after unsigned result gives wrong result'
+let "(((x + x) | 0)) == 0" || err_exit 'bitwise OR of 2**64 does not wrap to 0'
+unset x
+typeset -li x=9223372036854775807
+let "(x | 0) == x" || err_exit 'bitwise OR of signed longmax variable gives wrong result'
+typeset -li y=-9223372036854775808
+let "(y | 0) == y && (y >> 1) == -(2**62)" || err_exit 'bitwise operations on signed longmin variable give wrong result'
+unset x y
+if	(( sizeof_ld >= 12 ))
+then	([[ $(( ~(2**63) )) == 9223372036854775807 ]]) || err_exit 'bitwise NOT of 2**63 gives wrong result'
+	([[ $(( (2**63) | 0 )) == 9223372036854775808 ]]) || err_exit 'bitwise OR of 2**63 prints wrong result'
+	([[ $(( (2**63) & (3*2**62) )) == 9223372036854775808 ]]) || err_exit 'bitwise AND of 2**63 prints wrong result'
+fi
 
 # ======
 END_TESTS

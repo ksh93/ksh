@@ -147,6 +147,57 @@ static inline Sfulong_t F2U(Sfdouble_t f)
 	return f < 0 ? -((Sfulong_t)-f) : (Sfulong_t)f;
 }
 
+/*
+ * Convert an integer-valued Sfdouble_t to its 64-bit unsigned
+ * representation, wrapping modulo 2**64 if necessary. Unlike a direct
+ * float-to-integer cast, this is well defined for all finite values.
+ * Note that -LDBL_LLONG_MIN (2**63) and twice that (2**64) are exact even
+ * on platforms where Sfdouble_t is double and LDBL_LLONG_MAX rounds up.
+ */
+#define LDBL_LLONG_LIMIT	(-LDBL_LLONG_MIN)
+#define LDBL_ULLONG_LIMIT	(2 * LDBL_LLONG_LIMIT)
+
+static inline Sfulong_t F2U_mod(Sfdouble_t f)
+{
+	Sfulong_t	u;
+	if(!isfinite(f))
+		return 0;
+	if(f < 0)
+	{
+		f = -f;
+		if(f >= LDBL_ULLONG_LIMIT)
+			f = fmodl(f, LDBL_ULLONG_LIMIT);
+		u = (Sfulong_t)f;
+		return -u;
+	}
+	if(f >= LDBL_ULLONG_LIMIT)
+		f = fmodl(f, LDBL_ULLONG_LIMIT);
+	return (Sfulong_t)f;
+}
+
+/*
+ * Return the integer type flag for a value: 2 if it is outside the
+ * signed range (or was already marked unsigned), otherwise 0.
+ */
+static inline int int_type(Sfdouble_t f, int type)
+{
+	if(type == 2 || f < LDBL_LLONG_MIN || f >= LDBL_LLONG_LIMIT)
+		return 2;
+	return 0;
+}
+
+/*
+ * Merge the type flags of the operands of a binary operation.
+ */
+static inline int type_merge(int a, int b)
+{
+	if(a == 1 || b == 1)
+		return 1;
+	if(a == 2 || b == 2)
+		return 2;
+	return 0;
+}
+
 Sfdouble_t	arith_exec(Arith_t *ep)
 {
 	Sfdouble_t	num=0,*dp,*sp;
@@ -249,20 +300,19 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 				arith_error(node.value,ptr);
 			*++sp = num;
 			type = node.isfloat;
-			if(isinf(num) || isnan(num) || num > LDBL_ULLONG_MAX || num < LDBL_LLONG_MIN)
+			/*
+			 * Values outside the signed range but within the unsigned
+			 * range get type 2. Use exact exclusive bounds again: on
+			 * platforms where Sfdouble_t is double, LDBL_LLONG_MAX
+			 * rounds up to 2**63, but -LDBL_LLONG_MIN is exact.
+			 */
+			if(type == 1 || !isfinite(num) || num < LDBL_LLONG_MIN
+				|| num >= LDBL_ULLONG_LIMIT || truncl(num) != num)
 				type = 1;
+			else if(num >= LDBL_LLONG_LIMIT)
+				type = 2;
 			else
-			{
-				Sfdouble_t d=num;
-				if(num > LDBL_LLONG_MAX && num <= LDBL_ULLONG_MAX)
-				{
-					type = 2;
-					d -= LDBL_LLONG_MAX;
-				}
-				/* must use <= >= not < >, as we have reduced precision at these sizes */
-				if(d <= LDBL_LLONG_MIN || d >= LDBL_LLONG_MAX || (Sflong_t)d!=d)
-					type = 1;
-			}
+				type = 0;
 			*++tp = (char)type;
 			c = 0;
 			break;
@@ -325,7 +375,16 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 			num = -num;
 			break;
 		    case A_TILDE:
-			num = ~((Sflong_t)(num));
+			if(type == 2 || num < LDBL_LLONG_MIN || num >= LDBL_LLONG_LIMIT)
+			{
+				num = U2F(~F2U_mod(num));
+				type = int_type(num, 0);
+			}
+			else
+			{
+				num = ~((Sflong_t)num);
+				type = 0;
+			}
 			break;
 		    case A_PLUS:
 			num += sp[-1];
@@ -392,50 +451,69 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 				Sflong_t y = (Sflong_t)num;
 				/* avoid SIGFPE on x86_64 upon (Sfdouble_t)(-LLONG_MIN / -1) */
 				if(x==LLONG_MIN && y==-1)
-					num = LDBL_LLONG_MAX + 1.0;
+					num = LDBL_LLONG_LIMIT;
 				else
 					num = (Sfdouble_t)(x / y);
 			}
 			break;
 		    case A_LSHIFT:
-		    {
-			long shift = (long)num;
-			if(shift < 0 || (size_t)shift >= CHAR_BIT*sizeof(Sfulong_t))
-				num = 0;
-			else if(tp[-1]==2)
-				num = U2F(F2U(sp[-1]) << shift);
-			else
-				num = (Sflong_t)((Sfulong_t)(Sflong_t)(sp[-1]) << shift);
-			break;
-		    }
 		    case A_RSHIFT:
 		    {
-			long shift = (long)num;
-			if(shift < 0 || (size_t)shift >= CHAR_BIT*sizeof(Sfulong_t))
+			if(isnan(num) || num < 0 || num >= CHAR_BIT*sizeof(Sfulong_t))
+			{
 				num = 0;
-			else if(tp[-1]==2)
-				num = U2F(F2U(sp[-1]) >> shift);
+				type = 0;
+			}
 			else
-				num = (Sflong_t)(sp[-1]) >> shift;
+			{
+				unsigned int shift = (unsigned int)num;
+				if(type == 2 || tp[-1] == 2 || sp[-1] < LDBL_LLONG_MIN || sp[-1] >= LDBL_LLONG_LIMIT)
+				{
+					if((c & T_OP) == A_LSHIFT)
+						num = U2F(F2U_mod(sp[-1]) << shift);
+					else
+						num = U2F(F2U_mod(sp[-1]) >> shift);
+					type = int_type(num, 0);
+				}
+				else
+				{
+					if((c & T_OP) == A_LSHIFT)
+						num = (Sflong_t)((Sfulong_t)(Sflong_t)sp[-1] << shift);
+					else
+						num = (Sflong_t)sp[-1] >> shift;
+					type = 0;
+				}
+			}
 			break;
 		    }
 		    case A_XOR:
-			if(type==2 || tp[-1]==2)
-				num = U2F(F2U(sp[-1]) ^ F2U(num));
-			else
-				num = (Sflong_t)(sp[-1]) ^ (Sflong_t)(num);
-			break;
 		    case A_OR:
-			if(type==2 || tp[-1]==2)
-				num = U2F(F2U(sp[-1]) | F2U(num));
-			else
-				num = (Sflong_t)(sp[-1]) | (Sflong_t)(num);
-			break;
 		    case A_AND:
-			if(type==2 || tp[-1]==2)
-				num = U2F(F2U(sp[-1]) & F2U(num));
+			if(type == 2 || tp[-1] == 2 || sp[-1] < LDBL_LLONG_MIN || sp[-1] >= LDBL_LLONG_LIMIT
+				|| num < LDBL_LLONG_MIN || num >= LDBL_LLONG_LIMIT)
+			{
+				Sfulong_t x = F2U_mod(sp[-1]);
+				Sfulong_t y = F2U_mod(num);
+				Sfulong_t r;
+				if((c & T_OP) == A_XOR)
+					r = x ^ y;
+				else if((c & T_OP) == A_OR)
+					r = x | y;
+				else
+					r = x & y;
+				num = U2F(r);
+				type = int_type(num, 0);
+			}
 			else
-				num = (Sflong_t)(sp[-1]) & (Sflong_t)(num);
+			{
+				if((c & T_OP) == A_XOR)
+					num = (Sflong_t)sp[-1] ^ (Sflong_t)num;
+				else if((c & T_OP) == A_OR)
+					num = (Sflong_t)sp[-1] | (Sflong_t)num;
+				else
+					num = (Sflong_t)sp[-1] & (Sflong_t)num;
+				type = 0;
+			}
 			break;
 		    case A_EQ:
 			num = (sp[-1]==num);
@@ -528,7 +606,7 @@ Sfdouble_t	arith_exec(Arith_t *ep)
 		{
 			node.enum_p = NULL;
 			sp--,tp--;
-			type  |= (*tp!=0);
+			type = type_merge(type, *tp);
 		}
 		*sp = num;
 		*tp = (char)type;

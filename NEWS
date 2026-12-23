@@ -4,6 +4,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-23:
 
+- Fixed multiple precision and undefined behaviour problems in ksh's
+  arithmetic subsystem:
+  - Arithmetic bitwise operations (~, <<, >>, &, |, ^) on values outside the
+    signed 64-bit range (such as 2**63) no longer invoke undefined behaviour
+    and now produce the correct unsigned 64-bit results. Integer variables
+    holding the signed 64-bit minimum or maximum no longer trigger a spurious
+    'invalid floating point operation' error in those operations.
+
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a
   stopped or wedged shell sharing the history file. Acquiring the
