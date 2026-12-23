@@ -19,6 +19,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     correctly handles the full unsigned 64-bit range, including values
     greater than or equal to 2**63, instead of saturating or triggering
     undefined behaviour.
+  - Formatting the minimum signed integer value no longer invokes undefined
+    behaviour.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a
