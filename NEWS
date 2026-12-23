@@ -27,6 +27,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
     arithmetic subscript.
   - 'jobs -l' listed stale "Running" entries for background jobs after a
     plain 'wait' had reaped all of them.
+  - 'typeset -m' moves of compound array elements through a nameref inside a
+    function lost the moved value (the clone target was looked up in the
+    source scope's dictionary instead of the destination scope's).
 
 - Fixed trapped signals not interrupting the 'read' builtin when it was
   blocked waiting for terminal input (the trap was deferred indefinitely

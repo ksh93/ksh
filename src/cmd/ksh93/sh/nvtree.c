@@ -1017,7 +1017,7 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	int n = 0;
 	nvflag_t noscope=(flags&NV_NOSCOPE);
 	Namarr_t *arp = nv_arrayptr(np);
-	Dt_t *save_tree = sh.var_tree;
+	Dt_t *save_tree = sh.var_tree, *last_root = NULL;
 	Dt_t *save_root = sh.last_root;
 	Namval_t *save_table = sh.last_table;
 	Namval_t *mp = NULL;
@@ -1041,6 +1041,12 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 	}
 	if(xp)
 	{
+		/*
+		 * The destination root for clone targets, captured before
+		 * last_root is switched to the source scope below.
+		 */
+		if(!(last_root = sh.last_root))
+			last_root = sh.var_tree;
 		sh.last_root = sh.prev_root;
 		sh.last_table = sh.prev_table;
 	}
@@ -1094,7 +1100,7 @@ static char *walk_tree(Namval_t *np, Namval_t *xp, nvflag_t flags)
 			sfputr(sh.stk,xpname,-1);
 			sfputr(sh.stk,cp+len,0);
 			sh.var_tree = save_tree;
-			mq = nv_open(stkptr(sh.stk,0),sh.prev_root,NV_VARNAME|NV_NOFAIL);
+			mq = nv_open(stkptr(sh.stk,0),last_root,NV_VARNAME|NV_NOFAIL);
 			sh.var_tree = dp;
 			if(nq && mq)
 			{

@@ -226,4 +226,27 @@ exp='mvkey_t -a mvc.ar=((typeset -l -E i=7) (typeset -l -E i=11) (typeset -l -E 
 unset mvc ar mvtmp
 
 # ======
+# Moving compound array elements through a nameref inside a function
+# must preserve the moved values (swap adjacent elements).
+compound mvc=(
+	compound -a ar=(
+		( float i=4 )
+		( float i=7 )
+		( float i=2 )
+	)
+)
+function mvswap
+{
+	nameref ar=$1
+	integer i=0
+	typeset -m "mvtmp=ar[i]"
+	typeset -m "ar[i]=ar[i+1]"
+	typeset -m "ar[i+1]=mvtmp"
+}
+mvswap mvc.ar
+[[ ${mvc.ar[0].i} == 7 && ${mvc.ar[1].i} == 4 && ${mvc.ar[2].i} == 2 ]] || err_exit 'typeset -m through nameref in function lost values' \
+	"(got ${mvc.ar[0].i} ${mvc.ar[1].i} ${mvc.ar[2].i})"
+unset mvc mvtmp
+
+# ======
 END_TESTS
