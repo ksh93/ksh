@@ -40,6 +40,8 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Integer division and modulo now wrap operands at or above 2**64 modulo
     2**64 instead of invoking undefined behaviour and producing saturated
     results.
+  - Assigning an out-of-range value to an enum variable now reports the value
+    correctly in the error message instead of a saturated integer.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a

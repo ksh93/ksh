@@ -630,6 +630,8 @@ color_t shirt pants=blue
 (( pants != shirt )) || err_exit 'pants should be the same as shirt'
 (( pants = yellow ))
 (( pants == yellow )) || err_exit 'pants should be yellow'
+got=$( set +x; { color_t c; (( c = 1e30 )); } 2>&1 )
+[[ $got == *"value 1e+30 out of enum range"* ]] || err_exit "enum out-of-range error message wrong (got $(printf %q "$got"))"
 
 unset z
 integer -a z=( [1]=90 )
