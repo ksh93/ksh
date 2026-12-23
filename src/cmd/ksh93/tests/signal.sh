@@ -562,6 +562,34 @@ do	{
 	[[ $(kill -l $?) == $sig ]] || err_exit "wait interrupted by SIG$sig not caught should exit with the value of that signal+256"
 done
 
+# ======
+# A trapped signal interrupting 'read' or 'wait' runs the trap action
+# and gives exit status 256+signum (not a generic 1, and must not
+# leave the read blocked waiting for input that never arrives).
+got=$($SHELL <<-\EOF
+	trap "print TRAPPED" TERM
+	(sleep .1; for ((i=0; i < 40; i++)); do kill -s TERM $$ 2> /dev/null || break; sleep .05; done) &
+	wait
+	print "wait=$?"
+	EOF
+)
+exp=$((256 + $(kill -l TERM)))
+[[ $got == *TRAPPED* && $got == *"wait=$exp"* ]] || err_exit 'wait interrupted by trapped signal not working' \
+	"(expected TRAPPED and wait=$exp, got $(printf %q "$got"))"
+got=$($SHELL <<-\EOF
+	trap "print TRAPPED" USR1
+	cat |&
+	pid=$!
+	(sleep .2; kill -USR1 $$) &
+	read -p x
+	print "read=$?"
+	kill $pid 2> /dev/null
+	EOF
+)
+exp=$((256 + $(kill -l USR1)))
+[[ $got == *TRAPPED* && $got == *"read=$exp"* ]] || err_exit 'read interrupted by trapped signal not working' \
+	"(expected TRAPPED and read=$exp, got $(printf %q "$got"))"
+
 # sh.1: "A trap condition that is not caught or ignored by the function causes
 # the function to terminate and the condition to be passed on to the caller."
 function b

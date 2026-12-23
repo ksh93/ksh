@@ -28,6 +28,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - 'jobs -l' listed stale "Running" entries for background jobs after a
     plain 'wait' had reaped all of them.
 
+- Fixed trapped signals not interrupting the 'read' builtin when it was
+  blocked waiting for terminal input (the trap was deferred indefinitely
+  instead of running and aborting the read). Bug introduced on 2026-11-14.
+
+- Restored the 256 + signal number exit status for 'read' and 'wait'
+  interrupted by a trapped signal; the 'wait built-in was returning status 1
+  instead. Bug introduced on 2022-06-18.
+
 2026-12-21:
 
 - Backported and adapted fixes from the abandoned AT&T ksh 93v- beta for the

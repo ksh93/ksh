@@ -160,7 +160,7 @@ static int siginterrupt_builtin(int sig)
 static int sigdefer_builtin(int sig)
 {
 	char	*trap;
-	if (!sh.bltinfun || sh.bltinfun==b_wait)
+	if (!sh.bltinfun || sh.bltinfun==b_wait || sh.bltinfun==b_read)
 		return 0;
 	if (siginterrupt_builtin(sig))
 		return 0;
