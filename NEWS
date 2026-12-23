@@ -34,6 +34,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Arithmetic assignment expressions now return the result correctly cast to
     the assigned integer variable's type, including when wrapping to a
     different signedness or width.
+  - The int() arithmetic function now returns 0 for non-finite values and for
+    values outside the unsigned 64-bit range instead of invoking undefined
+    behaviour.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a

@@ -924,6 +924,8 @@ if ( (( int(-6.89) )) ) 2> /dev/null
 then
 	(( (got=int(-6.89)) == -6 )) ||  err_exit "int(-6.89) != -6, got '$got'"
 fi
+([[ $((int(nan))) == 0 ]]) || err_exit "int(nan) != 0, got '$((int(nan)))'"
+([[ $((int(18446744073709551616))) == 0 ]]) || err_exit "int(2**64) != 0, got '$((int(18446744073709551616)))'"
 float got=-1
 if ( (( float(2./3) )) ) 2> /dev/null
 then

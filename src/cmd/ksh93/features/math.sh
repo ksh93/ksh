@@ -574,7 +574,7 @@ do	eval x='$'_lib_${name}l y='$'_lib_${name} r='$'TYPE_${name} a='$'ARGS_${name}
 
 		case $f in
 		float)	code="$code{return $args;}" ;;
-		int)	code="$code{return ($args < LDBL_LLONG_MIN || $args > LDBL_ULLONG_MAX) ? (Sfdouble_t)0 : "
+		int)	code="$code{return (!isfinite($args) || $args < LDBL_LLONG_MIN || $args >= LDBL_ULLONG_LIMIT) ? (Sfdouble_t)0 : "
 			code="$code($args < 0) ? (Sfdouble_t)((Sflong_t)$args) : (Sfdouble_t)((Sfulong_t)$args);}" ;;
 		*)	code="$code{return $f($args);}" ;;
 		esac
