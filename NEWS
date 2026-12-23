@@ -45,6 +45,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   - Decimal integer constants in the unsigned 64-bit range (from 2**63 to
     2**64-1) are now treated as integer constants instead of floating point
     values, so integer operators such as bitwise operations accept them.
+  - Restoring special variables with integer attributes when leaving a virtual
+    subshell now preserves their exact values instead of converting them
+    through Sfdouble_t.
 
 - Fixed a possible indefinite hang when starting a shell whose $HISTFILE
   lock is held by another process that never releases it, such as a

@@ -1242,10 +1242,10 @@ static inline void restore_specialvar(Namval_t *mp, Namval_t *np)
 	int mp_freeable = !nv_isattr(mp, NV_NOFREE);
 	if (np_flags & NV_INTEGER)
 	{
-		/* For numeric types, reuse attribute logic from nv_putval. */
-		Sfdouble_t ld = nv_getnum(np);
 		if ((np_flags & NV_DOUBLE) == NV_DOUBLE)
 		{
+			/* Use the value returned by the discipline, e.g. for SECONDS */
+			Sfdouble_t ld = nv_getnum(np);
 			if ((np_flags & NV_LONG) && sizeof(double) < sizeof(Sfdouble_t))
 			{
 				val = sh_malloc(sizeof(Sfdouble_t));
@@ -1259,30 +1259,19 @@ static inline void restore_specialvar(Namval_t *mp, Namval_t *np)
 		}
 		else
 		{
+			/* Copy integer bits directly to avoid loss of precision */
+			size_t size;
 			if (np_flags & NV_LONG)
-			{
-				val = sh_malloc(sizeof(Sflong_t));
-				if (np_flags & NV_UNSIGN)
-					*((Sfulong_t*)val) = (Sfulong_t)ld;
-				else
-					*((Sflong_t*)val) = (Sflong_t)ld;
-			}
+				size = sizeof(Sflong_t);
 			else if (np_flags & NV_SHORT)
-			{
-				val = sh_malloc(sizeof(int16_t));
-				if (np_flags & NV_UNSIGN)
-					*((uint16_t*)val) = (uint16_t)ld;
-				else
-					*((int16_t*)val) = (int16_t)ld;
-			}
+				size = sizeof(int16_t);
 			else
-			{
-				val = sh_malloc(sizeof(int32_t));
-				if (np_flags & NV_UNSIGN)
-					*((uint32_t*)val) = (uint32_t)ld;
-				else
-					*((int32_t*)val) = (int32_t)ld;
-			}
+				size = sizeof(int32_t);
+			val = sh_malloc(size);
+			if (np->nvalue && np->nvalue != Empty && np->nvalue != AltEmpty)
+				memcpy(val, np->nvalue, size);
+			else
+				memset(val, 0, size);
 		}
 	}
 	else
