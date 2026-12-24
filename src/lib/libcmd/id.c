@@ -25,7 +25,7 @@
  */
 
 static const char usage[] =
-"[-?\n@(#)$Id: id (ksh 93u+m) 2026-10-22 $\n]"
+"[-?\n@(#)$Id: id (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" ERROR_CATALOG "]"
 "[+NAME?id - return user identity]"
 "[+DESCRIPTION?If no \auser\a operand is specified \bid\b writes user and "
@@ -175,17 +175,17 @@ getfsids(Sfio_t* sp, const char* name, int flags, int lastchar)
 #endif
 
 static void
-putid(Sfio_t* sp, int flags, const char* label, const char* name, long number)
+putid(Sfio_t* sp, int flags, const char* label, const char* name, unsigned long number)
 {
 	sfprintf(sp, "%s=", label);
 	if (flags & O_FLAG)
 	{
 		if (name) sfputr(sp, name, -1);
-		else sfprintf(sp, "%ld", number);
+		else sfprintf(sp, "%lu", number);
 	}
 	else
 	{
-		sfprintf(sp, "%ld", number);
+		sfprintf(sp, "%lu", number);
 		if (name) sfprintf(sp, "(%s)", name);
 	}
 }
@@ -308,8 +308,8 @@ getids(Sfio_t* sp, const char* name, int flags)
 #endif
 	if ((flags & (U_FLAG|G_FLAG|S_FLAG)) == (U_FLAG|G_FLAG|S_FLAG))
 	{
-		putid(sp, flags, "uid", name, (long)user);
-		putid(sp, flags, " gid", gname, (long)group);
+		putid(sp, flags, "uid", name, (unsigned long)user);
+		putid(sp, flags, " gid", gname, (unsigned long)group);
 		if ((flags & X_FLAG) && name)
 		{
 #if _lib_getgrent
@@ -341,9 +341,9 @@ getids(Sfio_t* sp, const char* name, int flags)
 		else
 		{
 			if ((euid = geteuid()) != user)
-				putid(sp, flags, " euid", (pw = getpwuid(euid)) ? pw->pw_name : NULL, (long)euid);
+				putid(sp, flags, " euid", (pw = getpwuid(euid)) ? pw->pw_name : NULL, (unsigned long)euid);
 			if ((egid = getegid()) != group)
-				putid(sp, flags, " egid", (grp = getgrgid(egid)) ? grp->gr_name : NULL, (long)egid);
+				putid(sp, flags, " egid", (grp = getgrgid(egid)) ? grp->gr_name : NULL, (unsigned long)egid);
 			if (ngroups > 0)
 			{
 				sfputr(sp, " groups", -1);
@@ -362,7 +362,7 @@ getids(Sfio_t* sp, const char* name, int flags)
 				}
 			}
 #if _lib_fsid
-			putid(sp, flags, " fsid", fs_name, (long)fs_id);
+			putid(sp, flags, " fsid", fs_name, (unsigned long)(unsigned int)fs_id);
 #endif
 		}
 		sfputc(sp,'\n');
