@@ -24,7 +24,7 @@
  */
 
 static const char usage[] =
-"[-?\n@(#)$Id: sum (ksh 93u+m) 2026-10-22 $\n]"
+"[-?\n@(#)$Id: sum (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" ERROR_CATALOG "]"
 "[+NAME?cksum,md5sum,sum - print file checksum and block count]"
 "[+DESCRIPTION?\bsum\b lists the checksum, and for most methods the block"
@@ -357,7 +357,7 @@ verify(State_t* state, char* s, char* check, Sfio_t* rp)
 					}
 					if (state->permissions && (uid >= 0 || gid >= 0))
 					{
-						if (chown(file, (uid_t)uid, (uid_t)gid) < 0)
+						if (chown(file, (uid_t)uid, (gid_t)gid) < 0)
 						{
 							if (uid < 0)
 								error(ERROR_SYSTEM|2, "%s: cannot change group to %s", file, fmtgid((gid_t)gid));
