@@ -67,7 +67,7 @@ ptrdiff_t _sffilbuf(Sfio_t*	f,	/* fill the read buffer of this stream */
 			{	size_t	s = (size_t)r;
 
 				/* try to maintain block alignment */
-				if(f->blksz > 0 && ((unsigned)f->here%f->blksz) == 0 )
+				if(f->blksz > 0 && ((size_t)f->here%f->blksz) == 0 )
 				{	s = (((size_t)r + f->blksz-1)/f->blksz)*f->blksz;
 					if((ptrdiff_t)s+n > f->size)
 						s = (size_t)r;
