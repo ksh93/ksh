@@ -1571,4 +1571,44 @@ exp=one
 unset i A B X
 
 # ======
+# Permanent standard output redirections in command substitutions must
+# preserve output captured before the redirection and must not hang.
+exp=before
+got=$(print before; exec >"$tmp/comsub-exec.out"; print after)
+[[ $got == "$exp" && $(<"$tmp/comsub-exec.out") == after ]] \
+	|| err_exit "'exec >file' in command substitution loses output" \
+	"(expected '$exp' and 'after', got $(printf %q "$got") and $(printf %q "$(<"$tmp/comsub-exec.out")"))"
+got=$(print before; redirect >"$tmp/comsub-redirect.out"; print after)
+[[ $got == "$exp" && $(<"$tmp/comsub-redirect.out") == after ]] \
+	|| err_exit "'redirect >file' in command substitution loses output" \
+	"(expected '$exp' and 'after', got $(printf %q "$got") and $(printf %q "$(<"$tmp/comsub-redirect.out")"))"
+got=$(
+	v=${ print before; exec >"$tmp/comsub-shared-exec.out"; print after; }
+	print -r -- "$v"
+)
+[[ $got == "$exp" && $(<"$tmp/comsub-shared-exec.out") == after ]] \
+	|| err_exit "'exec >file' in shared-state command substitution loses output or redirects parent stdout" \
+	"(expected '$exp' and 'after', got $(printf %q "$got") and $(printf %q "$(<"$tmp/comsub-shared-exec.out")"))"
+got=$(
+	v=${ print before; redirect >"$tmp/comsub-shared-redirect.out"; print after; }
+	print -r -- "$v"
+)
+[[ $got == "$exp" && $(<"$tmp/comsub-shared-redirect.out") == after ]] \
+	|| err_exit "'redirect >file' in shared-state command substitution loses output or redirects parent stdout" \
+	"(expected '$exp' and 'after', got $(printf %q "$got") and $(printf %q "$(<"$tmp/comsub-shared-redirect.out")"))"
+
+# As of 2026-12-24, redirecting stdout inside a command substitution should work without forking the subshell.
+got=$(
+	before=${.sh.pid}
+	print x >/dev/null
+	{ print y; } >/dev/null
+	print -r -- "$before ${.sh.pid}"
+)
+pid1=${got% *}
+pid2=${got#* }
+[[ $pid1 == "$pid2" ]] || err_exit "stdout redirection in command substitution causes a fork" \
+	"(expected same .sh.pid, got '$pid1' and '$pid2')"
+unset pid1 pid2
+
+# ======
 END_TESTS

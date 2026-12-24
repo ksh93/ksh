@@ -322,6 +322,8 @@ struct fdsave
 	char	restored;	/* set if the file descriptor was already restored */
 #endif  /* SHOPT_SPAWN */
 	char	*tname;		/* name used with >; */
+	void	*comsub;	/* comsub whose output capture is saved, if any */
+	char	comsubpipe;	/* restore as comsub pipe instead */
 };
 
 static int  	subexcept(Sfio_t*, int, void*, Sfdisc_t*);
@@ -1573,33 +1575,6 @@ int	sh_redirect(struct ionod *iop, int flag)
 		dupflags = F_DUPFD;
 	if(iop)
 		traceon = sh_trace(NULL,0);
-	/*
-	 * A command substitution will hang on exit, writing infinite '\0', if,
-	 * within it, standard output (FD 1) is redirected for a built-in command
-	 * that calls sh_subfork(), or redirected permanently using 'exec' or
-	 * 'redirect'. This forking workaround is necessary to avoid that bug.
-	 * For shared-state comsubs, forking is incorrect, so error out then.
-	 * TODO: actually fix the bug and remove this workaround.
-	 */
-	if(flag!=3 && sh.subshell && sh.comsub && (flag==1 || flag==2 || (sfset(sfstdout,0,0) & SFIO_STRING)))
-	{
-		struct ionod *i;
-		for(i = iop; i; i = i->ionxt)
-		{
-			if((i->iofile & IOUFD) != 1)
-				continue;
-			if(!sh.subshare)
-			{
-				sh_subfork();
-				break;
-			}
-			if(flag==1 || flag==2)
-			{
-				errormsg(SH_DICT,ERROR_exit(1),"cannot redirect stdout inside shared-state comsub");
-				UNREACHABLE();
-			}
-		}
-	}
 	for(; iop; iop = iop->ionxt)
 	{
 		iof = iop->iofile;
@@ -2135,6 +2110,7 @@ void sh_iosave(int origfd, int oldtop, char *name)
 {
 	int savefd;
 	int flag = (oldtop&(IOSUBSHELL|IOPICKFD));
+	void *comsub = (origfd == 1) ? sh_comsubout(sh.sftable[1]) : NULL;
 	oldtop &= ~(IOSUBSHELL|IOPICKFD);
 	/* see if already saved, only save once */
 	for(savefd=sh.topfd; --savefd>=oldtop; )
@@ -2181,6 +2157,8 @@ void sh_iosave(int origfd, int oldtop, char *name)
 	filemap[sh.topfd].tname = name;
 	filemap[sh.topfd].subshell = (flag&IOSUBSHELL);
 	filemap[sh.topfd].orig_fd = origfd;
+	filemap[sh.topfd].comsub = comsub;
+	filemap[sh.topfd].comsubpipe = 0;
 #if SHOPT_SPAWN
 	filemap[sh.topfd].restored = 0;
 #endif  /* SHOPT_SPAWN */
@@ -2207,6 +2185,58 @@ void sh_iosave(int origfd, int oldtop, char *name)
 		else
 			sh.sftable[origfd] = NULL;
 	}
+}
+
+/*
+ * Return nonzero if command substitution <comsub>'s output capture stream is
+ * saved in a local (non-subshell) redirection entry, i.e., it will be restored
+ * when the currently active command finishes.
+ */
+int sh_comsubsaved(void *comsub)
+{
+	int fd;
+	for(fd = sh.topfd - 1; fd >= 0; fd--)
+		if(filemap[fd].comsub == comsub && !filemap[fd].subshell)
+			return 1;
+	return 0;
+}
+
+/*
+ * In a forked command substitution child, replace the saved local stdout
+ * redirection entry (which holds the comsub's output capture stream) with
+ * pipe write end <pv[1]>, so sh_iorestore() connects standard output to the
+ * pipe when restoring that redirection.
+ */
+void sh_iocomsubpipe(void *comsub, int pv[2])
+{
+	int fd, savefd;
+	Sfio_t *sp;
+	for(fd = sh.topfd - 1; fd >= 0; fd--)
+		if(filemap[fd].comsub == comsub && !filemap[fd].subshell)
+			break;
+	sh_close(pv[0]);
+	if(fd < 0)
+	{
+		sh_close(pv[1]);
+		errormsg(SH_DICT,ERROR_SYSTEM|ERROR_PANIC,"could not find saved command substitution stdout");
+		UNREACHABLE();
+	}
+	if((savefd = filemap[fd].save_fd) >= 0)
+	{
+		sp = sh.sftable[savefd];
+		sh.sftable[savefd] = NULL;
+		if(sp)
+		{
+			sfpurge(sp);
+			if(sffileno(sp) >= 0)
+				sfsetfd(sp,-1);
+			sfclose(sp);
+		}
+		sh_close(savefd);
+	}
+	filemap[fd].save_fd = pv[1];
+	filemap[fd].comsubpipe = 1;
+	sh.fdstatus[pv[1]] = IONOSEEK|IOWRITE;
 }
 
 /*
@@ -2261,6 +2291,11 @@ void	sh_iorestore(int last, int jmpval)
 			sh.sftable[savefd] = NULL;
 			sh_close(savefd);
 			return;
+		}
+		if(filemap[fd].comsubpipe && (savefd = filemap[fd].save_fd) >= 0)
+		{
+			sh_iorenumber(savefd,origfd);
+			continue;
 		}
 		if(filemap[fd].tname == Empty && sh.exitval==0)
 		{
