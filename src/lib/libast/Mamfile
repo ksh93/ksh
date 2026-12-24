@@ -3186,6 +3186,22 @@ make install virtual
 			exec - compile %{<}
 		done
 
+		make fmodl.o
+			make comp/fmodl.c
+				prev include/ast.h
+				prev FEATURE/float
+			done
+			exec - compile %{<}
+		done
+
+		make truncl.o
+			make comp/truncl.c
+				prev include/ast.h
+				prev FEATURE/float
+			done
+			exec - compile %{<}
+		done
+
 		make astconf.o
 			make port/astconf.c
 				prev misc/univlib.h
