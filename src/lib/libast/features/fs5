@@ -1,5 +1,9 @@
 # part 5 of the features/fs test list
 
+# These probes are also in part 1, but each part is a separate iffe
+# invocation, so they must be repeated here for the tests below.
+sys	param,ucred
+
 lib	statfs
 
 lib	statfs4 sys/types.h - sys/statfs.h - sys/vfs.h - sys/mount.h compile{
