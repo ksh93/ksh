@@ -1700,14 +1700,12 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			{
 				/* Subshell forking workaround for:
 				 * https://github.com/ksh93/ksh/issues/161 (check each redirection for >&- or <&-)
-				 * https://github.com/ksh93/ksh/issues/784 (check for stdout in a command substitution)
 				 * TODO: find the elusive real fix */
 				struct ionod *i;
 				for (i = t->fork.forkio; i; i = i->ionxt)
 				{
 					unsigned f = i->iofile;
-					if ((f & (unsigned)~(IOUFD|IOPUT))==(IOMOV|IORAW) && !strcmp(i->ioname,"-")
-					|| (f & IOUFD)==1 && sh.subshell && sh.comsub)
+					if ((f & (unsigned)~(IOUFD|IOPUT))==(IOMOV|IORAW) && !strcmp(i->ioname,"-"))
 					{
 						sh_subfork();
 						break;

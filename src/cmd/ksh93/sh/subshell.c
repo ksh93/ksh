@@ -198,9 +198,21 @@ static inline struct subshell *comsubdata(void)
 static inline int comsubstdout(struct subshell *sp)
 {
 	struct stat st;
+	if(sffileno(sfstdout) < 0)
+		return !sp->comsubtmp && (sfset(sfstdout,0,0) & SFIO_STRING);
 	if(!sp->comsubtmp || sffileno(sfstdout) != 1 || !(sh.fdstatus[1]&IOWRITE) || fstat(1,&st) < 0)
 		return 0;
 	return st.st_dev==sp->comsubdev && st.st_ino==sp->comsubino;
+}
+
+/*
+ * If <sp> is the active standard output stream of a command substitution,
+ * return its subshell data pointer, else NULL.
+ */
+void *sh_comsubout(Sfio_t *sp)
+{
+	struct subshell *csp = comsubdata();
+	return (csp && sp == sfstdout && comsubstdout(csp)) ? csp : NULL;
 }
 
 /*
@@ -258,6 +270,21 @@ static void comsubpipescavenge(struct subshell *sp)
 }
 
 /*
+ * Create a pipe <pv> carrying output for command substitution <sp>.
+ */
+static int comsubpipenew(struct subshell *sp, int pv[2])
+{
+	comsubpipescavenge(sp);
+	sh_pipe(pv,1);
+	if(fcntl(pv[0],F_SETFL,O_NONBLOCK) < 0)
+	{
+		errormsg(SH_DICT,ERROR_system(1),e_pipe);
+		UNREACHABLE();
+	}
+	return 1;
+}
+
+/*
  * Prepare to fork a child process whose standard output is to be captured
  * by the command substitution that this process is executing. Creates a
  * pipe <pv>; the child's standard output must be connected to pv[1], and
@@ -269,11 +296,7 @@ int sh_comsubpipe(int pv[2])
 	struct subshell *sp = comsubdata();
 	if(!sp || !comsubstdout(sp))
 		return 0;
-	comsubpipescavenge(sp);
-	sh_pipe(pv,1);
-	if(fcntl(pv[0],F_SETFL,O_NONBLOCK) < 0)
-		errormsg(SH_DICT,ERROR_system(1),e_pipe);
-	return 1;
+	return comsubpipenew(sp,pv);
 }
 
 /*
@@ -844,6 +867,7 @@ void sh_subfork(void)
 	unsigned int curenv = sh.curenv;
 	pid_t pid;
 	int csp = 0, cspv[2];
+	struct subshell *csp_sp = comsubdata();
 	char *trap = sh.st.trapcom[0];
 	if(trap)
 		trap = sh_strdup(trap);
@@ -851,8 +875,14 @@ void sh_subfork(void)
 	if(sp->pipe)
 	{
 		sh_subtmpfile();
-		/* the child's standard output must go through a pipe so we can wait for it */
-		csp = sh_comsubpipe(cspv);
+		/*
+		 * The child's standard output must go through a pipe so we can wait
+		 * for it. This is also needed if the comsub's output capture stream
+		 * is currently saved by a local stdout redirection that will be
+		 * restored after the current command in the child.
+		 */
+		if(csp_sp && (comsubstdout(csp_sp) || sh_comsubsaved(csp_sp)))
+			csp = comsubpipenew(csp_sp,cspv);
 	}
 	sh.curenv = 0;
 	if(pid = sh_fork(F_SUBFORK,NULL))
@@ -871,7 +901,12 @@ void sh_subfork(void)
 	{
 		/* this is the child part of the fork */
 		if(csp)
-			sh_comsubpipechild(cspv);
+		{
+			if(comsubstdout(csp_sp))
+				sh_comsubpipechild(cspv);
+			else
+				sh_iocomsubpipe(csp_sp,cspv);
+		}
 		/*
 		 * In a virtual subshell, $RANDOM is not reseeded until it's used, so if that
 		 * hasn't happened yet, invalidate the seed. This allows sh_save_rand_seed()
@@ -1698,7 +1733,7 @@ int sh_subsavefd(int fd)
 {
 	struct subshell *sp = subshell_data;
 	int old=0;
-	if(sh.subshell && !sh.subshare)
+	if(sh.subshell && (!sh.subshare || fd==1))
 	{
 		old = !(sp->fdsaved&(1<<fd));
 		sp->fdsaved |= (1<<fd);
@@ -2013,6 +2048,12 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 		sh_done(0);
 	}
 	nv_restore(sp);
+	/*
+	 * Restore persistent redirections before using standard output, so a
+	 * command substitution's captured stdout stream is restored first.
+	 */
+	if(sh.topfd != checkpoint.topfd)
+		sh_iorestore(checkpoint.topfd|IOSUBSHELL,jmpval);
 	if(comsub)
 	{
 		if(savst.states & sh_state(SH_INTERACTIVE))
@@ -2269,8 +2310,6 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	sh_popcontext(&checkpoint);
 	if(!argsav  ||  argsav->dolrefcnt==argcnt)
 		sh_argfree(argsav);
-	if(sh.topfd != checkpoint.topfd)
-		sh_iorestore(checkpoint.topfd|IOSUBSHELL,jmpval);
 	/* disarm critical signal region */
 	sh.sigcritical = 0;
 	if(sp->sig)

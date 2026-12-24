@@ -4,6 +4,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-24:
 
+- A command substitution no longer forks into a separate process when
+  standard output is redirected within it.
+
+- Redirecting standard output with 'exec' or 'redirect' inside a
+  ${ shared-state command substitution; } is now supported instead of
+  producing an error; the redirection is undone and standard output is
+  restored when the command substitution finishes.
+
 - Fixed date calculations for dates in 2038 and later, such as printf %T
   with such a date or with a relative specification like 'exact 20 years',
   returning incorrect results shifted by several seconds, potentially
