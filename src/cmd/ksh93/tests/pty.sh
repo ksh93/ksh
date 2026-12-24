@@ -1202,9 +1202,6 @@ r !99
 r : !99: event not found\r?\n$
 !
 
-# TODO: fails too often on github runners; 'set -b' must still
-# have a race condition when several jobs terminate all at once
-: <<\DISABLED
 tst $LINENO <<"!"
 L --notify does not report all simultaneously terminated jobs
 
@@ -1214,7 +1211,17 @@ u Done
 u Done
 u Done
 !
-DISABLED
+
+tst $LINENO <<"!"
+L --notify does not report a job that terminates immediately
+
+p :test-1:
+w set -b; true&
+r set -b; true\&\r?\n$
+r \[1][[:blank:]]+[0-9]+
+r \[1] \+  Done
+p :test-2:
+!
 
 ((SHOPT_HISTEXPAND)) && tst $LINENO <<"!"
 L history expansion: history comment character stops line from being processed

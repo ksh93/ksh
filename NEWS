@@ -4,6 +4,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-24:
 
+- Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that
+  terminated immediately was not reported before the next prompt was printed.
+  Reproducer:  $ set -b; true &
+
 - A command substitution no longer forks into a separate process when
   standard output is redirected within it.
 
