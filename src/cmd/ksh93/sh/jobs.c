@@ -1557,7 +1557,11 @@ int	job_wait(pid_t pid)
 		{
 			px = pw->p_nxtjob;
 			pw->p_flag |= P_DONE;
-			job_unpost(pw,1);
+			/*
+			 * On an interactive shell, jobs with pending notifications must be left posted. The
+			 * notification is printed at the next prompt, so unposting them now would lose it.
+			*/
+			job_unpost(pw, sh_isstate(SH_INTERACTIVE) ? 0 : 1);
 		}
 	}
 	job_unlock();
