@@ -86,7 +86,7 @@ tmxtm(Tm_t* tm, Time_t t, Tm_zone_t* zone, const char newzone)
 	tm->tm_hour = n % 24;
 #define x	i
 #else
-	tm->tm_sec = (int)x % 60 + leapsec;
+	tm->tm_sec = (int)(x % 60) + leapsec;
 	x /= 60;
 	tm->tm_min = x % 60;
 	x /= 60;
