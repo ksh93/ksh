@@ -192,8 +192,9 @@ static int _sfwaccept(wchar_t wc, Accept_t* ac)
 		}
 		else
 		{ one_char:
-			if((n = mbrtowc(&fwc, (const char*)form, (size_t)(ac->endf-form), &mbs)) > 1 &&
-			   wc == fwc )
+			if((n = mbrtowc(&fwc, (const char*)form, (size_t)(ac->endf-form), &mbs)) == (size_t)-1 || n == (size_t)-2)
+				n = 1;
+			else if(n > 1 && wc == fwc)
 				return ac->yes;
 		}
 	}
