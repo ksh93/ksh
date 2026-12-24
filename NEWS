@@ -21,6 +21,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   arguments, which could cause them to select an incorrect history range
   or report an invalid range. Bug introduced on 2026-04-02.
 
+- Fixed: Brace expansion ranges ending at the minimum or maximum integer value
+  overflow and loop forever on 32-bit systems. Bug introduced on 2024-04-03.
+
 2026-12-23:
 
 - Fixed multiple precision and undefined behaviour problems in ksh's
@@ -1703,14 +1706,14 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   redirections, only the first redirection was shown, without a newline. This
   bug was introduced along with --showme in ksh 93s- 2006-09-12.
 
-2024-03-05:
+2024-04-05:
 
 - Fixed a corner case bug causing incorrect field splitting behaviour of a
   repeated whitespace character in the IFS variable. The behaviour was
   incorrect when the posix option was changed while xtrace was on, or when a
   shell discipline function was defined for IFS. Bug introduced on 2022-03-05.
 
-2024-03-03:
+2024-04-03:
 
 - Fixed incorrect behaviour of {n1..n2..incr} range brace expansions, which
   sometimes occurred if the value of n1 multiplied by incr falls outside of

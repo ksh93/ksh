@@ -429,10 +429,34 @@ endloop1:
 				*(rescan - 1) = '}';
 				*(cp = end) = 0;
 			}
-			if(incr < 0 ? (first + incr < last) : (first + incr > last))
-				*cp = '}';
+			if(incr > 0)
+			{
+				if(first > last || (size_t)incr > (size_t)last - (size_t)first)
+					*cp = '}';
+				else
+					first += incr;
+			}
 			else
-				first += incr;
+			{
+				/*
+				 * 0 is excluded by the range parser, so we know incr < 0. Now compare the
+				 * positive step magnitude |incr| against the unsigned distance first - last.
+				 *	The C standard defines conversion from a negative signed integer to an
+				 * unsigned type as reduction modulo 2^N, where N is the number of bits in the
+				 * unsigned type (in this case, size_t): in everyday terms, wraparound.
+				 * Therefore, for a negative incr:
+				 *	(size_t)incr == 2^N - |incr|
+				 * from which follows:
+				 *	(size_t)0 - (size_t)incr == 0 - (2^N - |incr|) mod 2^N == |incr|
+				 * In other words, for incr = -k, the cast (size_t)incr wraps around to 2^N - k,
+				 * and subtracting that from 0 wraps around once more to k == |incr|.
+				 */
+				const size_t step = (size_t)0 - (size_t)incr;
+				if(first < last || step > (size_t)first - (size_t)last)
+					*cp = '}';
+				else
+					first += incr;
+			}
 		}
 		/* generate each pattern and put on the todo list */
 		else while(1) switch(*++cp)
