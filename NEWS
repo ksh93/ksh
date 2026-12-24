@@ -14,6 +14,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   now recognised. This removes ancient BSD syntax deprecated decades ago. As
   a result, these utilties can now be used with user names containing dots.
 
+- The stty built-in now accepts control characters with the high bit set
+  (such as $'\xff') instead of treating them as disabled.
+
 2026-12-23:
 
 - Fixed multiple precision and undefined behaviour problems in ksh's

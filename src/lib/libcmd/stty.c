@@ -23,7 +23,7 @@
  */
 
 static const char usage[] =
-"[-?\n@(#)$Id: stty (ksh 93u+m) 2026-11-11 $\n]"
+"[-?\n@(#)$Id: stty (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" ERROR_CATALOG "]"
 "[+NAME?stty - set or get terminal modes]"
 "[+DESCRIPTION?\bstty\b sets certain terminal I/O modes for the device "
@@ -671,7 +671,7 @@ static long gettchar(const char *cp)
 	if(*cp==0)
 		return -1;
 	if(cp[1]==0)
-		return cp[0];
+		return (unsigned char)cp[0];
 	if(*cp=='^' && cp[1] && cp[2]==0)
 	{
 		switch(cp[1])
