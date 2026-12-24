@@ -9,6 +9,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   returning incorrect results shifted by several seconds, potentially
   rolling over to the previous day.
 
+- The chgrp and chown built-ins (bound to /opt/ast/bin) no longer recognise
+  a '.' as a separator between username and group; only the documented ':' is
+  now recognised. This removes ancient BSD syntax deprecated decades ago. As
+  a result, these utilties can now be used with user names containing dots.
+
 2026-12-23:
 
 - Fixed multiple precision and undefined behaviour problems in ksh's

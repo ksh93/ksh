@@ -25,7 +25,7 @@
  */
 
 static const char usage_1[] =
-"[-?\n@(#)$Id: chgrp (ksh 93u+m) 2026-10-22 $\n]"
+"[-?\n@(#)$Id: chgrp (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" ERROR_CATALOG "]"
 ;
 
@@ -147,7 +147,8 @@ getids(char* s, char** e, Key_t* key, int options)
 	key->uid = key->gid = -1;
 	while (isspace((unsigned char)*s))
 		s++;
-	for (t = s; (n = *t) && n != ':' && n != '.' && !isspace((unsigned char)n); t++);
+	for (t = s; (n = *t) && n != ':' && !isspace((unsigned char)n); t++)
+		;
 	if (n)
 	{
 		options |= OPT_CHOWN;
