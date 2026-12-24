@@ -1168,7 +1168,7 @@ const char sh_optlet[]	=
 ;
 
 const char sh_optprint[] =
-"[-1c?\n@(#)$Id: print (ksh 93u+m) 2026-12-23 $\n]"
+"[-1c?\n@(#)$Id: print (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" SH_DICT "]"
 "[+NAME?print - write arguments to standard output]"
 "[+DESCRIPTION?By default, \bprint\b writes each \astring\a operand to "
@@ -1226,7 +1226,7 @@ const char sh_optprint[] =
 ;
 
 const char sh_optprintf[] =
-"[-1c?\n@(#)$Id: printf (ksh 93u+m) 2026-12-14 $\n]"
+"[-1c?\n@(#)$Id: printf (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" SH_DICT "]"
 "[+NAME?printf - write formatted output]"
 "[+DESCRIPTION?\bprintf\b writes each \astring\a operand to "

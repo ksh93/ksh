@@ -230,7 +230,7 @@ tst	- -DN=1 - -DN=2 - -DN=3 - -DN=4 - -DN=5 - -DN=6 - -DN=7 - -DN=8 - -DN=0 outp
 	}
 }end
 
-tst	- output{
+tst	- note{ generating _ast_sizeof_\* macros }end output{
 	#include <string.h>
 	#include <sys/types.h>
 
@@ -254,6 +254,7 @@ tst	- output{
 		"int",		sizeof(int),		0,
 		"long",		sizeof(long),		0,
 		"size_t",	sizeof(size_t),		0,
+		"time_t",	sizeof(time_t),		0,
 		"pointer",	sizeof(void*),		COND * 4,
 		"float",	sizeof(float),		0,
 		"double",	sizeof(double),		0,

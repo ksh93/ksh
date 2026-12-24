@@ -356,6 +356,18 @@ T '#1797508800 third dec'		'2028-12-01'
 
 format='%Y-%m-%d %H:%M:%S'
 
+# These require a 64-bit time_t; skip on systems that only have 32-bit time_t.
+sizeof_time_t=$(awk '/^#define _ast_sizeof_time_t/ { print $3; exit; }' "$INSTALLROOT/include/ast/ast_common.h")
+if	((sizeof_time_t >= 8))
+then
+	C='Dates beyond 32-bit time_t'
+	T '2046-12-24 00:00:00'			'2046-12-24 00:00:00'
+	T '2046-12-24 00:00:16'			'2046-12-24 00:00:16'
+	T '2046-12-24 00:00:32'			'2046-12-24 00:00:32'
+	T '2046-12-24 00:00:33'			'2046-12-24 00:00:33'
+	T '2046-12-24 00:00:00 exact 20 years'	'2066-12-24 00:00:00'
+fi
+
 C='Backward rollover'
 T '#1684340457'				'2023-05-17 16:20:57'
 T '#1684340457 exact 2400 min  ago'	'2023-05-16 00:20:57'

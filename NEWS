@@ -2,6 +2,13 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-24:
+
+- Fixed date calculations for dates in 2038 and later, such as printf %T
+  with such a date or with a relative specification like 'exact 20 years',
+  returning incorrect results shifted by several seconds, potentially
+  rolling over to the previous day.
+
 2026-12-23:
 
 - Fixed multiple precision and undefined behaviour problems in ksh's
