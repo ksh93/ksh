@@ -644,7 +644,7 @@ static char* get_seconds(Namval_t *np, Namfun_t *fp)
 	NOT_USED(fp);
 	tvgettime(&tp);
 	d = dtime(&tp)- offset;
-	sfprintf(sh.strbuf,"%.*f",places,d);
+	sfprintf(sh.strbuf,"%.*f",(int)places,d);
 	return sh_struse(sh.strbuf);
 }
 

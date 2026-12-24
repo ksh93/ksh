@@ -3038,7 +3038,7 @@ char *nv_getval(Namval_t *np)
 					format = "%.*La";
 				else
 					format = "%.*Lf";
-				sfprintf(sh.strbuf,format,nv_size(np),ld);
+				sfprintf(sh.strbuf,format,(int)nv_size(np),ld);
 			}
 			else
 			{
@@ -3049,7 +3049,7 @@ char *nv_getval(Namval_t *np)
 					format = "%.*a";
 				else
 					format = "%.*f";
-				sfprintf(sh.strbuf,format,nv_size(np),d);
+				sfprintf(sh.strbuf,format,(int)nv_size(np),d);
 			}
 			return sh_struse(sh.strbuf);
 		}
@@ -3073,9 +3073,9 @@ char *nv_getval(Namval_t *np)
 			return nv_isattr(np,NV_UNSIGN) ? fmtint((intmax_t)ul, 1) : fmtint(ll, 0);
 		/* render a possibly signed non-base-10 integer with its base# prefix */
 		if(nv_isattr(np,NV_UNSIGN))
-			sfprintf(sh.strbuf, "%#..*I*u", base, sizeof ul, ul);
+			sfprintf(sh.strbuf, "%#..*I*u", (int)base, sizeof ul, ul);
 		else
-			sfprintf(sh.strbuf, "%#..*I*d", base, sizeof ll, ll);
+			sfprintf(sh.strbuf, "%#..*I*d", (int)base, sizeof ll, ll);
 		return sh_struse(sh.strbuf);
 	}
 done:

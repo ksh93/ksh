@@ -2099,7 +2099,7 @@ unsigned long kiaentity(Lex_t *lexp,const char *name,ssize_t len,int type,int fi
 		if(!pkind)
 			pkind = '0';
 		if(len>0)
-			sfprintf(kia.file,"%..64d;%c;%.*s;%d;%d;%..64d;%..64d;%c;%zu;%s\n",np->hash,type,len,name,first,last,parent,kia.fscript,pkind,width,attr);
+			sfprintf(kia.file,"%..64d;%c;%.*s;%d;%d;%..64d;%..64d;%c;%zu;%s\n",np->hash,type,(int)len,name,first,last,parent,kia.fscript,pkind,width,attr);
 		else
 			sfprintf(kia.file,"%..64d;%c;%s;%d;%d;%..64d;%..64d;%c;%zu;%s\n",np->hash,type,name,first,last,parent,kia.fscript,pkind,width,attr);
 	}

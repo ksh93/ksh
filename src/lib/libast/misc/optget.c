@@ -1983,7 +1983,7 @@ textout(Sfio_t* sp, char* s, char* conform, ptrdiff_t conformlen, int style, int
 		}
 		if (conform)
 		{
-			sfprintf(sp, "[%-.*s %s] ", conformlen, conform, T(NULL, ID, "conformance"));
+			sfprintf(sp, "[%-.*s %s] ", (int)conformlen, conform, T(NULL, ID, "conformance"));
 			conform = NULL;
 		}
 		if (*hflags & HELP_index)
@@ -3392,7 +3392,7 @@ opthelp(const char* oopts, const char* what)
 							else
 								sfputc(sp_body, '-');
 							if (v)
-								sfprintf(sp_body, " %-.*s", vl, v);
+								sfprintf(sp_body, " %-.*s", (int)vl, v);
 						}
 					}
 					else

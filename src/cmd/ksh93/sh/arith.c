@@ -358,7 +358,7 @@ static Sfdouble_t arith(const char **ptr, struct lval *lvalue, int type, Sfdoubl
 				const struct mathtab *tp;
 				c = **ptr;
 				lvalue->fun = NULL;
-				sfprintf(sh.stk,".sh.math.%.*s%c",fsize,*ptr,0);
+				sfprintf(sh.stk,".sh.math.%.*s%c",(int)fsize,*ptr,0);
 				stkseek(sh.stk,off);
 				if(np=nv_search(stkptr(sh.stk,off),sh.fun_tree,0))
 				{
