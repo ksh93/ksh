@@ -1110,6 +1110,17 @@ got=$(
 )
 [[ $got == 'test' ]] || err_exit "File descriptor is unexpectedly closed after exec in shared-state command substitution" \
 	"(expected 'test', got $(printf %q "$got"))"
+got=$(
+	before=${.sh.pid}
+	{ :; } 9>&-
+	{ :; } 8<&-
+	print -r -- "$before ${.sh.pid}"
+)
+pid1=${got% *}
+pid2=${got#* }
+[[ $pid1 == "$pid2" ]] || err_exit "closing a file descriptor in a compound command causes a fork" \
+	"(expected same .sh.pid, got '$pid1' and '$pid2')"
+unset pid1 pid2
 
 # ======
 # Test positional parameters in filescan loop
