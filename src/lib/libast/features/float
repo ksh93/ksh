@@ -33,7 +33,25 @@ lib	ldexpl -lm note{ does ldexpl(3) compile and link }end link{
 			return !(f > 0.0);
 		}
 	}end
-npt	frexpl,ldexpl
+lib	fmodl -lm note{ does fmodl(3) compile and link }end link{
+		#include <stdlib.h>
+		#include <math.h>
+		int main(void)
+		{
+			long double f = fmodl(123.456789 + (long double)(rand()), 7.0L);
+			return !(f >= 0.0L && f < 7.0L);
+		}
+	}end
+lib	truncl -lm note{ does truncl(3) compile and link }end link{
+		#include <stdlib.h>
+		#include <math.h>
+		int main(void)
+		{
+			long double f = truncl(123.456789 + (long double)(rand()));
+			return !(f >= 123.0L && f <= 124.0L);
+		}
+	}end
+npt	frexpl,ldexpl,fmodl,truncl math.h
 lib	fpclassify -lm note{ does fpclassify(3) compile and link }end link{
 		#include <sys/types.h>
 		#include <sys/stat.h>
@@ -57,6 +75,14 @@ lib	isnan -lm note{ does isnan(3) compile and link }end link{
 		#include <unistd.h>
 		#include <math.h>
 		int main(void) { return isnan(2.0 * ((double)(rand()))); }
+	}end
+lib	isfinite -lm note{ does isfinite(3) compile and link }end link{
+		#include <sys/types.h>
+		#include <sys/stat.h>
+		#include <stdlib.h>
+		#include <unistd.h>
+		#include <math.h>
+		int main(void) { return !isfinite(2.0 * ((double)(rand()))); }
 	}end
 lib	signbit -lm note{ does signbit(3) compile and link }end link{
 		#include <sys/types.h>
@@ -918,6 +944,18 @@ tst	- note{ missing floating point limits }end output{
 	#if !_lib_ldexpl || _npt_ldexpl
 		printf("extern long double	ldexpl(long double, int);\n");
 	#endif
+	#if !_lib_fmodl
+		printf("#undef	fmodl\n");
+		printf("extern long double	fmodl(long double, long double);\n");
+	#elif _npt_fmodl
+		printf("extern long double	fmodl(long double, long double);\n");
+	#endif
+	#if !_lib_truncl
+		printf("#undef	truncl\n");
+		printf("extern long double	truncl(long double);\n");
+	#elif _npt_truncl
+		printf("extern long double	truncl(long double);\n");
+	#endif
 
 	/* for old systems with C99 compilers but pre-C99 system headers, e.g. Solaris 9... */
 	#ifndef INFINITY
@@ -937,6 +975,12 @@ tst	- note{ missing floating point limits }end output{
 	#else
 	#error "Neither isnan/isinf nor fpclassify available"
 	#endif
+	#endif
+
+	/* make sure we have isfinite */
+	#if !_lib_isfinite
+		printf("#undef	isfinite\n");
+		printf("#define isfinite(n)	(!isnan(n) && !isinf(n))\n");
 	#endif
 
 		return 0;
