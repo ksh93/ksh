@@ -344,7 +344,7 @@ pathtemp(char* buf, size_t len, const char* dir, const char* pfx, int* fdp)
 			tvgettime(&tv);
 		tmp.key = tmp.rng * key + tv.tv_nsec;
 		sfsprintf(keybuf, sizeof(keybuf), "%07.7.32I*u%07.7.32I*u", sizeof(key), key, sizeof(tmp.key), tmp.key);
-		sfsprintf(s, len, "%-.*s%s%-.*s", l, keybuf, z ? "." : "", r, keybuf + sizeof(keybuf) / 2);
+		sfsprintf(s, len, "%-.*s%s%-.*s", (int)l, keybuf, z ? "." : "", (int)r, keybuf + sizeof(keybuf) / 2);
 		if (fdp)
 		{
 			if ((n = open(b, O_CREAT|O_RDWR|O_EXCL|O_TEMPORARY, tmp.mode)) >= 0)

@@ -25,7 +25,7 @@
  */
 
 static const char usage[] =
-"[-?\n@(#)$Id: join (ksh 93u+m) 2026-10-22 $\n]"
+"[-?\n@(#)$Id: join (ksh 93u+m) 2026-12-24 $\n]"
 "[--catalog?" ERROR_CATALOG "]"
 "[+NAME?join - relational database operator]"
 "[+DESCRIPTION?\bjoin\b performs an \aequality join\a on the files \afile1\a "
@@ -673,7 +673,7 @@ outrec(Join_t* jp, ptrdiff_t mode)
 }
 
 #if DEBUG_TRACE
-#define outrec(p,n)	(sfprintf(sfstdout, "[R#%d,%d,%lld,%lld:%-.*s{%d}:%-.*s{%d}]", __LINE__, i1=n, lo, hi, jp->file[0].fieldlen, cp1, jp->file[0].hit, jp->file[1].fieldlen, cp2, jp->file[1].hit), outrec(p, i1))
+#define outrec(p,n)	(sfprintf(sfstdout, "[R#%d,%d,%lld,%lld:%-.*s{%d}:%-.*s{%d}]", __LINE__, i1=n, lo, hi, (int)jp->file[0].fieldlen, cp1, jp->file[0].hit, (int)jp->file[1].fieldlen, cp2, jp->file[1].hit), outrec(p, i1))
 #endif
 
 static int
