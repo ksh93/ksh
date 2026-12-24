@@ -144,6 +144,22 @@ got=$(HISTFILE=$histfile; fc -l -N 5 2>&1)
 [[ $got == *first_session_cmd* ]] \
 	|| err_exit "history entry from prior session not visible after reopen (got $(printf %q "$got"))"
 
+# Large -N arguments must not be truncated to int
+histfile=$tmp/hist_bigN
+(
+	HISTFILE=$histfile
+	print -s "bigN_alpha"
+	print -s "bigN_bravo"
+	print -s "bigN_charlie"
+)
+for n in 4294967295 4294967296
+do	got=$(HISTFILE=$histfile; fc -l -N "$n" 2>&1)
+	for word in bigN_alpha bigN_bravo bigN_charlie
+	do	[[ $got == *"$word"* ]] || err_exit "fc -l -N $n missing $word (got $(printf %q "$got"))"
+	done
+done
+unset histfile got n word
+
 # Concurrent writes to the same HISTFILE
 # note: n_sessions * n_lines should be < 16384
 histfile=$tmp/hist_concurrent

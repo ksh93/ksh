@@ -17,6 +17,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - The stty built-in now accepts control characters with the high bit set
   (such as $'\xff') instead of treating them as disabled.
 
+- The fc -l -N and hist -N options no longer truncate large numeric
+  arguments, which could cause them to select an incorrect history range
+  or report an invalid range. Bug introduced on 2026-04-02.
+
 2026-12-23:
 
 - Fixed multiple precision and undefined behaviour problems in ksh's

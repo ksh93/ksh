@@ -43,6 +43,7 @@ int	b_hist(int argc,char *argv[], Shbltin_t *context)
 	History_t *hp;
 	char *arg;
 	int flag,fdo;
+	intmax_t num;
 	Sfio_t *outfile;
 	char *fname;
 	int range[2], incr, index2, indx= -1;
@@ -86,8 +87,13 @@ int	b_hist(int argc,char *argv[], Shbltin_t *context)
 	    case 'N':
 		if(indx<=0)
 		{
-			if((flag = hist_max(hp) - (int)opt_info.num-1) < 0)
+			num = opt_info.number;
+			if(num >= hist_max(hp))
 				flag = 1;
+			else if(num < (intmax_t)hist_max(hp) - INT_MAX - 1)
+				flag = INT_MAX;
+			else
+				flag = (int)((intmax_t)hist_max(hp) - num - 1);
 			range[++indx] = flag;
 			break;
 		}
