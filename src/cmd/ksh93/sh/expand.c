@@ -255,6 +255,7 @@ ssize_t path_generate(struct argnod *todo, struct argnod **arghead, int musttrim
 	struct argnod *apin;
 	char *pat = NULL, *rescan;
 	char *format = "%d";
+	int format_flags = 0;
 	char comma, range=0;
 	ssize_t first = 0, last = 0, incr = 0, count = 0;
 	char tmp[32], end[1];
@@ -314,12 +315,16 @@ again:
 									case 'x':
 									case 'X':
 										format = endc;
+										format_flags = fmt.flags;
 										endc = fmt.form;
 										break;
 									}
 							}
 							else
+							{
 								format = "%d";
+								format_flags = 0;
+							}
 							if(*endc=='}')
 							{
 								cp = endc+1;
@@ -410,7 +415,17 @@ endloop1:
 			else
 			{
 				*(rescan - 1) = 0;
-				sfsprintf(pat=tmp,sizeof(tmp),format,first);
+				if(format_flags & SFFMT_LONG)
+					sfsprintf(tmp,sizeof(tmp),format,(long)first);
+				else if(format_flags & SFFMT_TFLAG)
+					sfsprintf(tmp,sizeof(tmp),format,(ptrdiff_t)first);
+				else if(format_flags & SFFMT_ZFLAG)
+					sfsprintf(tmp,sizeof(tmp),format,(size_t)first);
+				else if(format_flags & (SFFMT_JFLAG|SFFMT_IFLAG))
+					sfsprintf(tmp,sizeof(tmp),format,(Sflong_t)first);
+				else
+					sfsprintf(tmp,sizeof(tmp),format,(int)first);
+				pat = tmp;
 				*(rescan - 1) = '}';
 				*(cp = end) = 0;
 			}
