@@ -108,12 +108,23 @@ static unsigned arg_extra = _arg_extrabytes;
  * For some reason, DragonFly BSD returns EFAULT instead of E2BIG or
  * ENAMETOOLONG from execve(2) for oversized argument lists or overlong
  * path names.
+ *
+ * On Android, execve(2) returns ENOENT instead of ENAMETOOLONG for an
+ * overlong path name component, while stat(2) correctly returns
+ * ENAMETOOLONG, so use stat(2) to distinguish the two.
  */
 static inline int exec_errno(const char *path, int err)
 {
 #if __DragonFly__
 	if(err == EFAULT)
 		err = strlen(path) >= PATH_MAX ? ENAMETOOLONG : E2BIG;
+#elif __ANDROID_API__
+	if(err == ENOENT)
+	{
+		struct stat statb;
+		if(stat(path,&statb) < 0 && errno == ENAMETOOLONG)
+			err = ENAMETOOLONG;
+	}
 #else
 	NOT_USED(path);
 #endif

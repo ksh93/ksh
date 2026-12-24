@@ -179,8 +179,8 @@ make install virtual
 				prev FEATURE/fs%{N}
 			done
 			exec - {
-			exec - sed -n -e '2,3p' -e 's|fs1|fs|g' FEATURE/fs1
-			exec - for n in 1 2 3 4 5; do sed -e '2,3d' -e '$d' FEATURE/fs$n; done
+			exec - sed -n -e '1,3p' FEATURE/fs1 | sed -e 's|features/fs1|features/fs|' -e 's|_def_fs1_|_def_fs_|g'
+			exec - for n in 1 2 3 4 5; do sed -e '1,3d' -e '$d' FEATURE/fs$n; done
 			exec - echo '#endif'
 			exec - } > %{@}.new
 			exec - mv -f %{@}.new %{@}

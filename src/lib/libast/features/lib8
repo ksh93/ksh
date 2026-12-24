@@ -274,6 +274,11 @@ std	strtol note{ stuck with standard strtol }end nostatic{
 	int main(void) { printf(""); return (atol("1") + strtol("1",NULL,0)) != 0; }
 }end
 
+# These probes are also in parts 3 and 6, but each part is a separate iffe
+# invocation, so they must be repeated here for the output test below.
+lib	clone,spawn
+mem	inheritance.pgroup spawn.h
+
 tst	- output{
 	int
 	main(void)
