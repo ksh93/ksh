@@ -1745,22 +1745,6 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			int 		jmpval, simple = (t->fork.forktre->tre.tretyp&COMMSK)==TCOM;
 			char		waitall = 0;
 			struct checkpt *buffp = stkalloc(sh.stk,sizeof(struct checkpt));
-			if(sh.subshell && !sh.subshare)
-			{
-				/* Subshell forking workaround for:
-				 * https://github.com/ksh93/ksh/issues/161 (check each redirection for >&- or <&-)
-				 * TODO: find the elusive real fix */
-				struct ionod *i;
-				for (i = t->fork.forkio; i; i = i->ionxt)
-				{
-					unsigned f = i->iofile;
-					if ((f & (unsigned)~(IOUFD|IOPUT))==(IOMOV|IORAW) && !strcmp(i->ioname,"-"))
-					{
-						sh_subfork();
-						break;
-					}
-				}
-			}
 			sh_pushcontext(buffp,SH_JMPIO);
 			if(type&FPIN)
 			{

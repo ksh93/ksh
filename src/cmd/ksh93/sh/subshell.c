@@ -87,6 +87,7 @@ static struct subshell
 	int		tmpfd;		/* saved tmp file descriptor */
 	int		pipefd;		/* read fd if pipe is created */
 	int		fdsaved;	/* bit mask for saved file descriptors */
+	int		topfd;		/* sh.topfd at subshell entry */
 	int		sig;		/* signal for $$ */
 	pid_t		bckpid;
 	pid_t		cpid;
@@ -1743,6 +1744,14 @@ int sh_subsavefd(int fd)
 	return old;
 }
 
+/*
+ * Return sh.topfd as it was at the entry of the current subshell.
+ */
+int sh_subtopfd(void)
+{
+	return subshell_data ? subshell_data->topfd : 0;
+}
+
 void sh_subjobcheck(pid_t pid)
 {
 	struct subshell *sp = subshell_data;
@@ -1851,6 +1860,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	sp->subshare = sh.subshare;
 	sp->comsub = sh.comsub;
 	sp->pwdfd = -1;	/* pwdfd should not be initialized to stdin */
+	sp->topfd = sh.topfd;
 	sh_sigcheck();
 	/* arm critical signal region */
 	sh.sigcritical |= SH_SIGDEFER;

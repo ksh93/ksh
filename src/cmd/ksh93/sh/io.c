@@ -385,6 +385,19 @@ static size_t		filemapsize;
 
 #define PSEUDOFD	(SHRT_MAX)
 
+/*
+ * Return nonzero if file descriptor <fd> has a local (non-subshell)
+ * redirection save entry in the current subshell.
+ */
+static int io_localsaved(int fd)
+{
+	int i;
+	for(i = sh.topfd - 1; i >= sh_subtopfd(); i--)
+		if(filemap[i].orig_fd == fd && !filemap[i].subshell)
+			return 1;
+	return 0;
+}
+
 /* ======== input output and file copying ======== */
 
 int  sh_iovalidfd(int fd)
@@ -1939,7 +1952,7 @@ int	sh_redirect(struct ionod *iop, int flag)
 					}
 					sh_iosave(fn,indx,tname?fname:(trunc?Empty:NULL));
 				}
-				else if(sh_subsavefd(fn))
+				else if(!io_localsaved(fn) && sh_subsavefd(fn))
 				{
 					if(fd==fn)
 					{

@@ -142,6 +142,7 @@ extern void		sh_subclearref(Namval_t*);
 extern int		sh_issavednew(Namval_t*);
 extern int		sh_issavednewarray(Namval_t*);
 extern int		sh_subsavefd(int);
+extern int		sh_subtopfd(void);
 extern void		sh_subtmpfile(void);
 extern int		sh_is_subtmpfile(const char*);
 extern int		sh_comsubpiperead(int);
