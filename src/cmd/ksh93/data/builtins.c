@@ -1412,7 +1412,7 @@ const char sh_optprintf[] =
 ;
 
 const char sh_optpwd[] =
-"[-1c?\n@(#)$Id: pwd (AT&T Research) 1999-06-07 $\n]"
+"[-1c?\n@(#)$Id: pwd (ksh 93u+m) 2026-12-25 $\n]"
 "[--catalog?" SH_DICT "]"
 "[+NAME?pwd - write working directory name]"
 "[+DESCRIPTION?\bpwd\b writes an absolute pathname of the current working "

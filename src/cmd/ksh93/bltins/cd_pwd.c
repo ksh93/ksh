@@ -375,6 +375,13 @@ int	b_pwd(int argc, char *argv[],Shbltin_t *context)
 		cp = strcpy(stkseek(sh.stk,(ptrdiff_t)strlen(cp)+PATH_MAX),cp);
 		pathcanon(cp,PATH_PHYSICAL);
 	}
-	sfputr(sfstdout,cp,'\n');
+	if(sfputr(sfstdout,cp,'\n') < 0 || sfsync(sfstdout) < 0)
+	{
+		int saverrno = errno;
+		sfpurge(sfstdout);	/* discard buffered output so it cannot leak into a reused fd 1 */
+		errno = saverrno ? saverrno : EBADF;
+		errormsg(SH_DICT,ERROR_system(0),e_badwrite,sffileno(sfstdout));
+		return 1;
+	}
 	return 0;
 }
