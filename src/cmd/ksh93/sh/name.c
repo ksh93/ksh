@@ -3968,7 +3968,11 @@ void nv_unref(Namval_t *np)
 	if(Refdict)
 		dtremove(Refdict,nrp);
 	free(nrp);
-	np->nvalue = sh_strdup(nv_name(nq));
+	/*
+	 * When removing the nameref attribute, the value of the resulting normal variable becomes
+	 * a copy of the target variable name, unless we're reinitialising a fork of the shell.
+	 */
+	np->nvalue = sh_isstate(SH_INIT) ? NULL : sh_strdup(nv_name(nq));
 	nv_optimize_clear(nq);
 }
 

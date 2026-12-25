@@ -11,6 +11,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   such as within backtick command substitutions and 'eval'. Additionally, an
   alias value ending in a backslash no longer gains a trailing space.
 
+- Fixed a memory leak when the shell reinitialises to execute a script
+  without a #! path while $_ is a nameref.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that

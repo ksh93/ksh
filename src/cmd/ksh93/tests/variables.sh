@@ -1880,6 +1880,19 @@ chmod +x unset_execute_test
 [[ e=$? -eq 0 ]] || err_exit "unset_execute_test crashes (got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"))"
 eval "$errors"
 
+# $_ as a nameref must not crash or leak when the shell reinitialises to
+# execute a script without a #! path (see sh_reinit() in init.c)
+cat > reinit_nameref_test <<'EOF'
+print script-ok
+EOF
+chmod +x reinit_nameref_test
+got=$("$SHELL" -c 'typeset -n _=target; target=hello; ./reinit_nameref_test' 2>&1); e=$?
+rm -f reinit_nameref_test
+exp='script-ok'
+[[ e -eq 0 && $got == "$exp" ]] || err_exit 'nameref $_ on executing a script without a #! path' \
+	"(expected status 0 and output $(printf %q "$exp")," \
+	"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and output $(printf %q "$got"))"
+
 # ======
 # A subshell that redefines a discipline function on a variable must not take
 # the parent's own definition of it along when the subshell exits.
