@@ -22,6 +22,11 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   function leaving an empty array behind instead of removing the variable.
   This bug also made ${#array[@]} report one element too many in that case.
 
+- The 'pwd' built-in now detects a failed write to standard output, such as
+  when standard output is closed or points to a disk that is full, and
+  returns returns a nonzero exit status in that case. On ksh 93u+m/1.1, it
+  also reports 'pwd: write to <fd> failed [<reason>]'.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that

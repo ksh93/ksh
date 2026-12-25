@@ -1014,7 +1014,7 @@ if ((can_close_stdout)); then
 exp='1'
 [[ $(<file) == "$exp" ]] || err_exit "ksh misbehaves when stdout is closed (1)" \
 	"(expected $(printf %q "$exp"), got $(printf %q "$(<file)"))"
-exp='0'
+exp='1'
 [[ $(<stderr) == "$exp" ]] || err_exit "ksh misbehaves when stdout is closed (2)" \
 	"(expected $(printf %q "$exp"), got $(printf %q "$(<stderr)"))"
 for cmd in echo print printf
