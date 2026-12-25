@@ -1723,7 +1723,7 @@ void sh_reinit(void)
 	for(np = dtfirst(sh.var_tree); np; np = npnext)
 	{
 		npnext = (Namval_t*)dtnext(sh.var_tree,np);
-		if(np==L_ARGNOD || np==DOTSHNOD)	/* TODO: unset L_ARGNOD without crashing */
+		if(np==DOTSHNOD)
 			continue;
 		if(nv_isref(np))
 			nv_unref(np);
