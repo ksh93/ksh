@@ -7,6 +7,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed 'set -b' a.k.a. 'set --notify' occasionally losing a job
   notification when several jobs terminated at the same time.
 
+- Fixed a memory leak when an alias is expanded at the very end of the input,
+  such as within backtick command substitutions and 'eval'. Additionally, an
+  alias value ending in a backslash no longer gains a trailing space.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that

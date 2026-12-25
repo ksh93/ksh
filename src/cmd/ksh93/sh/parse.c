@@ -475,6 +475,9 @@ void	*sh_parse(Sfio_t *iop, int flag)
 		if(sp)
 			sfclose(sp);
 	}
+	/* close the fallback stream of any completed alias expansion */
+	if(lexp->aliasbase && !sfreserve(lexp->aliasbase,0,-1))
+		sh_closealiasbase(lexp);
 	sh.nextprompt = sav_prompt;
 	if(flag&SH_NL)
 	{
@@ -525,6 +528,8 @@ Shnode_t *sh_dolparen(Lex_t* lp)
 		cp = fcseek(0);
 		fcclose();
 		fcsopen(cp);
+		if(lp->aliasbase == sp)
+			lp->aliasbase = NULL;
 		sfclose(sp);
 		if(fun_iop==sp)
 			fun_iop = NULL;

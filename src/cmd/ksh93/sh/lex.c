@@ -208,6 +208,20 @@ static int lexfill(Lex_t *lp)
 }
 
 /*
+ * Close the fallback stream created by setupalias() when there was
+ * no current input stream, and clear the record of it in <lp>.
+ */
+void sh_closealiasbase(Lex_t *lp)
+{
+	if(lp && lp->aliasbase)
+	{
+		Sfio_t *sp = lp->aliasbase;
+		lp->aliasbase = NULL;
+		sfclose(sp);
+	}
+}
+
+/*
  * mode=1 for reinitialization
  */
 Lex_t *sh_lexopen(Lex_t *lp, int mode)
@@ -219,6 +233,7 @@ Lex_t *sh_lexopen(Lex_t *lp, int mode)
 	else
 	{	/* full reset: everything except LINENO */
 		int lastline = lp->lastline, inlineno = lp->inlineno, firstline = lp->firstline;
+		sh_closealiasbase(lp);
 		/*
 		 * Free pending nested here-document nodes. These are temporary
 		 * lexer allocations that here_copy() normally frees; they may
@@ -2549,7 +2564,7 @@ static void setupalias(Lex_t *lp, const char *string,Namval_t *np)
 		}
 #endif /* SHOPT_KIA */
 		if((ap->nextc=fcget())==0)
-			ap->nextc = ' ';
+			ap->nextc = '\n';	/* at EOF, fabricate a newline to terminate the alias */
 	}
 	else
 		ap->nextc = 0;
@@ -2563,7 +2578,11 @@ static void setupalias(Lex_t *lp, const char *string,Namval_t *np)
 	sfdisc(iop, &ap->disc);
 	lp->lexd.nocopy++;
 	if(!(base=fcfile()))
+	{
 		base = sfopen(NULL,fcseek(0),"s");
+		sh_closealiasbase(lp);
+		lp->aliasbase = base;
+	}
 	fcclose();
 	sfstack(base,iop);
 	fcfopen(base);

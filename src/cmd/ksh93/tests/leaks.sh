@@ -438,6 +438,15 @@ DO
 DONE
 unalias ls
 
+# case2b: Alias at the very end of the input (at EOF, with no following
+# delimiter) in eval; this used to leak a stream per iteration
+TEST	title='alias at end of eval string'
+	alias ls='true -ltr'
+DO
+	eval 'ls'
+DONE
+unalias ls
+
 # case3: Function call via autoload
 TEST	title='function call via autoload in command substitution'
 	cat >$tmp/func1 <<-\EOF
