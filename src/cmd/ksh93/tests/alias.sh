@@ -122,7 +122,7 @@ two=2
 noalias: alias not found
 ls=$(whence -p ls)
 alias -t ls"
-alias_script=$tmp/alias_script.sh
+alias_script=alias_script.sh
 cat > "$alias_script" << EOF
 unalias -a
 alias foo='bar('
@@ -352,21 +352,21 @@ unalias x y a
 # alias expanded to a compound command. Run each case in a child shell
 # so that a parse error there fails only this test instead of aborting
 # the whole test script.
-cat >"$tmp/nlfunc.sh" <<-'EOF'
+cat >nlfunc.sh <<-'EOF'
 	alias _nltest=$'\nfunction _nltest_f { _nltest_result=ok; }\n_nltest_f'
 	_nltest
 	print -r -- "$_nltest_result"
 EOF
-got=$("$SHELL" "$tmp/nlfunc.sh" 2>&1); e=$?
+got=$("$SHELL" nlfunc.sh 2>&1); e=$?
 [[ e -eq 0 && $got == ok ]] || err_exit 'leading-newline alias expanding to a function definition failed' \
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
 
-cat >"$tmp/nlgrp.sh" <<-'EOF'
+cat >nlgrp.sh <<-'EOF'
 	alias _nlgrp=$'\n{ _nlgrp_result=ok; }'
 	_nlgrp
 	print -r -- "$_nlgrp_result"
 EOF
-got=$("$SHELL" "$tmp/nlgrp.sh" 2>&1); e=$?
+got=$("$SHELL" nlgrp.sh 2>&1); e=$?
 [[ e -eq 0 && $got == ok ]] || err_exit 'leading-newline alias expanding to a command group failed' \
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
 
@@ -374,7 +374,7 @@ got=$("$SHELL" "$tmp/nlgrp.sh" 2>&1); e=$?
 # of the function stack it was copied onto: enclosure-style aliases whose
 # closing text ends with a command after the compound close used to read
 # freed stack memory on the next parse.
-cat >"$tmp/enc.sh" <<-'EOF'
+cat >enc.sh <<-'EOF'
 	alias _enc_setup=$'\n(\nfunction _enc_f {'
 	alias _enc_teardown=$'\n}\n_enc_f\n)\n_enc_done=ok'
 	_enc_setup
@@ -382,7 +382,7 @@ cat >"$tmp/enc.sh" <<-'EOF'
 	_enc_teardown
 	print -r -- "$_enc_done"
 EOF
-got=$("$SHELL" "$tmp/enc.sh" 2>&1); e=$?
+got=$("$SHELL" enc.sh 2>&1); e=$?
 [[ e -eq 0 && $got == ok ]] || err_exit 'alias text after a compound command was lost or corrupted' \
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
 
@@ -396,6 +396,36 @@ got=$(eval 'eofbs')
 unalias eofbs
 [[ $got == "$exp" ]] || err_exit 'alias at EOF with trailing backslash' \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
+# A nested alias whose outer value ends in a blank must not read freed
+# memory when checking whether the next word can be an alias (see
+# alias_exceptf() in lex.c). Run each case in a child shell so that a
+# sanitizer abort there fails only this test instead of aborting the
+# whole test script.
+cat >nestedblank.sh <<-'EOF'
+	alias inner='true -ltr'
+	alias sp='inner '
+	for ((i=0; i<3; i++))
+	do	eval 'a=`sp`'
+	done
+	print done
+EOF
+got=$("$SHELL" nestedblank.sh 2>&1); e=$?
+[[ e -eq 0 && $got == done ]] || err_exit 'nested blank-ending alias in backtick substitution failed' \
+	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
+
+# The word after a nested blank-ending alias expansion must still be
+# alias-checked, because the outer alias value ends in a blank.
+cat >nestedchain.sh <<-'EOF'
+	alias inner='echo'
+	alias sp='inner '
+	alias nxt='hi'
+	sp nxt
+EOF
+got=$("$SHELL" nestedchain.sh 2>&1); e=$?
+[[ e -eq 0 && $got == hi ]] || err_exit 'alias chaining after nested blank-ending alias failed' \
+	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
 
 # ======
 END_TESTS

@@ -14,6 +14,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed a memory leak when the shell reinitialises to execute a script
   without a #! path while $_ is a nameref.
 
+- Fixed a crash that could occur when a nested alias ending in a blank was
+  expanded, such as an alias 'sp' defined as 'inner ' with 'inner' also an
+  alias, used in a backtick command substitution.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that

@@ -2531,8 +2531,8 @@ static int alias_exceptf(Sfio_t *iop,int type,void *data, Sfdisc_t *handle)
 	if(ap->nextc)
 	{
 		/* if last character is a blank, then next word can be an alias */
-		int c = fcpeek(-1);
-		if(isblank(c))
+		size_t len = strlen(ap->string);
+		if(len && isblank((unsigned char)ap->string[len-1]))
 			lp->aliasok = 1;
 		*ap->buf = (char)ap->nextc;
 		ap->nextc = 0;
