@@ -681,5 +681,26 @@ e=$?
 exp=OK
 [[ e -eq 0 && $got == "$exp" ]] || err_exit 'concurrent background here-documents are corrupted' \
 	"(expected status 0 and $(printf %q "$exp"), got status $e and $(printf %q "$got"))"
+
+# ======
+# Double free when copying an unterminated here-doc nested in $(...)
+# inside a function fails: here_copy() frees the nested node, and the
+# syntax-error reset then freed it again from the pending list. The
+# nested terminator is tab-indented without <<-, so it is never
+# recognised. Native detection is heap-dependent, so repeat the run.
+printf '%s' $'set -x\ncheck()\n{\n\tgot=$(cat <<EOFINNER\n\t\tbody\n\t\tEOFINNER\n\t)\n}\nprint done\n' \
+	>"$tmp/badheredoc.sh"
+for ((i=0; i<30; i++))
+do	got=$("$SHELL" "$tmp/badheredoc.sh" 2>&1)
+	e=$?
+	if	[[ e -ne 3 || $got != *'syntax error'*'unmatched'* ]]
+	then	err_exit "unterminated nested here-document in function" \
+			"(iteration $i: expected status 3 and a syntax error," \
+			"got status $e$( ((e>128)) && print -n /SIG && kill -l "$e") and $(printf %q "$got"))"
+		break
+	fi
+done
+unset i
+
 # ======
 END_TESTS
