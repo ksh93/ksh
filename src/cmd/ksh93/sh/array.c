@@ -1375,8 +1375,8 @@ static struct index_array *array_grow(Namval_t *np, struct index_array *arp,ssiz
 				array_setbit(ap->bits,0,ARRAY_NOFREE);
 			nv_offattr(np,NV_NOFREE);
 		}
-		else if(nv_isattr(np,NV_INTEGER) && !nv_isnull(np))
-			i++;
+		else if(nv_isattr(np,NV_INTEGER) && !nv_isnull(np) && maxi>0)
+			i++;	/* for subscript 0, nv_putsub() counts the element itself */
 		ap->header.nelem = (int)i;
 		ap->header.flags = flags;
 		ap->header.hdr.disc = &array_disc;
