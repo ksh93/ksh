@@ -458,10 +458,12 @@ int sh_lex(Lex_t* lp)
 				/* check for here-document */
 				if(lp->heredoc)
 				{
+					struct ionod *heredoc = lp->heredoc;
+					lp->heredoc = NULL;	/* here_copy() consumes (and frees) the list */
 					if(!lp->lexd.dolparen)
 						lp->lexd.nocopy++;
 					c = sh.inlineno;
-					if(here_copy(lp,lp->heredoc)<=0 && lp->lasttok)
+					if(here_copy(lp,heredoc) <= 0 && lp->lasttok)
 					{
 						lp->lasttok = IODOCSYM;
 						lp->token = EOFSYM;
@@ -470,7 +472,6 @@ int sh_lex(Lex_t* lp)
 					}
 					if(!lp->lexd.dolparen)
 						lp->lexd.nocopy--;
-					lp->heredoc = NULL;
 				}
 				lp->lex.reservok = !lp->lex.intest;
 				lp->lex.skipword = 0;

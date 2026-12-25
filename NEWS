@@ -8,6 +8,9 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   or replaced by other input) when background jobs used here-documents while
   the parent shell was also processing here-documents.
 
+- Fixed a double free when an unterminated here-document nested in a
+  command substitution caused a syntax error. Bug introduced on 2026-12-13.
+
 - Fixed 'set -b' a.k.a. 'set --notify' occasionally losing a job
   notification when several jobs terminated at the same time.
 
