@@ -578,8 +578,19 @@ static void ed_nputchar(Edit_t *ep, int n, int c)
 static void flush_notifybuf(void)
 {
 	char *cp;
-	if(sh.notifybuf && (cp = sh_struse(sh.notifybuf)) && *cp)
+	Sfio_t *sp = sh.notifybuf;
+
+	if(!sp)
+		return;
+	/*
+	 * Detach the buffer before printing it: a SIGCHLD handler appending
+	 * a new notification must not overwrite the text being printed here;
+	 * it will create a fresh buffer instead.
+	 */
+	sh.notifybuf = NULL;
+	if((cp = sh_struse(sp)) && *cp)
 		sfputr(sfstderr, cp, -1);
+	sfclose(sp);
 }
 
 /*
@@ -678,6 +689,12 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 		}
 	skipwinch:
 #endif /* SHOPT_ESH || SHOPT_VSH */
+		if(sh.winch && sh.notifybuf && sftell(sh.notifybuf))
+		{
+			/* A notification arrived while flushing/redrawing above: loop back to show it now. */
+			errno = EINTR;
+			continue;
+		}
 		sh.winch = 0;
 		/* an interrupt that should be ignored */
 		errno = 0;

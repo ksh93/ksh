@@ -2,6 +2,11 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-25:
+
+- Fixed 'set -b' a.k.a. 'set --notify' occasionally losing a job
+  notification when several jobs terminated at the same time.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that
