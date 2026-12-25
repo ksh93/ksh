@@ -2654,7 +2654,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 }
 
 /*
- * Public API function: run the command given by by the argument list argv,
+ * Public API function: run the command given by the argument list argv,
  * containing argn elements. If argv[0] does not contain a /, check for a
  * built-in or function before performing a path search.
  */

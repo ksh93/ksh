@@ -98,7 +98,7 @@ false
 [[ $(.x.runxrun) ==  'xfun local bar' ]] || err_exit 'namespace function on FPATH failed'
 
 # ======
-# Namespace variables should retain their exoprt attribute, even
+# Namespace variables should retain their export attribute, even
 # though they are not actually exported outside the namespace block.
 set -o allexport
 namespace foo_nam

@@ -960,7 +960,7 @@ make install virtual
 
 	note *
 	note * All C source files that include preprocessor checks
-	note * for SHOPT_DYMAMIC must go in the virtual rule below.
+	note * for SHOPT_DYNAMIC must go in the virtual rule below.
 	note *
 
 	make c_sources_shopt_dynamic virtual

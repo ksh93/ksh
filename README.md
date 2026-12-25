@@ -204,7 +204,7 @@ the `dyn` subdirectory, or export `AST_NO_DYLIB=y` before building to prevent
 it from being created in the first place.
 
 An additional install prefix directory path can be passed in `DESTDIR`, which
-can be either passed as an environment variable or specified on the comannd
+can be either passed as an environment variable or specified on the command
 line as an extra assignment-like argument. The value of `DESTDIR` will be
 prefixed to the path of every destination file when installing it, but not
 when configuring the install root directory in the installed files (as may be

@@ -196,7 +196,7 @@ newline (if any) is discarded.
 This allows easy processing of one or more pathnames using shell commands
 that take arguments, such as `basename`(1) or `printf`(1), or shell loops.
 For example, if the value of `SRC` is `/dir/path/foo.c`, then
-`%{SRC@basenanme -- "$1" .c}.o` yields `foo.o`
+`%{SRC@basename -- "$1" .c}.o` yields `foo.o`
 (any subsequent fields would be discarded in this case).
 
 ### Automatic variables ###

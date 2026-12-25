@@ -1184,7 +1184,7 @@ unset s got exp
 # ======
 # PnW   An ISO 8601 duration specifying n weeks.
 # Sleep for 0 weeks
-sleep P0W || err_exit "sleep does not recocgnize PnW"
+sleep P0W || err_exit "sleep does not recognise PnW"
 
 # ======
 # pnYnMnDTnHnMnS

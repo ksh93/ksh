@@ -49,7 +49,7 @@ SETUP_TESTS
 #     expression (ERE) with additional processing of C-style escapes.
 #   * Read back (r) *all* the typed command lines after each write (w) to
 #     avoid synchronisation problems. A partial regex is fine here, it's
-#     just for synching.
+#     just for syncing.
 #	> The command line that is read back is what would be physically
 #	  displayed on the terminal at the end of the write (including the
 #	  preceding prompt); this is relevant when writes move the cursor and

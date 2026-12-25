@@ -703,7 +703,7 @@ DONE
 unset b
 
 # ======
-# Former leaks involving shell discipline functions in combinating with subshells
+# Former leaks involving shell discipline functions in combination with subshells
 
 TEST title='assign to a variable with shell disciplines in a subshell'
 	unset foo

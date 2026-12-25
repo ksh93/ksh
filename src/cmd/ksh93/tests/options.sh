@@ -577,7 +577,7 @@ if [[ -o ?posix ]]; then
 	(set -o posix; set --noposix; [[ -o posix ]]) && err_exit "set --noposix != set +o posix"
 	(set -o posix +o letoctal; [[ -o letoctal ]]) && err_exit "failed to stop posix option from turning on letoctal"
 if((SHOPT_BRACEPAT)); then
-	(set +B; set -o posix -B; [[ -o braceexpand ]]) || err_exit "failed to stop posix option from turning off bracceexpand"
+	(set +B; set -o posix -B; [[ -o braceexpand ]]) || err_exit "failed to stop posix option from turning off braceexpand"
 	(set --posix; [[ -o braceexpand ]]) && err_exit "set --posix fails to disable braceexpand"
 	(set -o posix; [[ -o braceexpand ]]) && err_exit "set -o posix fails to disable braceexpand"
 fi # SHOPT_BRACEPAT

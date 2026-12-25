@@ -115,11 +115,11 @@ unset Line
 # ~(N) no expand glob pattern option
 set -- ~(N)/dev/null
 [[ $# == 1 && $1 == /dev/null ]] || err_exit "~(N)/dev/null not matching /dev/null"
-set -- ~(N)/dev/non_existant_file
+set -- ~(N)/dev/non_existent_file
 [[ $# == 0  ]] || err_exit "~(N)/dev/nonexistent not empty"
-set -- ""~(N)/dev/non_existant_file
+set -- ""~(N)/dev/non_existent_file
 [[ $# == 1  && ! $1 ]] || err_exit '""~(N)/dev/nonexistent not null argument'
-set -- ~(N)/dev/non_existant_file""
+set -- ~(N)/dev/non_existent_file""
 [[ $# == 1  && ! $1 ]] || err_exit '~(N)/dev/nonexistent"" not null argument'
 for i in ~(N)/dev/non_existent_file
 do	err_exit "~(N)/dev/non_existent_file in for loop is $i"
