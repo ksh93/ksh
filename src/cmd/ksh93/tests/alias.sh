@@ -387,4 +387,15 @@ got=$("$SHELL" "$tmp/enc.sh" 2>&1); e=$?
 	"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"), $(printf %q "$got"))"
 
 # ======
+# An alias at the very end of the input must be terminated as if by a
+# newline, so an alias value ending in a backslash does not gain a
+# trailing space (as it would if terminated by a fabricated space).
+exp='wo'
+alias eofbs='print -n wo\'
+got=$(eval 'eofbs')
+unalias eofbs
+[[ $got == "$exp" ]] || err_exit 'alias at EOF with trailing backslash' \
+	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
+
+# ======
 END_TESTS

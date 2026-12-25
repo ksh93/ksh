@@ -2431,7 +2431,6 @@ static void comsubst(Mac_t *mp,Shnode_t* t, char type)
 			}
 			sfputc(stkp,c);
 		}
-		sfputc(stkp,'\n');  /* a=`some_alias` leaked memory, a=`some_alias<LF>` did not! TODO: non-hack fix */
 		stakoff = stktell(stkp);
 		str=stkfreeze(stkp,1);
 		/* disable verbose and don't save in history file */

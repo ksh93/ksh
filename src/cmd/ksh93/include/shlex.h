@@ -87,6 +87,7 @@ typedef struct  _shlex_
 	char		comp_assign;	/* in compound assignment */
 	char		comsub;		/* parsing command substitution */
 	char		noreserv;	/* reserved words not legal */
+	Sfio_t		*aliasbase;	/* fallback stream created by setupalias() at EOF, if any */
 	/* The following two struct members are considered private to lex.c */
 	struct _shlex_pvt_lexdata_  lexd;
 	struct _shlex_pvt_lexstate_  lex;
@@ -165,6 +166,7 @@ typedef struct  _shlex_
 extern int		sh_lex(Lex_t*);
 extern Shnode_t		*sh_dolparen(Lex_t*);
 extern Lex_t		*sh_lexopen(Lex_t*, int);
+extern void		sh_closealiasbase(Lex_t*);
 extern void 		sh_lexskip(Lex_t*,char,int,int);
 extern noreturn void 	sh_syntax(Lex_t*, int) COLD;
 
