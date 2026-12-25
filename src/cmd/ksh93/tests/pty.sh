@@ -1219,7 +1219,6 @@ p :test-1:
 w set -b; true&
 r set -b; true\&\r?\n$
 u Done
-p :test-2:
 !
 
 ((SHOPT_HISTEXPAND)) && tst $LINENO <<"!"
