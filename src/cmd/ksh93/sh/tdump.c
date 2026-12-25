@@ -185,7 +185,7 @@ static ssize_t p_redirect(const struct ionod *iop)
 		{
 			p_string(iop->iodelim);
 			sfputl(outfile,(Sflong_t)iop->iosize);
-			sfseek(sh.heredocs,iop->iooffset,SEEK_SET);
+			sfseek(sh_heredocs_ensure(),iop->iooffset,SEEK_SET);
 			sfmove(sh.heredocs,outfile, iop->iosize,-1);
 		}
 		else

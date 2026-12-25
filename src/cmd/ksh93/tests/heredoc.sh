@@ -620,4 +620,66 @@ exp=$'abc \\\ndef \\\\\nghi \\\\\\\njkl \\\\\\\\\nend'
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======
+# Concurrent background jobs must not corrupt each other's here-documents,
+# nor the parent shell's (the file-backed here-doc stream was shared
+# between processes). Eight background jobs repeatedly materialise the
+# same here-doc while the parent shell keeps parsing further here-docs.
+cat >"$tmp/heredoc_race.sh" <<\EOFRACE
+	for ((d=0; d<40; d++))
+	do	eval 'cat >/dev/null <<-EOFDUMMY
+		dummy line aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+		dummy line bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+		dummy line cccccccccccccccccccccccccccccccccccccccc
+		dummy line dddddddddddddddddddddddddddddddddddddddd
+		dummy line eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+		dummy line ffffffffffffffffffffffffffffffffffffffff
+		dummy line gggggggggggggggggggggggggggggggggggggggg
+		dummy line hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+		EOFDUMMY'
+	done
+	check()
+	{
+		got=$(PATH=/dev/null "$SHELL" 2>&1 <<-\EOFINNER
+		i=0
+		while ((i<3))
+		do	print ok$i; ((i++))
+		done
+		EOFINNER
+		)
+		[[ $got == $'ok0\nok1\nok2' ]] || { print -u2 "corrupt here-document: $(printf %q "$got")"; return 1; }
+	}
+	typeset -a pids
+	for ((b=0; b<8; b++))
+	do	(
+			for ((n=0; n<500; n++))
+			do	check || exit 1
+			done
+		) &
+		pids+=($!)
+	done
+	for ((d=0; d<100; d++))
+	do	eval 'cat >/dev/null <<-EOFDUMMY
+		dummy line aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+		dummy line bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+		dummy line cccccccccccccccccccccccccccccccccccccccc
+		dummy line dddddddddddddddddddddddddddddddddddddddd
+		dummy line eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+		dummy line ffffffffffffffffffffffffffffffffffffffff
+		dummy line gggggggggggggggggggggggggggggggggggggggg
+		dummy line hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+		EOFDUMMY'
+	done
+	errs=0
+	for pid in "${pids[@]}"
+	do	wait "$pid" || ((errs++))
+	done
+	((errs==0)) && print OK
+	exit "$errs"
+EOFRACE
+got=$("$SHELL" "$tmp/heredoc_race.sh" 2>&1)
+e=$?
+exp=OK
+[[ e -eq 0 && $got == "$exp" ]] || err_exit 'concurrent background here-documents are corrupted' \
+	"(expected status 0 and $(printf %q "$exp"), got status $e and $(printf %q "$got"))"
+# ======
 END_TESTS

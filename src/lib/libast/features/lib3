@@ -1,7 +1,7 @@
 # part 3 of the features/lib test list
 ref	-D_def_map_ast=1
 
-lib	opendir,openat,pathconf,pipe2,posix_close
+lib	opendir,openat,pathconf,pipe2,posix_close,pread
 lib	rewinddir,setlocale
 lib	setpgrp,setpgrp2,setreuid,setuid
 lib	socketpair

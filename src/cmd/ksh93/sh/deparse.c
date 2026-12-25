@@ -618,7 +618,7 @@ static void here_body(const struct ionod *iop)
 	if(iop->iofile&IOSTRG)
 		infile = sfnew(NULL,iop->ioname,(size_t)iop->iosize,-1,SFIO_STRING|SFIO_READ);
 	else
-		sfseek(infile=sh.heredocs,iop->iooffset,SEEK_SET);
+		sfseek(infile=sh_heredocs_ensure(),iop->iooffset,SEEK_SET);
 	sfmove(infile,outfile,iop->iosize,-1);
 	if(iop->iofile&IOSTRG)
 		sfclose(infile);

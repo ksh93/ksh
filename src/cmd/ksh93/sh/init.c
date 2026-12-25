@@ -1635,11 +1635,7 @@ void sh_reinit(void)
 #endif
 	sh.options = opt;
 	/* Reset here-document */
-	if(sh.heredocs)
-	{
-		sfclose(sh.heredocs);
-		sh.heredocs = NULL;
-	}
+	sh_heredocs_close();
 	/* Reset arguments */
 	if(sh.arglist)
 		sh_argreset(sh.arglist,NULL);

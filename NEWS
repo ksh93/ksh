@@ -4,6 +4,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-25:
 
+- Fixed here-documents intermittently being corrupted (truncated, emptied,
+  or replaced by other input) when background jobs used here-documents while
+  the parent shell was also processing here-documents.
+
 - Fixed 'set -b' a.k.a. 'set --notify' occasionally losing a job
   notification when several jobs terminated at the same time.
 
