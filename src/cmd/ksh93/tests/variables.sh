@@ -1621,8 +1621,7 @@ unset var1 var2
 [[ $got == one ]] || err_exit ".sh.value not restored after second .get discipline call (got $(printf %q "$got"))"
 
 # ======
-# TODO: this is known to fail with a .get or .getn discipline function
-for disc in set append unset
+for disc in set append unset get getn
 do
 	for type in i F E
 	do

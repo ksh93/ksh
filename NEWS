@@ -18,6 +18,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   expanded, such as an alias 'sp' defined as 'inner ' with 'inner' also an
   alias, used in a backtick command substitution.
 
+- Fixed unsetting a typed array variable with a .get or .getn discipline
+  function leaving an empty array behind instead of removing the variable.
+  This bug also made ${#array[@]} report one element too many in that case.
+
 2026-12-24:
 
 - Fixed a bug in 'set -b' a.k.a. 'set --notify' in which a background job that
