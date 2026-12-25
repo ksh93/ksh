@@ -189,7 +189,7 @@ then	err_exit 'typeset without arguments outputs names without attributes'
 fi
 
 # ======
-# typeet -b tests (ASCII assumed)
+# typeset -b tests (ASCII assumed)
 
 unset a z q x
 w1=hello

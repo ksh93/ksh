@@ -772,7 +772,7 @@ namespace sh.type
 	typeset -r typ1='\''Sample'\''
 }'
 
-[[ $got == "$exp" ]] || err_exit "'tyeset -p .sh.type' failed" \
+[[ $got == "$exp" ]] || err_exit "'typeset -p .sh.type' failed" \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
 # ======

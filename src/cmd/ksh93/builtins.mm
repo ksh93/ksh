@@ -459,8 +459,8 @@ It is important that any memory used by your built-in
 be returned.  Otherwise, if your built-in is called frequently,
 \f5ksh\fP will eventually run out of memory.
 You should avoid using \f5malloc()\fP for memory that must
-be freed before returning from you built-in, because by default,
-\f5ksh\fP will terminate you built-in in the event of an
+be freed before returning from your built-in, because by default,
+\f5ksh\fP will terminate your built-in in the event of an
 interrupt and the memory will not be freed.
 .P
 The best way to allocate variable sized storage is

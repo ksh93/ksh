@@ -20,25 +20,26 @@
 # generate the ksh math builtin table
 # include math.tab
 #
-# This is the shared engine for the FEATURE/math build fragments. The
-# Mamfile runs features/math1.sh..math10.sh (one group of consecutive
-# math.tab rows each; the first group, math1, also emits the header
-# preamble and table frame) as separate parallel make targets, then
-# concatenates the
-# sections they emit (between the @@math-@@ marker comments, which are
-# stripped during assembly) into FEATURE/math. Each wrapper sets
-# math_first/math_last naming the first and last math.tab row of its
-# group (with neither set, the engine runs standalone on all rows).
-# The first group also sets math_header=1 to emit the header
-# preamble and table frame in the same run, instead of spending a
-# separate iffe invocation on a part that probes nothing. Probes for a group only cover that group's names (plus any
-# "=alias" targets they reference), so the groups can run in parallel.
-# When adding a function to math.tab, add its row within the range of
-# the group it alphabetically belongs to; no wrapper edit is needed.
+# This is the shared engine for the FEATURE/math build fragments. The Mamfile
+# runs features/math1.sh..math10.sh (one group of consecutive math.tab rows
+# each; the first group, math1, also emits the header preamble and table frame)
+# as separate parallel make targets, then concatenates the sections they emit
+# (between the @@math-@@ marker comments, which are stripped during assembly)
+# into FEATURE/math.
+#
+# Each wrapper sets math_first/math_last naming the first and last math.tab row
+# of its group (with neither set, the engine runs standalone on all rows). The
+# first group also sets math_header=1 to emit the header preamble and table
+# frame in the same run. Probes for a group only cover that group's names (plus
+# any "=alias" targets they reference), so the groups can run in parallel.
+#
+# When adding a function to math.tab, add its row within the range of the group
+# it alphabetically belongs to; no wrapper edit is needed.
+#
 # The fixed system facts (long double, ieeefp) are probed once by
 # features/mathprobe.sh and sourced from ./mathprobe.sh (see below).
 
-# @(#)math.sh (ksh 93u+m) 2026-12-20
+# @(#)math.sh (ksh 93u+m) 2026-12-25
 
 case $ZSH_VERSION in
 ?*)	emulate ksh ;;
@@ -193,6 +194,8 @@ case ${math_first:-} in
 		probnums="$probnums$x"
 		for a in $aka
 		do	case $a in
+			'{'*)	break
+				;;
 			*=*)	t=${a%%=*}
 				case " $probenames " in
 				*" $t "*)	;;

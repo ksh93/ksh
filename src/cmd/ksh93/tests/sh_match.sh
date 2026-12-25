@@ -1085,7 +1085,7 @@ got=${ $SHELL -c 'print ${!.sh.match} ${!.sh.match[1]} ${!.sh.match[2]}' }
 	"(expected ${ printf %q "$exp" }, got ${ printf %q "$got" })"
 
 # ======
-# Test repetiton handling in the shell glob pattern and regular expression engine
+# Test repetition handling in the shell glob pattern and regular expression engine
 # https://github.com/ksh93/ksh/issues/207
 
 # Helper function and alias for the tests below.

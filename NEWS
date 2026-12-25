@@ -33,7 +33,7 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - The chgrp and chown built-ins (bound to /opt/ast/bin) no longer recognise
   a '.' as a separator between username and group; only the documented ':' is
   now recognised. This removes ancient BSD syntax deprecated decades ago. As
-  a result, these utilties can now be used with user names containing dots.
+  a result, these utilities can now be used with user names containing dots.
 
 - The stty built-in now accepts control characters with the high bit set
   (such as $'\xff') instead of treating them as disabled.
@@ -694,7 +694,7 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2206-10-15:
 
-- Fixed 'printf %#H' URL pecent-encoding to be locale-independent. Bytes
+- Fixed 'printf %#H' URL percent-encoding to be locale-independent. Bytes
   that are invalid multibyte sequences in the current locale are no longer
   encoded as %3F (the question mark). No change for valid characters. Issue
   introduced on 2020-08-10. ('printf %H', HTML encoding, is not changed.)
@@ -1100,7 +1100,7 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   fixes process substitution on FreeBSD, where /dev/fd is an optional file
   system that may be mounted and unmounted at any time.
 
-- Fixed input buffer memory corruption occurring for inpnut from the terminal
+- Fixed input buffer memory corruption occurring for input from the terminal
   and other non-seekable input on FreeBSD. Bug introduced on 2026-04-17.
 
 2026-07-01:
@@ -2826,7 +2826,7 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 - The 'time' reserved word now displays seconds with six digits after the
   decimal point by default. Its TIMEFORMAT variable supports a new %C
-  specifier that yields the the total number of CPU seconds, i.e. the sum
+  specifier that yields the total number of CPU seconds, i.e. the sum
   of the time spent in user and system mode.
 
 - The 'times' special built-in command now displays seconds with six digits
