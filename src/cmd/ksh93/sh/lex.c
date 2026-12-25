@@ -1868,7 +1868,7 @@ static ptrdiff_t here_copy(Lex_t *lp,struct ionod *iop)
 	const char	*state;
 	ptrdiff_t	c,n, nsave;
 	char		*bufp,*cp;
-	Sfio_t		*sp=sh.heredocs, *funlog;
+	Sfio_t		*sp=sh_heredocs_ensure(), *funlog;
 	int		stripcol=0,stripflg, special=0;
 	if(funlog=sh.funlog)
 	{

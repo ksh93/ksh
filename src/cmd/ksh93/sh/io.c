@@ -383,6 +383,11 @@ struct Match
 static struct fdsave	*filemap;
 static size_t		filemapsize;
 
+/* detached here-doc stream snapshot kept by a forked child; see sh_heredocs_forkchild() */
+static int		heredocs_snap_fd = -1;
+static Sfoff_t		heredocs_snap_extent;
+static Sfoff_t		heredocs_snap_pos;
+
 #define PSEUDOFD	(SHRT_MAX)
 
 /*
@@ -2013,6 +2018,100 @@ fail:
 	UNREACHABLE();
 }
 /*
+ * A file-backed here-doc stream is inherited by forked children while its
+ * kernel file position is shared, corrupting concurrent use by parent and
+ * background jobs. Detach it, keeping a snapshot for sh_heredocs_ensure().
+ */
+void sh_heredocs_forkchild(void)
+{
+	Sfio_t	*sp = sh.heredocs;
+	int	fd, snapfd;
+	if(!sp || (fd = sffileno(sp)) < 0)
+		return;	/* a memory-only stream is already private to each process */
+	if((snapfd = sh_fcntl(fd, F_dupfd_cloexec, 10)) < 0)
+		return;
+#if F_dupfd_cloexec == F_DUPFD
+	sh_fcntl(snapfd, F_SETFD, FD_CLOEXEC);
+#endif
+	heredocs_snap_extent = sfsize(sp);
+	heredocs_snap_pos = sftell(sp);
+	heredocs_snap_fd = snapfd;
+	sh.heredocs = NULL;
+	/*
+	 * Close the original stream; the snapshot dup FD now keeps the file in this child.
+	 *
+	 * sh_fork() already synced the stream in the parent before forking (sfsync(NULL) syncs all),
+	 * so we can mow safely call sfclose here in the child; the sfsync(f) in sfclose is a no-op.
+	 */
+	sfclose(sp);
+}
+
+/*
+ * Read a snapshot chunk at an explicit offset: probed pread(2)
+ * where available, else seek+read for this one-off snapshot copy.
+ */
+static ssize_t heredocs_snapread(void *buf, size_t size, Sfoff_t off)
+{
+#if _lib_pread
+	return pread(heredocs_snap_fd, buf, size, (off_t)off);
+#else
+	if(lseek(heredocs_snap_fd, (off_t)off, SEEK_SET) != (off_t)off)
+		return -1;
+	return read(heredocs_snap_fd, buf, size);
+#endif
+}
+
+/*
+ * Return this process's current private here-docs stream,
+ * recreating it from the child's snapshot first if needed.
+ */
+Sfio_t *sh_heredocs_ensure(void)
+{
+	Sfio_t	*sp;
+	char	*buf;
+	Sfoff_t	off = 0, left;
+	ssize_t	n;
+	if(sh.heredocs || heredocs_snap_fd < 0)
+		return sh.heredocs;
+	if(!(sp = sftmp(0)))
+		return NULL;
+	sh.heredocs = sp;
+	sfset(sp, SFIO_SHARE, 1);	/* its descriptor is inherited by children */
+	buf = sh_malloc(SFIO_BUFSIZE);
+	for(left = heredocs_snap_extent; left > 0; left -= n)
+	{
+		do {
+			n = heredocs_snapread(buf, left > SFIO_BUFSIZE ? SFIO_BUFSIZE : (size_t)left, off);
+		} while(n < 0 && errno == EINTR);
+		if(n <= 0 || sfwrite(sp, buf, (size_t)n) != n)
+			break;
+		off += n;
+	}
+	free(buf);
+	sh_close(heredocs_snap_fd);
+	heredocs_snap_fd = -1;
+	sfseek(sp, heredocs_snap_pos, SEEK_SET);
+	return sp;
+}
+
+/*
+ * Close the heredocs stream and/or the snapshot descriptor.
+ */
+void sh_heredocs_close(void)
+{
+	if(sh.heredocs)
+	{
+		sfclose(sh.heredocs);
+		sh.heredocs = NULL;
+	}
+	if(heredocs_snap_fd >= 0)
+	{
+		sh_close(heredocs_snap_fd);
+		heredocs_snap_fd = -1;
+	}
+}
+
+/*
  * Create a tmp file for the here-document
  */
 static int io_heredoc(struct ionod *iop, const char *name, int traceon)
@@ -2020,7 +2119,7 @@ static int io_heredoc(struct ionod *iop, const char *name, int traceon)
 	Sfio_t		*infile = NULL, *outfile, *tmp;
 	int		fd;
 	Sfoff_t		off;
-	if(!(iop->iofile&IOSTRG) && (!sh.heredocs || iop->iosize==0))
+	if(!(iop->iofile&IOSTRG) && (iop->iosize==0 || !sh_heredocs_ensure()))
 		return sh_open(e_devnull,O_RDONLY);
 	/* create an unnamed temporary file */
 	if(!(outfile=sftmp(0)))
@@ -2036,20 +2135,8 @@ static int io_heredoc(struct ionod *iop, const char *name, int traceon)
 	}
 	else
 	{
-		/*
-		 * the locking is only needed in case & blocks process
-		 * here-docs so this can be eliminated in some cases
-		 */
-		struct flock	lock;
+		/* the stream is private to this process (see sh_heredocs_forkchild()), so no locking is needed */
 		int	fno = sffileno(sh.heredocs);
-		if(fno>=0)
-		{
-			memset(&lock,0,sizeof(lock));
-			lock.l_type = F_WRLCK;
-			lock.l_whence = SEEK_SET;
-			fcntl(fno,F_SETLKW,&lock);
-			lock.l_type = F_UNLCK;
-		}
 		off = sftell(sh.heredocs);
 		infile = subopen(sh.heredocs,iop->iooffset,iop->iosize);
 		if(traceon)
@@ -2073,8 +2160,6 @@ static int io_heredoc(struct ionod *iop, const char *name, int traceon)
 				sfset(tmp,SFIO_MALLOC,1);
 			}
 			sfseek(sh.heredocs,off,SEEK_SET);
-			if(fno>=0)
-				fcntl(fno,F_SETLK,&lock);
 			sfseek(tmp,0,SEEK_SET);
 			infile = tmp;
 		}
@@ -2883,6 +2968,8 @@ static void	sftrack(Sfio_t* sp, int flag, void* data)
 	mode = sfset(sp,0,0);
 	if(sp==sh.heredocs && fd < 10 && flag==SFIO_SETFD)
 		fd = sfsetfd_cloexec(sp,10);
+	if(sp==sh.heredocs && flag==SFIO_SETFD)
+		sfset(sp,SFIO_SHARE,1);	/* a string stream may have just become a shared file */
 	if(fd < 3)
 		return;
 	if(flag==SFIO_NEW)

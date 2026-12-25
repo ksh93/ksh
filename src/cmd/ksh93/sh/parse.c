@@ -1875,8 +1875,12 @@ static struct ionod	*inout(Lex_t *lexp,struct ionod *lastio,int flag)
 		}
 		else
 		{
-			if(!sh.heredocs)
+			if(!sh_heredocs_ensure())
+			{
 				sh.heredocs = sftmp(HERE_MEM);
+				if(sh.heredocs)
+					sfset(sh.heredocs, SFIO_SHARE, 1);	/* inherited by children */
+			}
 			iop->iolst=lexp->heredoc;
 			lexp->heredoc=iop;
 			if(lexp->arg->argflag&ARG_QUOTED)

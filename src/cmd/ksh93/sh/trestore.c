@@ -224,13 +224,13 @@ static struct ionod *r_redirect(void)
 		if(iop->iodelim = r_string())
 		{
 			iop->iosize = (Sfoff_t)sfgetl(infile);
-			if(sh.heredocs)
-				iop->iooffset = sfseek(sh.heredocs,0,SEEK_END);
-			else
+			if(!sh_heredocs_ensure())
 			{
-				sh.heredocs = sftmp(512);
-				iop->iooffset = 0;
+				sh.heredocs = sftmp(SFIO_BUFSIZE);
+				if(sh.heredocs)
+					sfset(sh.heredocs, SFIO_SHARE, 1);	/* inherited by children */
 			}
+			iop->iooffset = sfseek(sh.heredocs,0,SEEK_END);
 			sfmove(infile,sh.heredocs, iop->iosize, -1);
 		}
 		iopold = iop;
