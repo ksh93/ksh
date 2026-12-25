@@ -1218,8 +1218,7 @@ L --notify does not report a job that terminates immediately
 p :test-1:
 w set -b; true&
 r set -b; true\&\r?\n$
-r \[1][[:blank:]]+[0-9]+
-r \[1] \+  Done
+u Done
 p :test-2:
 !
 

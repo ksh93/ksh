@@ -494,7 +494,7 @@ int job_reap(int sig)
 		/* Handle -b/--notify while waiting for command line input */
 		if(sh_isoption(SH_NOTIFY))
 		{
-			if(sh_editor_active())
+			if(sh_editor_active() && (pw->p_flag&P_NOTIFY) && pw->p_pgrp)
 			{
 				/* Buffer the notification for ed_read() to show */
 				if(!sh.notifybuf)
