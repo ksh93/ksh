@@ -2617,6 +2617,8 @@ static ssize_t pipereadavail(int fd, void *buff, size_t size)
 	errno = EINTR;
 	while(ret < 0 && errno == EINTR)
 	{
+		if(sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
 		if(sh.trapnote&(SH_SIGSET|SH_SIGTRAP))
 			break;
 		errno = 0;
