@@ -887,6 +887,6 @@ done:
 		jmpval = 1;
 #endif
 	if(jmpval > 1)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return jmpval;
 }

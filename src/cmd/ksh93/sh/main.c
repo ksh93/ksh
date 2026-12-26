@@ -115,7 +115,7 @@ noreturn void sh_main(int ac, char *av[], Shinit_f userinit)
 	 * return here for shell script execution
 	 * but not for parenthesis subshells
 	 */
-	if(sigsetjmp(*((sigjmp_buf*)sh.jmpbuffer),0))
+	if(sigsetjmp(sh.jmpbuffer->buff,0))
 	{
 		/* begin script execution here */
 		sh_reinit();
@@ -586,7 +586,7 @@ done:
 		job_close();
 	}
 	if(jmpval == SH_JMPSCRIPT)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	else if(jmpval == SH_JMPEXIT)
 		sh_done(0);
 	if(fno>0)
