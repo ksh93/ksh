@@ -630,10 +630,20 @@ trap - USR1 ERR
 dot=$(cat <<-EOF
 		$(ls -d .)
 	EOF
-) ) & sleep .1
-if	kill -0 $! 2> /dev/null
-then	err_exit  'command substitution containing here-doc with command substitution fails'
+) ) &
+pid=$!
+# Poll for completion: a fixed .1s is not enough for several external
+# commands under heavy load, but a genuine hang still exceeds 10s.
+integer tries=0
+while	kill -0 "$pid" 2> /dev/null && ((tries++ < 100))
+do	sleep .1
+done
+if	kill -0 "$pid" 2> /dev/null
+then	kill "$pid" 2> /dev/null
+	err_exit  'command substitution containing here-doc with command substitution fails'
 fi
+wait "$pid" 2> /dev/null
+unset tries pid
 
 printf=$(whence -p printf)
 [[ $( { trap "echo foobar" EXIT; ( $printf ""); } & wait) == foobar ]] || err_exit  'exit trap not being invoked'
