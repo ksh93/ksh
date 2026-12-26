@@ -1409,6 +1409,22 @@ exp=$'10000\nend\nmore'
 [[ $got == "$exp" ]] || err_exit 'a matching record longer than the read buffer is not passed on correctly' \
 	"(expected $(printf %q "$exp"), got $(printf %q "${got:0:80}")$( ((${#got} > 80)) && print -n '...' ))"
 
+# On seekable input, a record longer than the shell's read buffer before
+# the matching record must not stop the <#pattern search at the end of
+# the first bufferful.
+long=xxxxxxxxxx # length==10
+while	((${#long} < 1000000))
+do	long+=$long
+done
+long=${long:0:1000000}
+printf '%s\nTARGET\nafter\n' "$long" >"$tmp/bigpat.txt"
+unset long
+got=$("$SHELL" -c 'cat <#TARGET' <"$tmp/bigpat.txt")
+exp=$'TARGET\nafter'
+[[ $got == "$exp" ]] || err_exit 'seekable <#pattern search stops in the middle of a long record' \
+	"(expected $(printf %q "$exp"), got $(printf %q "${got:0:80}")$( ((${#got} > 80)) && print -n '...' ))"
+rm -f "$tmp/bigpat.txt"
+
 # ======
 # A standard error redirection associated directly with a command must not redirect the shell's status message for a
 # child process terminated by a signal, whereas a standard error redirection on an enclosing compound command must do.
