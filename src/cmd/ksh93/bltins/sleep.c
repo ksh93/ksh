@@ -171,7 +171,23 @@ void sh_delay(Sfdouble_t t, int sflag)
 			sh_timetraps();
 		WORKAROUND_START();
 		if (infinity)
-			r = pause();
+		{
+			sigset_t mask, oldmask;
+			/*
+			 * Block all signals and re-check before waiting with
+			 * sigsuspend(), so that a signal arriving between the
+			 * check above and the wait is not lost, which would
+			 * leave pause() sleeping until the next signal arrives.
+			 * sigsuspend() atomically restores the saved mask.
+			 */
+			sigfillset(&mask);
+			sigprocmask(SIG_BLOCK,&mask,&oldmask);
+			if ((sh.trapnote & (SH_SIGTRAP|SH_SIGPENDING)) || sflag == 2)
+				r = -1;	/* a signal already arrived; do not wait */
+			else
+				r = sigsuspend(&oldmask);
+			sigprocmask(SIG_SETMASK,&oldmask,NULL);
+		}
 		else
 		{
 			r = tvsleep(&ts, &tx);

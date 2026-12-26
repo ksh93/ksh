@@ -110,6 +110,10 @@ then	(
 		[[ $got == "$exp" ]] || err_exit "SIGCHLD trap queueing failed --" \
 			"expected '$exp', got '$got'"
 
+		# The jobs do not print their names: the order of output written
+		# by different processes is not guaranteed when the system is
+		# under heavy load, but the order of the trap actions, all
+		# written by the main shell, is.
 		got=$("$SHELL" -c '
 			typeset -A proc
 
@@ -118,20 +122,20 @@ then	(
 				unset proc[\$!]
 			" CHLD
 
-			{ sleep 3; print a; exit 1; } &
+			{ sleep 3; exit 1; } &
 			proc[$!]=( name=a status=1 )
 
-			{ sleep 2; print b; exit 2; } &
+			{ sleep 2; exit 2; } &
 			proc[$!]=( name=b status=2 )
 
-			{ sleep 1; print c; exit 3; } &
+			{ sleep 1; exit 3; } &
 			proc[$!]=( name=c status=3 )
 
 			while	(( ${#proc[@]} ))
 			do	sleep -s
 			done
 		')
-		exp=$'c\nc 3 3\nb\nb 2 2\na\na 1 1'
+		exp=$'c 3 3\nb 2 2\na 1 1'
 		[[ $got == "$exp" ]] || err_exit "SIGCHLD trap queueing failed --" \
 			"expected $(printf %q "$exp"), got $(printf %q "$got")"
 

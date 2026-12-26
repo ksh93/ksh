@@ -4,6 +4,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
 2026-12-26:
 
+- Fixed 'sleep -s' without a duration hanging until the next signal when
+  a signal arrived just before it started waiting, notably delaying
+  SIGCHLD trap actions until a later job exited.
+
 - Fixed the <#pattern redirection on seekable input stopping its search
   in the middle of a record longer than the read buffer, instead of
   continuing until the matching record. Bug introduced on 2026-07-17.
