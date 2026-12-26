@@ -285,6 +285,17 @@ int job_reap(int sig)
 	sh.waitevent = NULL;
 	while(1)
 	{
+		/*
+		 * If a signal is already queued, process it before blocking, because
+		 * waitpid() would not return EINTR for it. In that case, make this pass
+		 * non-blocking so it returns with the trap pending for the caller.
+		 */
+		if(!sig && (sh.trapnote & SH_SIGPENDING))
+		{
+			sh_sigcheck();
+			if(sh.trapnote & SH_SIGTRAPBITS)
+				flags |= WNOHANG;
+		}
 		if(!(flags&WNOHANG) && !sh.intrap && job.pwlist)
 		{
 			if(waitevent && (*waitevent)(-1,-1L,0))
