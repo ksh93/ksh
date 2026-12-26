@@ -2832,7 +2832,18 @@ pid_t _sh_fork(pid_t parent,int flags,int *jobid)
 		if(timeout)
 		{
 			if(nochild)
-				pause();
+			{
+				sigset_t mask, oldmask;
+				/*
+				 * Block signals, re-check the timer, then sigsuspend(),
+				 * so a timer firing here is not lost in a race.
+				 */
+				sigfillset(&mask);
+				sigprocmask(SIG_BLOCK,&mask,&oldmask);
+				if(timeout)
+					sigsuspend(&oldmask);
+				sigprocmask(SIG_SETMASK,&oldmask,NULL);
+			}
 			else if(forkcnt>1000UL)
 				forkcnt /= 2;
 			sh_timerdel(timeout);
