@@ -686,17 +686,22 @@ redirect 3>&-
 # On unpatched ksh on macOS, 'read' used to block when reading from a FIFO and there was no final newline.
 # Same symptom on NetBSD, different cause: https://github.com/ksh93/ksh/issues/961
 if	mkfifo "$tmp/fifo_no_lf"
-then	trap 'sleep_pid=0; kill "$ksh_pid"' TERM
-	(sleep 4; kill "$$") &
-	sleep_pid=$!
-	"$SHELL" -c 'print -n foo >$0 & while read f; do :; done <$0' "$tmp/fifo_no_lf" &
+then	"$SHELL" -c 'print -n foo >$0 & while read f; do :; done <$0' "$tmp/fifo_no_lf" &
 	ksh_pid=$!
-	wait "$ksh_pid"
-	trap - TERM
-	if	((sleep_pid))
-	then	kill "$sleep_pid"
-	else	err_exit "'read' hangs on EOF without final linefeed when reading from FIFO"
+	# Poll for completion rather than a TERM watchdog with a fixed
+	# deadline: under heavy load even starting the nested shell can
+	# take several seconds, but a genuine hang still exceeds 20s.
+	integer tries=0
+	while	kill -0 "$ksh_pid" 2> /dev/null && ((tries++ < 200))
+	do	sleep .1
+	done
+	if	kill -0 "$ksh_pid" 2> /dev/null
+	then	kill "$ksh_pid" 2> /dev/null
+		wait "$ksh_pid" 2> /dev/null
+		err_exit "'read' hangs on EOF without final linefeed when reading from FIFO"
+	else	wait "$ksh_pid" 2> /dev/null
 	fi
+	unset tries ksh_pid
 else	warning "mkfifo failed; cannot test reading from FIFO"
 fi
 
