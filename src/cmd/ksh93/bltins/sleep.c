@@ -161,10 +161,16 @@ void sh_delay(Sfdouble_t t, int sflag)
 	while(1)
 	{
 		int r;
+		int	sliced = 0;
+		int	pending;
 		/* to avoid a potential hang, check signals before sleeping */
 		if ((sh.trapnote & SH_SIGTRAP) || sflag == 2)
 			return;
+		if (sflag == 1 && (sh.trapnote & SH_SIGPENDING))
+			sflag = 2;	/* a signal arrived since the last slice; stop after processing it below */
 		sh_sigcheck();
+		if ((sh.trapnote & SH_SIGTRAP) || sflag == 2)
+			return;
 		if (run_traps && (sh.trapnote & SH_SIGTRAPBITS))
 			sh_chktrap();
 		WORKAROUND_START();
@@ -188,14 +194,42 @@ void sh_delay(Sfdouble_t t, int sflag)
 		}
 		else
 		{
-			r = tvsleep(&ts, &tx);
-			ts = tx;
+			Tv_t slice = ts;
+			/*
+			 * 'sleep -s' finite: sleep in slices of at most .1s so a
+			 * signal arriving before a slice is not lost until the
+			 * full duration expires; plain sleep is not sliced.
+			 */
+			if (sflag == 1 && (slice.tv_sec > 0 || slice.tv_nsec > 100000000))
+			{
+				sliced = 1;
+				slice.tv_sec = 0;
+				slice.tv_nsec = 100000000;
+			}
+			r = tvsleep(&slice, &tx);
+			if (r == 0 && sliced)
+			{
+				/* the whole slice elapsed; subtract it from the remainder */
+				if (ts.tv_nsec < 100000000)
+				{
+					ts.tv_nsec += 1000000000;
+					ts.tv_sec--;
+				}
+				ts.tv_nsec -= 100000000;
+			}
+			else
+				ts = tx;
 		}
 		WORKAROUND_END();
-		if (r >= 0)
+		if (r >= 0 && !sliced)
 			return;
+		pending = (sh.trapnote & SH_SIGPENDING);
 		sh_sigcheck();
-		if (sflag == 1)
+		/*
+		 * Any signal pending at a slice boundary is the wakeup, even
+		 * one needing no trap action (e.g. SIGCONT sets no trap bits).
+		 */
+		if (sflag == 1 && (r < 0 || pending || (sh.trapnote & (SH_SIGTRAP|SH_SIGPENDING))))
 			sflag = 2;
 	}
 }
