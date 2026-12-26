@@ -1487,6 +1487,29 @@ then	unset i
 		"(got \$?==$got, $(printf %q "$gotout"))"
 fi
 
+# ======
+# A trapped signal must interrupt 'read -n' from a slow pipe promptly,
+# rather than being deferred until input arrives
+if	mkfifo "$tmp/fifo_readn_trap" 2> /dev/null
+then	got=$(
+		trap 'print trapped' USR1
+		{ sleep .2; kill -USR1 "${.sh.ppid}"; sleep 2; print -n x; } > "$tmp/fifo_readn_trap" &
+		read -n1 c < "$tmp/fifo_readn_trap"
+		print "status=$? c=$c"
+	)
+	if	[[ $got == $'trapped\nstatus='*' c=' ]]
+	then	typeset st
+		st=${got%%' c='*}
+		st=${st##*=}
+		((st > 128)) || err_exit "'read -n' interrupted by trapped signal returned wrong status" \
+			"(expected status >128, got $st)"
+	else	err_exit "'read -n' not interrupted by trapped signal" \
+			"(expected trapped signal before input, got $(printf %q "$got"))"
+	fi
+	unset st
+else	warning "mkfifo failed; cannot test 'read -n' trap interruption"
+fi
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # check tests run in parallel (see top)
 for pid in "${parallel[@]}"
