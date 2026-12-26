@@ -1433,7 +1433,7 @@ static int io_patseek(regex_t *rp, Sfio_t* sp, unsigned int flags)
 		char	*cp;
 		int	s = PIPE_BUF > SFIO_BUFSIZE ? SFIO_BUFSIZE : PIPE_BUF;
 		int	was_share = 0;
-		size_t	m, n;
+		size_t	m, n, chunk;
 		/*
 		 * Seekable input: read a buffer at a time until a record matches the
 		 * pattern, then seek back to the start of that record.
@@ -1442,7 +1442,7 @@ static int io_patseek(regex_t *rp, Sfio_t* sp, unsigned int flags)
 			was_share = sfset(sp,SFIO_SHARE,1);
 		while((cp=sfreserve(sp, -s, SFIO_LOCKR)) || (cp=sfreserve(sp,SFIO_UNBOUND, SFIO_LOCKR)))
 		{
-			m = n = (size_t)sfvalue(sp);
+			m = chunk = n = (size_t)sfvalue(sp);
 			while(n>0 && cp[n-1]!='\n')
 				n--;
 			if(n)
@@ -1451,7 +1451,7 @@ static int io_patseek(regex_t *rp, Sfio_t* sp, unsigned int flags)
 			if(m && (flags&IOCOPY))
 				sfwrite(sfstdout,cp,m);
 			sfread(sp,cp,m);
-			if(m<n || n==0)
+			if(m < (n ? n : chunk))
 				break;
 		}
 		if(fd==0 && !(was_share&SFIO_SHARE))
