@@ -1133,6 +1133,8 @@ Histloc_t hist_find(History_t*hp,char *string,int index1,int flag,int direction)
 			return location;
 		}
 		/* allow a search to be aborted */
+		if(sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
 		if(sh.trapnote & SH_SIGSET)
 			break;
 	}
