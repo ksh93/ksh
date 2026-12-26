@@ -749,6 +749,8 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 			rv = (int)read(fd,buff,(size_t)size);
 			if(rv>=0 || errno!=EINTR)
 				break;
+			if(sh.trapnote & SH_SIGPENDING)
+				sh_sigprocess();
 			if(sh.trapnote&(SH_SIGSET|SH_SIGTRAP))
 				goto done;
 			/* an interrupt that should be ignored */
