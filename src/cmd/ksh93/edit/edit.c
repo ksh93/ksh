@@ -695,6 +695,25 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 			errno = EINTR;
 			continue;
 		}
+		/*
+		 * A signal may have arrived during the redraw above; process
+		 * it now instead of blocking in sfpkrd() with it pending.
+		 */
+		if(sh.trapnote & SH_SIGPENDING)
+		{
+			sh_sigprocess();
+			if(sh.trapnote&(SH_SIGSET|SH_SIGTRAP))
+			{
+				errno = EINTR;
+				goto done;
+			}
+			if(sh.winch)
+			{
+				/* e.g. SIGWINCH processed above: loop to handle it now */
+				errno = EINTR;
+				continue;
+			}
+		}
 		sh.winch = 0;
 		/* an interrupt that should be ignored */
 		errno = 0;
