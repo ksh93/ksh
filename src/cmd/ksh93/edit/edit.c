@@ -623,6 +623,12 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 	sh.waitevent = NULL;
 	while(rv<0 && errno==EINTR)
 	{
+		/* a signal that interrupts a notified built-in reading from this stream */
+		if(sh.bltinfun && sh.bltindata.notify && sh.bltindata.sigset)
+		{
+			errno = EINTR;
+			goto done;
+		}
 		if(sh.trapnote & SH_SIGPENDING)
 			sh_sigprocess();
 		if(sh.trapnote&(SH_SIGSET|SH_SIGTRAP))
@@ -749,6 +755,11 @@ int ed_read(void *context, int fd, char *buff, int size, int reedit)
 			rv = (int)read(fd,buff,(size_t)size);
 			if(rv>=0 || errno!=EINTR)
 				break;
+			if(sh.bltinfun && sh.bltindata.notify && sh.bltindata.sigset)
+			{
+				errno = EINTR;
+				goto done;
+			}
 			if(sh.trapnote & SH_SIGPENDING)
 				sh_sigprocess();
 			if(sh.trapnote&(SH_SIGSET|SH_SIGTRAP))
