@@ -162,8 +162,12 @@ static int sigdefer_builtin(int sig)
 	char	*trap;
 	if (!sh.bltinfun || sh.bltinfun==b_wait || sh.bltinfun==b_read)
 		return 0;
+	/*
+	 * Built-ins initialised with ERROR_NOTIFY poll Shbltin_t.sigset, which the
+	 * handler sets directly; defer the queued signal until the built-in terminates.
+	 */
 	if (siginterrupt_builtin(sig))
-		return 0;
+		return sh.bltindata.notify != 0;
 	return sh.st.trapcom && (trap = sh.st.trapcom[sig]) && *trap;
 }
 

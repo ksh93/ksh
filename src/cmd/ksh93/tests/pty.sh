@@ -2093,6 +2093,40 @@ r CORRECT\r?\n$
 p :test-7:
 !
 
+# A prompt shown by a libcmd built-in must be interruptible with Ctrl+C
+(builtin rm) 2>/dev/null && tst $LINENO <<"!"
+L a Ctrl+C interrupts a libcmd built-in prompt
+
+p :test-1:
+w builtin rm
+r builtin rm\r?\n$
+p :test-2:
+w print foo > rmtest
+r print foo > rmtest\r?\n$
+p :test-3:
+w rm -i rmtest; print after
+r rm -i rmtest; print after\r?\n$
+r remove rmtest\? $
+c \cC
+s 100
+p ^C:test-4:
+w [[ -e rmtest ]] && print EXISTS
+r \[\[ -e rmtest \]\] && print EXISTS\r?\n$
+r EXISTS\r?\n$
+p :test-5:
+w trap 'print TRAPPED' INT
+r trap 'print TRAPPED' INT\r?\n$
+p :test-6:
+w rm -i rmtest; print after
+r rm -i rmtest; print after\r?\n$
+r remove rmtest\? $
+c \cC
+s 100
+r \^C?TRAPPED\r?\n$
+r after\r?\n$
+p :test-7:
+!
+
 tst $LINENO <<"!"
 L pipeline with builtin command in block redirected to standard error
 
