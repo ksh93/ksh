@@ -1660,7 +1660,13 @@ void sh_reinit(void)
 		free(sh.st.trap[sig]);
 		sh.st.trap[sig] = NULL;
 	}
-	sh_sigreset(0);
+	/* keep queued signals for the new script shell; do not discard them with the old traps */
+	{
+		sig_atomic_t save_sigcritical = sh.sigcritical;
+		sh.sigcritical |= SH_SIGDEFER;
+		sh_sigreset(0);
+		sh.sigcritical = save_sigcritical;
+	}
 	free(sh.st.filename);	/* allocated by sh_main() or a previous sh_reinit() */
 	sh.st.filename = sh_strdup(sh.lastarg);
 	/*
