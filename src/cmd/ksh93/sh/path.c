@@ -1439,10 +1439,15 @@ pid_t path_spawn(const char *opath,char **argv, char **envp, Pathcomp_t *libpath
 		 */
 		if(spawn)
 		{
+			sigset_t oldmask;
+			sh_forkblock(&oldmask);
 			do
 			{
 				if((pid=fork())>0)
+				{
+					sh_forkunblock(&oldmask);
 					return pid;
+				}
 			}
 			while(_sh_fork(pid,0,NULL) < 0);
 			((struct checkpt*)sh.jmplist)->mode = SH_JMPEXIT;
