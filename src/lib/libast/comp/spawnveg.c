@@ -34,6 +34,14 @@
 #include <ast_tty.h>
 #include <ast_fcntl.h>
 
+/* Block all signals (no save; sigcritical(0) restores the original mask). */
+static void block_all_signals(void)
+{
+	sigset_t allmask;
+	sigfillset(&allmask);
+	sigprocmask(SIG_BLOCK, &allmask, NULL);
+}
+
 /*
  * Set the SID, PGID and TCPGRP in the child process
  * after forking.
@@ -41,17 +49,16 @@
 static void setup_child(pid_t pgid, int tcfd)
 {
 	struct sigaction action, cur;
-	sigset_t allmask, oldmask;
 	int sig;
 
-	sigcritical(0);
 	/*
-	 * Block all signals, reset caught signals to SIG_DFL, restore the
-	 * mask, so a signal arriving before execve() acts with its post-exec
+	 * The parent blocked all signals before the fork/clone, so this
+	 * child starts blocked. Reset caught signals to SIG_DFL while
+	 * blocked, then let sigcritical(0) restore the original mask:
+	 * a signal arriving before execve() then acts with its post-exec
 	 * disposition instead of being lost in the caller's handler.
 	 */
-	sigfillset(&allmask);
-	sigprocmask(SIG_BLOCK, &allmask, &oldmask);
+	block_all_signals();
 	memset(&action, 0, sizeof(action));
 	action.sa_handler = SIG_DFL;
 	sigemptyset(&action.sa_mask);
@@ -61,7 +68,7 @@ static void setup_child(pid_t pgid, int tcfd)
 		    cur.sa_handler != SIG_DFL && cur.sa_handler != SIG_IGN)
 			sigaction(sig, &action, NULL);
 	}
-	sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	sigcritical(0);
 	if (pgid == -1)
 		setsid();
 	else if (pgid)
@@ -183,6 +190,7 @@ spawnveg_fast(const char* path, char* const argv[], char* const envv[], pid_t pg
 	};
 
 	sigcritical(SIG_REG_EXEC|SIG_REG_PROC|(tcfd>=0?SIG_REG_TERM:0));
+	block_all_signals();
 	pid = clone(exec_process, stack_top, CLONE_VM|CLONE_VFORK|SIGCHLD, &args);
 	if (pid == -1)
 		args.err = errno;
@@ -339,6 +347,7 @@ spawnveg_slow(const char* path, char* const argv[], char* const envv[], pid_t pg
 	}
 #endif
 	sigcritical(SIG_REG_EXEC|SIG_REG_PROC|(tcfd>=0?SIG_REG_TERM:0));
+	block_all_signals();
 	pid = fork();
 	if (pid == -1)
 		n = errno;
