@@ -911,6 +911,69 @@ exp=$'handler1\nend1\nhandler2\nend2\nafter2'
 [[ $got == "$exp" ]] || err_exit 'same-signal resend during trap action not deferred until trap action completes' \
 	"(expected $(printf %q "$exp"), got $(printf %q "$got"))"
 
+# ======
+# A signal sent to a child just before it execs must not be lost at execve().
+# First two forms exec via a forked child; the third signals the spawnveg grandchild.
+sleepbin=$(PATH=${DEFPATH:-$(getconf PATH)}; whence -p sleep 2>/dev/null)
+if [[ $sleepbin ]]
+then	typeset -i i lost
+	trap : TERM
+	lost=0
+	for ((i=0; i<50; i++))
+	do	(exec "$sleepbin" 1) &
+		pid=$!
+		kill -TERM "$pid"
+		wait "$pid" 2>/dev/null
+		st=$?
+		((st==0 && lost++))
+	done
+	trap - TERM
+	((lost==0)) || err_exit "SIGTERM lost at execve in $lost/50 subshell exec children"
+	trap : TERM
+	lost=0
+	for ((i=0; i<50; i++))
+	do	"$sleepbin" 1 &
+		pid=$!
+		kill -TERM "$pid"
+		wait "$pid" 2>/dev/null
+		st=$?
+		((st==0 && lost++))
+	done
+	trap - TERM
+	((lost==0)) || err_exit "SIGTERM lost at execve in $lost/50 background children"
+	# Foreground form (spawnveg): signal the grandchild as soon as it appears.
+	if [[ $HOSTTYPE == linux.* || $HOSTTYPE == android.* ]] && [[ -d /proc/self/task ]]
+	then	typeset -i j tried
+		lost=0
+		tried=0
+		outf=$tmp/execve-term.$$.out
+		for ((i=0; i<25; i++))
+		do	"$SHELL" -c 'trap : TERM; "$1" 2; print "st=$?"' x "$sleepbin" > "$outf" 2>/dev/null &
+			pid=$!
+			gpid=
+			for ((j=0; j<20000; j++))
+			do	[[ -d /proc/$pid/task ]] || break
+				set -- $(< /proc/$pid/task/$pid/children 2>/dev/null)
+				if (( $# >= 1 ))
+				then	gpid=$1
+					break
+				fi
+			done
+			if [[ -n $gpid ]]
+			then	((tried++))
+				kill -TERM $gpid 2>/dev/null
+			fi
+			wait "$pid" 2>/dev/null
+			if [[ $gpid && $(< "$outf") == "st=0" ]]
+			then	((lost++))
+			fi
+		done
+		((lost==0)) || err_exit "SIGTERM lost at execve in $lost/$tried foreground spawned children"
+		unset j tried outf
+	fi
+	unset i lost
+fi
+
 # ====== ADD NEW TESTS ABOVE THIS LINE ======
 # checks tests run in parallel (see top)
 for pid in "${parallel[@]}"
