@@ -161,6 +161,13 @@ int    b_exec(int argc,char *argv[], Shbltin_t *context)
 			sh_offstate(SH_EXEC);
 			siglongjmp(*sh.jmplist,SH_JMPEXIT);
 		}
+		/* act on queued signals before the trap reset discards them */
+		if (sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
+		if (sh.trapnote & SH_SIGSET)
+			sh_exit(SH_EXITSIG);
+		if (sh.trapnote & SH_SIGTRAPBITS)
+			sh_chktrap();
 		sh_sigreset(2);
 		sh_freeup();
 		path_exec(pname,argv,NULL);

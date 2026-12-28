@@ -1618,7 +1618,16 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				}
 				sh_invalidate_rand_seed();
 				if(no_fork)
+				{
+					/* act on queued signals before the trap reset discards them */
+					if(sh.trapnote & SH_SIGPENDING)
+						sh_sigprocess();
+					if(sh.trapnote & SH_SIGSET)
+						sh_exit(SH_EXITSIG);
+					if(sh.trapnote & SH_SIGTRAPBITS)
+						sh_chktrap();
 					sh_sigreset(2);
+				}
 				sh_pushcontext(buffp,SH_JMPEXIT);
 				jmpval = sigsetjmp(buffp->buff,0);
 				if(jmpval)

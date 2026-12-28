@@ -86,7 +86,7 @@ static int path_execve(const char *path, char *const argv[], char *const envp[])
 {
 	struct sigaction action, saved[SH_TRAP];
 	sigset_t allmask, changed, oldmask;
-	int sig, r, err;
+	int sig, r, err, ran_trap = 0;
 
 	sigemptyset(&changed);
 	memset(&action, 0, sizeof(action));
@@ -95,6 +95,17 @@ static int path_execve(const char *path, char *const argv[], char *const envp[])
 	sigfillset(&allmask);
 	for (;;)
 	{
+		/* act on queued signals with original dispositions intact; run a queued trap once */
+		if (sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
+		if (sh.trapnote & SH_SIGSET)
+			sh_exit(SH_EXITSIG);
+		if (!ran_trap && (sh.trapnote & SH_SIGTRAPBITS))
+		{
+			ran_trap = 1;
+			sh_chktrap();
+			continue;
+		}
 		sigprocmask(SIG_BLOCK, &allmask, &oldmask);
 		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
 		{
@@ -105,26 +116,41 @@ static int path_execve(const char *path, char *const argv[], char *const envp[])
 		}
 		if (sh.trapnote & SH_SIGPENDING)
 			sh_sigprocess();
-		if (!(sh.trapnote & SH_SIGSET))
-			break;
-		/* restore dispositions and mask before sh_exit() longjmps out */
-		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
-			if (sigismember(&changed, sig))
-				sigaction(sig, &saved[sig], NULL);
-		sigprocmask(SIG_SETMASK, &oldmask, NULL);
-		sh_exit(SH_EXITSIG);
-		/* sh_exit() returned (interactive SIGTSTP): start over */
-		sigemptyset(&changed);
-	}
-	if (sh.trapnote & SH_SIGPENDING)
-	{
-		/* a signal is deferred for a subshell or built-in; do not lose it at exec */
-		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
-			if (sigismember(&changed, sig))
-				sigaction(sig, &saved[sig], NULL);
-		sigprocmask(SIG_SETMASK, &oldmask, NULL);
-		errno = EINTR;
-		return -1;
+		if (sh.trapnote & SH_SIGSET)
+		{
+			/* restore dispositions and mask before sh_exit() longjmps out */
+			for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+				if (sigismember(&changed, sig))
+					sigaction(sig, &saved[sig], NULL);
+			sigprocmask(SIG_SETMASK, &oldmask, NULL);
+			sh_exit(SH_EXITSIG);
+			/* sh_exit() returned (interactive SIGTSTP): start over */
+			sigemptyset(&changed);
+			continue;
+		}
+		if (sh.trapnote & SH_SIGPENDING)
+		{
+			/* a signal is deferred for a subshell or built-in; do not lose it at exec */
+			for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+				if (sigismember(&changed, sig))
+					sigaction(sig, &saved[sig], NULL);
+			sigprocmask(SIG_SETMASK, &oldmask, NULL);
+			errno = EINTR;
+			return -1;
+		}
+		if (!ran_trap && (sh.trapnote & SH_SIGTRAPBITS))
+		{
+			/* a trapped signal arrived while blocked: restore, run its trap, retry */
+			ran_trap = 1;
+			for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+				if (sigismember(&changed, sig))
+					sigaction(sig, &saved[sig], NULL);
+			sigprocmask(SIG_SETMASK, &oldmask, NULL);
+			sigemptyset(&changed);
+			sh_chktrap();
+			continue;
+		}
+		break;
 	}
 	sigprocmask(SIG_SETMASK, &oldmask, NULL);
 	r = execve(path, argv, envp);
