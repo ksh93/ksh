@@ -2340,7 +2340,9 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	 * condition: a trap set for a signal queued during cleanup would be cleared immediately.
 	 */
 	sh.trapnote &= SH_SIGPENDING;	/* clear stale trap state */
-	sh_sigcheck();			/* process queued signals */
+	/* process queued signals, but do not exit here: a signal marked for a caller scope must not abort output collection */
+	if(sh.trapnote & SH_SIGPENDING)
+		sh_sigprocess();
 	if(sp->subpid)
 		job_wait(sp->subpid);
 	sh.comsub = sp->comsub;

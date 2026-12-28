@@ -224,14 +224,10 @@ extern char		*sh_getcwd(void);
 
 #define sh_sigcheck()	do \
 { \
-	sig_atomic_t	tn; \
-	if (tn = sh.trapnote) \
-	{ \
-		if (tn & SH_SIGPENDING) \
-			sh_sigprocess(); \
-		if (tn & SH_SIGSET) \
-			sh_exit(SH_EXITSIG); \
-	} \
+	if (sh.trapnote & SH_SIGPENDING) \
+		sh_sigprocess(); \
+	if (sh.trapnote & SH_SIGSET) \
+		sh_exit(SH_EXITSIG); \
 } while (0)
 
 extern int32_t		sh_mailchk;

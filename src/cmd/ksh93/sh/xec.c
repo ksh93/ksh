@@ -852,17 +852,13 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 	int		type;
 	int 		mainloop;
 	volatile int	flags;
-	sig_atomic_t	trapnote;	/* non-volatile temp copy of sh.trapnote for optimising checks for multiple flags */
 	/* Process deferred signals, run deferred traps */
-	if (trapnote = sh.trapnote)
-	{
-		if (trapnote & SH_SIGPENDING)
-			sh_sigprocess();
-		if (trapnote & SH_SIGSET)
-			sh_exit(SH_EXITSIG);
-		if (trapnote & SH_SIGTRAPBITS)
-			sh_chktrap();
-	}
+	if(sh.trapnote & SH_SIGPENDING)
+		sh_sigprocess();
+	if(sh.trapnote & SH_SIGSET)
+		sh_exit(SH_EXITSIG);
+	if(sh.trapnote & SH_SIGTRAPBITS)
+		sh_chktrap();
 	/* Bail out on no command, break/continue, or noexec */
 	if(!t || sh.st.breakcnt || sh_isoption(SH_NOEXEC))
 		return sh.exitval;
@@ -2711,13 +2707,10 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 			else if(stktell(sh.stk))
 				stkseek(sh.stk,0);
 		}
-		if(trapnote = sh.trapnote)
-		{
-			if(trapnote & SH_SIGPENDING)
-				sh_sigprocess();
-			if(trapnote & SH_SIGSET)
-				sh_exit(SH_EXITSIG|sh.lastsig);
-		}
+		if(sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
+		if(sh.trapnote & SH_SIGSET)
+			sh_exit(SH_EXITSIG|sh.lastsig);
 		if(was_monitor && sh_isoption(SH_MONITOR))
 			sh_onstate(SH_MONITOR);
 		if(was_errexit)
