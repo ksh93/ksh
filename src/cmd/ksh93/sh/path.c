@@ -77,6 +77,70 @@ static int ondefpath(const char *name)
 	return 0;
 }
 
+/*
+ * execve() wrapper: block all signals, reset sh_fault-caught signals to
+ * SIG_DFL, process queued signals, restore the mask, then exec. Prevents
+ * a signal queued after the last sh_sigcheck() from being lost at exec.
+ */
+static int path_execve(const char *path, char *const argv[], char *const envp[])
+{
+	struct sigaction action, saved[SH_TRAP];
+	sigset_t allmask, changed, oldmask;
+	int sig, r, err;
+
+	sigemptyset(&changed);
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = SIG_DFL;
+	sigemptyset(&action.sa_mask);
+	sigfillset(&allmask);
+	for (;;)
+	{
+		sigprocmask(SIG_BLOCK, &allmask, &oldmask);
+		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+		{
+			if (sigaction(sig, NULL, &saved[sig]) == 0 &&
+			    saved[sig].sa_handler == sh_fault &&
+			    sigaction(sig, &action, NULL) == 0)
+				sigaddset(&changed, sig);
+		}
+		if (sh.trapnote & SH_SIGPENDING)
+			sh_sigprocess();
+		if (!(sh.trapnote & SH_SIGSET))
+			break;
+		/* restore dispositions and mask before sh_exit() longjmps out */
+		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+			if (sigismember(&changed, sig))
+				sigaction(sig, &saved[sig], NULL);
+		sigprocmask(SIG_SETMASK, &oldmask, NULL);
+		sh_exit(SH_EXITSIG);
+		/* sh_exit() returned (interactive SIGTSTP): start over */
+		sigemptyset(&changed);
+	}
+	if (sh.trapnote & SH_SIGPENDING)
+	{
+		/* a signal is deferred for a subshell or built-in; do not lose it at exec */
+		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+			if (sigismember(&changed, sig))
+				sigaction(sig, &saved[sig], NULL);
+		sigprocmask(SIG_SETMASK, &oldmask, NULL);
+		errno = EINTR;
+		return -1;
+	}
+	sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	r = execve(path, argv, envp);
+	err = errno;
+	if (r < 0)
+	{
+		sigprocmask(SIG_BLOCK, &allmask, NULL);
+		for (sig = 1; sig <= sh.sigmax && sig < SH_TRAP; sig++)
+			if (sigismember(&changed, sig))
+				sigaction(sig, &saved[sig], NULL);
+		sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	}
+	errno = err;
+	return r;
+}
+
 static pid_t _spawnveg(const char *path, char* const argv[], char* const envp[], pid_t pgid)
 {
 	pid_t pid;
@@ -225,7 +289,7 @@ static pid_t command_xargs(const char *path, char *argv[],char *const envp[], in
 		}
 		else
 		{
-			pid = execve(path,argv,envp);
+			pid = path_execve(path,argv,envp);
 			errno = exec_errno(path, errno);
 			return pid;
 		}
@@ -1312,7 +1376,7 @@ pid_t path_spawn(const char *opath,char **argv, char **envp, Pathcomp_t *libpath
 	if(spawn)
 		pid = _spawnveg(opath, &argv[0], envp, spawn>>1);
 	else
-		pid = execve(opath, &argv[0], envp);
+		pid = path_execve(opath, &argv[0], envp);
 	if(xp)
 		*xp = xval;
 #ifdef SHELLMAGIC
