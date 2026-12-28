@@ -1699,16 +1699,12 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				if(rewrite)
 				{
 					job_lock();
-					{
-						sigset_t allmask;
-						sigfillset(&allmask);
-						sigprocmask(SIG_BLOCK, &allmask, &forkoldmask);
-					}
+					sh_forkblock(NULL);
 					while((parent = fork()) < 0)
 						_sh_fork(parent, 0, NULL);
 					if(parent)
 					{
-						sigprocmask(SIG_SETMASK, &forkoldmask, NULL);
+						sh_forkunblock(NULL);
 						job.toclear = 0;
 						job_post(parent,0);
 						job_wait(parent);
@@ -2983,6 +2979,22 @@ pid_t _sh_fork(pid_t parent,int flags,int *jobid)
  * Traps are reset by the child.
  * The process-id of the child is returned to the parent, 0 to the child.
  */
+/* Block all signals around a raw fork(); _sh_fork() restores forkoldmask in the child. */
+void sh_forkblock(sigset_t *oldmask)
+{
+	sigset_t allmask;
+	sigfillset(&allmask);
+	sigprocmask(SIG_BLOCK, &allmask, &forkoldmask);
+	if(oldmask)
+		*oldmask = forkoldmask;
+}
+
+/* Restore the mask saved by sh_forkblock() after a raw fork() in the parent. */
+void sh_forkunblock(sigset_t *oldmask)
+{
+	sigprocmask(SIG_SETMASK, oldmask ? oldmask : &forkoldmask, NULL);
+}
+
 pid_t sh_fork(int flags, int *jobid)
 {
 	pid_t parent;
@@ -2993,13 +3005,9 @@ pid_t sh_fork(int flags, int *jobid)
 	job_fork(-1);
 	sh.sigcritical |= SH_SIGDEFER;
 	/* block signals so one sent to the child before it resets its traps is not lost */
-	{
-		sigset_t allmask;
-		sigfillset(&allmask);
-		sigprocmask(SIG_BLOCK, &allmask, &forkoldmask);
-	}
+	sh_forkblock(NULL);
 	while(_sh_fork(parent=fork(),flags,jobid) < 0);
-	sigprocmask(SIG_SETMASK, &forkoldmask, NULL);
+	sh_forkunblock(NULL);
 	sh_stats(STAT_FORKS);
 	sh.sigcritical = 0;
 	job_fork(parent);

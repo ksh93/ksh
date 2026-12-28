@@ -113,6 +113,8 @@ extern Sfdouble_t	sh_arith(const char*);
 extern void		*sh_arithcomp(char*);
 extern pid_t 		sh_fork(int,int*);
 extern pid_t		_sh_fork(pid_t, int ,int*);
+extern void		sh_forkblock(sigset_t*);
+extern void		sh_forkunblock(sigset_t*);
 extern void		sh_invalidate_ifs(void);
 extern char 		*sh_mactrim(char*,int8_t);
 extern int		sh_isprint(int);
