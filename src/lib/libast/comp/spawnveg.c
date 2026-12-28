@@ -216,9 +216,11 @@ spawnveg_fast(const char* path, char* const argv[], char* const envv[], pid_t pg
 static pid_t
 spawnveg_fast(const char* path, char* const argv[], char* const envv[], pid_t pgid, int tcfd)
 {
-	int				err;
+	int				err, sig;
 	short				flags = 0;
 	pid_t				pid;
+	struct sigaction		cur;
+	sigset_t			allmask, emptymask, oldmask, sigdef;
 	posix_spawnattr_t		attr;
 	NOT_USED(tcfd);
 
@@ -230,23 +232,57 @@ spawnveg_fast(const char* path, char* const argv[], char* const envv[], pid_t pg
 #endif
 	if (pgid && pgid != -1)
 		flags |= POSIX_SPAWN_SETPGROUP;
+	/*
+	 * Block all signals, note which are caught, and ask the spawn
+	 * child to reset those to SIG_DFL and start with an empty mask,
+	 * so a signal arriving before execve() acts with its post-exec
+	 * disposition instead of being lost in the caller's handler.
+	 */
+	sigfillset(&allmask);
+	sigprocmask(SIG_BLOCK, &allmask, &oldmask);
+	sigemptyset(&sigdef);
+	for (sig = 1; sig <= sig_info.sigmax; sig++)
+	{
+		if (sigaction(sig, NULL, &cur) == 0 &&
+		    cur.sa_handler != SIG_DFL && cur.sa_handler != SIG_IGN)
+			sigaddset(&sigdef, sig);
+	}
+#ifdef POSIX_SPAWN_SETSIGDEF
+#if _lib_posix_spawnattr_setsigdefault
+	if (!posix_spawnattr_setsigdefault(&attr, &sigdef))
+		flags |= POSIX_SPAWN_SETSIGDEF;
+#endif
+#endif
+#ifdef POSIX_SPAWN_SETSIGMASK
+	sigemptyset(&emptymask);
+	if (!posix_spawnattr_setsigmask(&attr, &emptymask))
+		flags |= POSIX_SPAWN_SETSIGMASK;
+#endif
 	if (flags && (err = posix_spawnattr_setflags(&attr, flags)))
-		goto bad;
+		goto bad_blocked;
 	if (pgid && pgid != -1)
 	{
 		if (pgid <= 1)
 			pgid = 0;
 		if (err = posix_spawnattr_setpgroup(&attr, pgid))
-			goto bad;
+			goto bad_blocked;
 	}
-	if (err = posix_spawn(&pid, path, NULL, &attr, argv, envv ? envv : environ))
+	err = posix_spawn(&pid, path, NULL, &attr, argv, envv ? envv : environ);
+	if (err == EPERM)
 	{
-		if ((err != EPERM) || (err = posix_spawn(&pid, path, NULL, NULL, argv, envv ? envv : environ)))
-			goto bad;
+		/* retry without SETPGROUP, keeping the signal attributes */
+		flags &= ~POSIX_SPAWN_SETPGROUP;
+		if (!posix_spawnattr_setflags(&attr, flags))
+			err = posix_spawn(&pid, path, NULL, &attr, argv, envv ? envv : environ);
 	}
+	sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	if (err)
+		goto bad;
 	posix_spawnattr_destroy(&attr);
 	return pid;
 	/* cleanup for different fail states */
+ bad_blocked:
+	sigprocmask(SIG_SETMASK, &oldmask, NULL);
  bad:
 	posix_spawnattr_destroy(&attr);
  nope:

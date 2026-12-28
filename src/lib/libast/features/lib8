@@ -155,6 +155,8 @@ tst	lib_posix_spawn unistd.h stdlib.h spawn.h -Dfork=______fork note{ posix_spaw
 	}
 }end
 
+lib	posix_spawnattr_setsigdefault spawn.h
+
 tst	lib_spawn_mode unistd.h stdlib.h note{ first spawn arg is mode and it works }end execute{
 	#include <signal.h>
 	#include <process.h>
