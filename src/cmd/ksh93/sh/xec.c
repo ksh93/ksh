@@ -53,6 +53,7 @@ static void	sh_funct(Namval_t*, int, char*[], struct argnod*,int);
 static void	coproc_init(int pipes[]);
 
 static void	*timeout;
+static sigset_t	forkoldmask;	/* mask saved before blocking signals around fork() */
 static char	nlock;
 static char	pipejob;
 
@@ -1693,10 +1694,16 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				if(rewrite)
 				{
 					job_lock();
+					{
+						sigset_t allmask;
+						sigfillset(&allmask);
+						sigprocmask(SIG_BLOCK, &allmask, &forkoldmask);
+					}
 					while((parent = fork()) < 0)
 						_sh_fork(parent, 0, NULL);
 					if(parent)
 					{
+						sigprocmask(SIG_SETMASK, &forkoldmask, NULL);
 						job.toclear = 0;
 						job_post(parent,0);
 						job_wait(parent);
@@ -1821,6 +1828,7 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 				/* This is the last command, so avoid creating a subshell, but still act like one */
 				size_t nsig;
 				int jmpval;
+				sig_atomic_t save_sigcritical = sh.sigcritical;
 				struct checkpt *buffp = stkalloc(sh.stk,sizeof(struct checkpt));
 				/* Save traps for printing, then reset them */
 				memset(sh.st.trapnofree, 0xFF, sizeof sh.st.trapnofree);
@@ -1828,7 +1836,9 @@ int sh_exec(const Shnode_t *t, int exec_flags)
 					sh.st.otrapcom = memcpy(stkalloc(sh.stk, nsig), sh.st.trapcom, nsig);
 				else
 					sh.st.otrapcom = NULL;
+				sh.sigcritical |= SH_SIGDEFER;
 				sh_sigreset(0);
+				sh.sigcritical = save_sigcritical;
 				/* Reseed $RANDOM and increment ${.sh.subshell} */
 				sh_invalidate_rand_seed();
 				sh.realsubshell++;
@@ -2841,7 +2851,7 @@ pid_t _sh_fork(pid_t parent,int flags,int *jobid)
 				sigfillset(&mask);
 				sigprocmask(SIG_BLOCK,&mask,&oldmask);
 				if(timeout)
-					sigsuspend(&oldmask);
+					sigsuspend(&forkoldmask);
 				sigprocmask(SIG_SETMASK,&oldmask,NULL);
 			}
 			else if(forkcnt>1000UL)
@@ -2954,6 +2964,8 @@ pid_t _sh_fork(pid_t parent,int flags,int *jobid)
 	if((flags&FAMP) && sh.coutpipe>1)
 		sh_close(sh.coutpipe);
 	sh.sigcritical = 0;
+	/* restore the pre-fork mask: signals sent to this child while blocked now deliver */
+	sigprocmask(SIG_SETMASK, &forkoldmask, NULL);
 	sh_sigcheck();
 	return 0;
 }
@@ -2978,7 +2990,14 @@ pid_t sh_fork(int flags, int *jobid)
 	sh.trapnote &= ~SH_SIGTERM;
 	job_fork(-1);
 	sh.sigcritical |= SH_SIGDEFER;
+	/* block signals so one sent to the child before it resets its traps is not lost */
+	{
+		sigset_t allmask;
+		sigfillset(&allmask);
+		sigprocmask(SIG_BLOCK, &allmask, &forkoldmask);
+	}
 	while(_sh_fork(parent=fork(),flags,jobid) < 0);
+	sigprocmask(SIG_SETMASK, &forkoldmask, NULL);
 	sh_stats(STAT_FORKS);
 	sh.sigcritical = 0;
 	job_fork(parent);

@@ -2,6 +2,11 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-28:
+
+- Fixed signals sent to a child process just before it starts an
+  external command being lost instead of killing the command.
+
 2026-12-27:
 
 - Prompts shown by libcmd built-ins such as 'rm -i' (for example

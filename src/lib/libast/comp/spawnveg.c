@@ -40,7 +40,28 @@
  */
 static void setup_child(pid_t pgid, int tcfd)
 {
+	struct sigaction action, cur;
+	sigset_t allmask, oldmask;
+	int sig;
+
 	sigcritical(0);
+	/*
+	 * Block all signals, reset caught signals to SIG_DFL, restore the
+	 * mask, so a signal arriving before execve() acts with its post-exec
+	 * disposition instead of being lost in the caller's handler.
+	 */
+	sigfillset(&allmask);
+	sigprocmask(SIG_BLOCK, &allmask, &oldmask);
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = SIG_DFL;
+	sigemptyset(&action.sa_mask);
+	for (sig = 1; sig <= sig_info.sigmax; sig++)
+	{
+		if (sigaction(sig, NULL, &cur) == 0 &&
+		    cur.sa_handler != SIG_DFL && cur.sa_handler != SIG_IGN)
+			sigaction(sig, &action, NULL);
+	}
+	sigprocmask(SIG_SETMASK, &oldmask, NULL);
 	if (pgid == -1)
 		setsid();
 	else if (pgid)
