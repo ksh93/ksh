@@ -85,10 +85,11 @@ static int ondefpath(const char *name)
 static int path_execve(const char *path, char *const argv[], char *const envp[])
 {
 	struct sigaction action, saved[SH_TRAP];
-	sigset_t allmask, changed, oldmask;
+	sigset_t allmask, changed, emptymask, oldmask;
 	int sig, r, err, ran_trap = 0;
 
 	sigemptyset(&changed);
+	sigemptyset(&emptymask);
 	memset(&action, 0, sizeof(action));
 	action.sa_handler = SIG_DFL;
 	sigemptyset(&action.sa_mask);
@@ -152,7 +153,8 @@ static int path_execve(const char *path, char *const argv[], char *const envp[])
 		}
 		break;
 	}
-	sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	/* exec with all signals unblocked: do not leak shell-internal blocks into the new program */
+	sigprocmask(SIG_SETMASK, &emptymask, NULL);
 	r = execve(path, argv, envp);
 	err = errno;
 	if (r < 0)
