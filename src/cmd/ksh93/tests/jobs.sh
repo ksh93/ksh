@@ -159,4 +159,58 @@ got=$(jobs -l)
 	"(got $(printf %q "$got"))"
 
 # ======
+# 'fg' on a stopped job in a script (job control on, but no terminal):
+# the job must be resumed with SIGCONT. Without that, 'fg' waited
+# forever. And if the resumed job stops again, 'fg' must return
+# promptly with the job still listed as stopped, not hang. Run the
+# scenario in a nested shell and poll for a marker file it creates
+# at the end, so that a regression makes this test fail gracefully
+# instead of hanging forever.
+cat >fgtest.sh <<'EOF'
+set -m
+sleep 1 & pid=$!
+kill -TSTP $pid
+for ((i=0; i<50; i++)); do
+	jobs >fgjobs.txt
+	[[ $(<fgjobs.txt) == *Stopped* ]] && break
+	sleep 0.05
+done
+fg >/dev/null 2>&1
+echo first-fg-done
+kill $pid 2>/dev/null && echo first-leaked
+sleep 5 & pid=$!
+kill -TSTP $pid
+for ((i=0; i<50; i++)); do
+	jobs >fgjobs.txt
+	[[ $(<fgjobs.txt) == *Stopped* ]] && break
+	sleep 0.05
+done
+(sleep 0.5; kill -TSTP $pid) &
+fg >/dev/null 2>&1
+echo second-fg-done
+jobs
+kill -KILL $pid 2>/dev/null
+wait 2>/dev/null
+echo all-done
+>fgdone
+EOF
+"$SHELL" fgtest.sh >out 2>/dev/null & npid=$!
+for ((i=0; i<100; i++)); do
+	[[ -e fgdone ]] && break
+	kill -0 $npid 2>/dev/null || break
+	sleep 0.1
+done
+if [[ -e fgdone ]]; then
+	wait $npid 2>/dev/null
+	[[ $(<out) == *'first-fg-done'*'second-fg-done'*'Stopped'* ]] ||
+		err_exit "'fg' on stopped job without a terminal misbehaved (got $(printf %q "$(<out)"))"
+	[[ $(<out) != *'first-leaked'* ]] ||
+		err_exit "'fg' on stopped job without a terminal left the job running (got $(printf %q "$(<out)"))"
+else
+	kill -KILL $npid 2>/dev/null
+	wait $npid 2>/dev/null
+	err_exit "'fg' on stopped job without a terminal hangs"
+fi
+
+# ======
 END_TESTS

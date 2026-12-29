@@ -2,6 +2,11 @@ This documents significant changes in the dev branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-29:
+
+- Fixed 'fg' hanging forever on a stopped job in a script with job control
+  on (set -m) but standard input not on a terminal.
+
 2026-12-28:
 
 - Fixed signals sent to a child process just before it starts an

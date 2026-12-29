@@ -732,7 +732,14 @@ int job_close(void)
 static void job_set(struct process *pw)
 {
 	if(!job.jobcontrol)
+	{
+		/*
+		 * Job control is not on a terminal, but a stopped job must still
+		 * be resumed, or the job_wait() caller would wait for it forever.
+		 */
+		job_unstop(pw,1);
 		return;
+	}
 	/* save current terminal state */
 	tty_get(job.fd,&my_stty);
 	if(pw->p_flag&P_STTY)
@@ -1487,8 +1494,29 @@ int	job_wait(pid_t pid)
 					tcsetpgrp(job.fd,pw->p_pgrp);
 					killpg(pw->p_pgrp,SIGCONT);
 				}
-				else /* ignore stop when non-interactive */
+				else /* no terminal job control */
+				{
+					struct process *pm;
+					int moved2fg = 0;
+					for(pm=job_byjid(pw->p_job); pm; pm=pm->p_nxtproc)
+					{
+						if(pm->p_flag&P_MOVED2FG)
+						{
+							moved2fg = 1;
+							break;
+						}
+					}
+					/*
+					 * If 'fg' moved this job to the foreground and it stopped again,
+					 * return instead of waiting forever. Otherwise ignore the stop.
+					 */
+					if(moved2fg)
+					{
+						pm->p_flag &= ~P_MOVED2FG;
+						break;
+					}
 					pw->p_flag &= ~(P_NOTIFY|P_SIGNALLED|P_STOPPED|P_EXITSAVE);
+				}
 			}
 			else
 			{
@@ -1593,7 +1621,7 @@ int	job_wait(pid_t pid)
 		/* propagate keyboard interrupts to parent */
 		if((pw->p_flag&P_SIGNALLED) && pw->p_exit==SIGINT && !(sh.sigflag[SIGINT]&SH_SIGOFF))
 			kill(sh.current_pid,SIGINT);
-		else if((pw->p_flag&P_STOPPED) && pw->p_exit==SIGTSTP)
+		else if(job.jobcontrol && (pw->p_flag&P_STOPPED) && pw->p_exit==SIGTSTP)
 		{
 			job.parent = 0;
 			/* make sure the main shell handles ^Z and is not suspended itself */
