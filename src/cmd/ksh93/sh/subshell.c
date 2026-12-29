@@ -274,7 +274,7 @@ static void comsubpipescavenge(struct subshell *sp)
 /*
  * Create a pipe <pv> carrying output for command substitution <sp>.
  */
-static int comsubpipenew(struct subshell *sp, int pv[2])
+static void comsubpipenew(struct subshell *sp, int pv[2])
 {
 	comsubpipescavenge(sp);
 	sh_pipe(pv,1);
@@ -286,10 +286,11 @@ static int comsubpipenew(struct subshell *sp, int pv[2])
 	pv[0] = sh_iomovefd(pv[0],sh_iosafefd(10));
 	if(fcntl(pv[0],F_SETFL,O_NONBLOCK) < 0)
 	{
+		sh_close(pv[0]);
+		sh_close(pv[1]);
 		errormsg(SH_DICT,ERROR_system(1),e_pipe);
 		UNREACHABLE();
 	}
-	return 1;
 }
 
 /*
@@ -304,7 +305,8 @@ int sh_comsubpipe(int pv[2])
 	struct subshell *sp = comsubdata();
 	if(!sp || !comsubstdout(sp))
 		return 0;
-	return comsubpipenew(sp,pv);
+	comsubpipenew(sp,pv);
+	return 1;
 }
 
 /*
@@ -890,7 +892,10 @@ void sh_subfork(void)
 		 * restored after the current command in the child.
 		 */
 		if(csp_sp && (comsubstdout(csp_sp) || sh_comsubsaved(csp_sp)))
-			csp = comsubpipenew(csp_sp,cspv);
+		{
+			comsubpipenew(csp_sp,cspv);
+			csp = 1;
+		}
 	}
 	sh.curenv = 0;
 	if(pid = sh_fork(F_SUBFORK,NULL))
