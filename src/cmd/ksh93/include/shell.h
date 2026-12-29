@@ -317,7 +317,8 @@ struct Shell_s
 	char		intrap_exit_n;	/* set if 'exit n' within trap */
 	char		comsub;		/* set to 1 when in `...`, 2 when in ${ ...; }, 3 when in $(...); not reset upon fork */
 	char		subshare;	/* set when comsub==2 (shared-state ${ ...; } command substitution) */
-	char		forked;
+	uint32_t	srand_upper_bound;
+	char		forked;		/* set when ^Z stops a builtin/subshell/function that has no child process to stop */
 	char		binscript;
 	char		funload;	/* set while autoloading a function via funload() */
 	char		used_pos;	/* used positional parameter */
