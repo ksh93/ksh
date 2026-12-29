@@ -11,6 +11,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   the trap action, and signal traps triggered from the EXIT trap action
   being discarded at exit instead of running.
 
+- Fixed 'set -e' being ignored inside trap actions: a failing command in a
+  trap action again runs the ERR trap, if set, and exits with the failing
+  command's status. Bugs introduced on 2024-02-22 and 2026-12-22.
+
 2026-12-28:
 
 - Fixed signals sent to a child process just before it starts an
