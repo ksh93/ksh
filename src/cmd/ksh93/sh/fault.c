@@ -670,16 +670,7 @@ void	sh_chktrap(void)
 	char	*trap;
 	if(sh.trapnote & SH_SIGPENDING)
 		sh_sigprocess();
-	/*
-	 * Defer traps arriving during a trap action until it completes, except in the EXIT trap
-	 * run by sh_done(), where a nested signal trap would otherwise be lost at shell exit.
-	 */
-	if(sh.intrap && !indone)
-		return;
-	if(!(sh.trapnote & SH_SIGTRAPBITS))
-		sig=0;
-	sh.trapnote &= ~SH_SIGTRAP;
-	/* execute errexit trap first */
+	/* execute errexit trap first (also within trap actions) */
 	if(sh_isstate(SH_ERREXIT) && sh.exitval)
 	{
 		sig_atomic_t	sav_trapnote = sh.trapnote & SH_SIGTRAPBITS;
@@ -699,9 +690,24 @@ void	sh_chktrap(void)
 		{
 			struct checkpt	*pp = (struct checkpt*)sh.jmplist;
 			pp->mode = SH_JMPEXIT;
+			/*
+			 * In a trap action, don't let the enclosing trap
+			 * restore its pre-trap status over this failure.
+			 */
+			if(sh.intrap)
+				sh.intrap_exit_n = 1;
 			sh_exit(sh.exitval);
 		}
 	}
+	/*
+	 * Defer signal traps arriving during a trap action until it completes, except in the EXIT
+	 * trap run by sh_done(), where a nested signal trap would otherwise be lost at shell exit.
+	 */
+	if(sh.intrap && !indone)
+		return;
+	if(!(sh.trapnote & SH_SIGTRAPBITS))
+		sig = 0;
+	sh.trapnote &= ~SH_SIGTRAP;
 #if SHOPT_BGX
 	if((sh.sigflag[SIGCHLD]&SH_SIGTRAP) && sh.st.trapcom[SIGCHLD])
 		job_chldtrap(1);

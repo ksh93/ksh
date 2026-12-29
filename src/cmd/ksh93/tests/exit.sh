@@ -277,6 +277,30 @@ exp=$?
 got=$("$SHELL" -c "trap 'echo INT-TRAP' INT; trap 'echo EXIT-START; kill -s INT \$\$; echo EXIT-END' EXIT; exit 5" 2>/dev/null)
 [[ $got == $'EXIT-START\nINT-TRAP\nEXIT-END' ]] || err_exit "signal trap during EXIT trap not run nested (got $(printf %q "$got"))"
 
+# 'set -e' is enforced inside trap actions: a failing command there
+# runs the ERR trap, if set, and exits with the failing status,
+# without the pre-trap status being restored over it.
+got=$("$SHELL" -c 'set -e; trap "false; echo BUG" USR1; kill -s USR1 $$' 2>/dev/null)
+exp=$?
+[[ -z $got && $exp == 1 ]] || err_exit "'set -e' ignored in trap action (got $(printf %q "$got"), status $exp, expected 1)"
+
+got=$("$SHELL" -c 'set -e; trap "false; echo BUG" USR1; if kill -s USR1 $$; then :; fi; echo end' 2>/dev/null)
+exp=$?
+[[ -z $got && $exp == 1 ]] || err_exit "'set -e' ignored in trap action from tested context (got $(printf %q "$got"), status $exp, expected 1)"
+
+"$SHELL" -c 'set -e; trap "false; echo BUG" EXIT; exit 5' 2>/dev/null
+exp=$?
+[[ $exp == 1 ]] || err_exit "'set -e' in EXIT trap not honoured (got $exp, expected 1)"
+
+cat >errtrap.sh <<'EOF'
+set -e
+trap 'trap "echo ERR-TRAP" ERR; false; echo after' USR1
+kill -s USR1 $$
+EOF
+got=$("$SHELL" errtrap.sh 2>/dev/null)
+exp=$?
+[[ $got == ERR-TRAP && $exp == 1 ]] || err_exit "ERR trap in trap action not run on failure (got $(printf %q "$got"), status $exp, expected 1)"
+
 # An empty EXIT trap set in a KornShell function or subshell must not crash.
 # Run each case in a separate shell so a crash does not abort this script.
 got=$("$SHELL" -c 'function f { trap "" EXIT; }; f; echo ok' 2>&1)
