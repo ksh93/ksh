@@ -15,6 +15,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
   trap action again runs the ERR trap, if set, and exits with the failing
   command's status. Bugs introduced on 2024-02-22 and 2026-12-22.
 
+- Fixed a hang in command substitutions that could occur when a subshell
+  forked while a file descriptor was locally closed by a redirection.
+  Bug introduced on 2026-12-24.
+
 2026-12-28:
 
 - Fixed signals sent to a child process just before it starts an
