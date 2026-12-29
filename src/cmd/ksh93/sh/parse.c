@@ -1006,7 +1006,7 @@ static Shnode_t *funct(Lex_t *lexp)
 			slp->slptr = NULL;
 			stkclose(slptr_save);
 		}
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	}
 	sh.st.staklist = (struct slnod*)slp;
 	fp->functtre = t;

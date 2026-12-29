@@ -190,7 +190,7 @@ void	sh_timetraps(void)
 					fcrestore(&savefc);
 					errno = oerrno;
 					if(jmpval>SH_JMPTRAP)
-						siglongjmp(*sh.jmplist,jmpval);
+						siglongjmp(sh.jmplist->buff,jmpval);
 				}
 				tp->flags &= ~L_FLAG;
 				if(!tp->flags)

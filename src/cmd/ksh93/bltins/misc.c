@@ -159,7 +159,7 @@ int    b_exec(int argc,char *argv[], Shbltin_t *context)
 			t->comarg.dp = dp;
 			sh_exec((Shnode_t*)t,sh_isstate(SH_ERREXIT));
 			sh_offstate(SH_EXEC);
-			siglongjmp(*sh.jmplist,SH_JMPEXIT);
+			siglongjmp(sh.jmplist->buff,SH_JMPEXIT);
 		}
 		/* act on queued signals before the trap reset discards them */
 		if (sh.trapnote & SH_SIGPENDING)
@@ -355,7 +355,7 @@ int    b_dot_cmd(int n,char *argv[],Shbltin_t *context)
 	sh.topscope = (Shscope_t*)prevscope;
 	nv_putval(SH_PATHNAMENOD, sh.st.filename ,NV_NOFREE);
 	if(jmpval && jmpval!=SH_JMPFUN)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return sh.exitval;
 }
 

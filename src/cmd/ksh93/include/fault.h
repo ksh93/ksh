@@ -104,7 +104,7 @@ struct funtrap
 struct checkpt
 {
 	sigjmp_buf	buff;
-	sigjmp_buf	*prev;
+	struct checkpt	*prev;
 	int		topfd;
 	int		mode;
 	struct openlist	*olist;
@@ -118,7 +118,7 @@ struct checkpt
 	(bp)->topfd = sh.topfd, \
 	(bp)->prev = sh.jmplist, \
 	(bp)->err = *ERROR_CONTEXT_BASE, \
-	sh.jmplist = (sigjmp_buf*)(&(bp)->buff) \
+	sh.jmplist = (bp) \
 )
 #define sh_popcontext(bp) \
 ( \

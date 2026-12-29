@@ -1541,7 +1541,7 @@ static int unall(int argc, char **argv, Dt_t *troot)
 		}
 		sh_popcontext(&buff);
 		if(jmpval > SH_JMPCMD)
-			siglongjmp(*sh.jmplist,jmpval);
+			siglongjmp(sh.jmplist->buff,jmpval);
 		if(jmpval)
 		{
 			r = 1;

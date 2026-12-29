@@ -722,7 +722,7 @@ Sfdouble_t sh_strnum(const char *str, char** ptr, int fatal)
 	if(ptr)
 		*ptr = last;
 	if(jmpval > SH_JMPEVAL)
-		siglongjmp(*sh.jmplist,jmpval);
+		siglongjmp(sh.jmplist->buff,jmpval);
 	return d;
 }
 
