@@ -278,6 +278,12 @@ static int comsubpipenew(struct subshell *sp, int pv[2])
 {
 	comsubpipescavenge(sp);
 	sh_pipe(pv,1);
+	/*
+	 * Move the read end to a safe file descriptor. sh_pipe() may have allocated it
+	 * on a locally closed file descriptor, which would be closed again (and reused)
+	 * when that redirection is restored, leaving the registered read end dangling.
+	 */
+	pv[0] = sh_iomovefd(pv[0],sh_iosafefd(10));
 	if(fcntl(pv[0],F_SETFL,O_NONBLOCK) < 0)
 	{
 		errormsg(SH_DICT,ERROR_system(1),e_pipe);

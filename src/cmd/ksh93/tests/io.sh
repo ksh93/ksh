@@ -1115,6 +1115,30 @@ got=$(
 )
 [[ $got == 'test' ]] || err_exit "File descriptor is unexpectedly closed after exec in shared-state command substitution" \
 	"(expected 'test', got $(printf %q "$got"))"
+
+# A subshell fork inside a command substitution, while file descriptors are
+# locally closed by a redirection, must not hang when the command substitution
+# collects its output.
+: >"$tmp/issue161.out"
+(	exec 3>&1 4>&2
+	x=$( (echo A) | ( ulimit -c 0; echo done >/dev/null ) >&4 3>&- 4>&- 5>&- )
+	echo test >"$tmp/issue161.out"
+) &
+test_pid=$!
+(sleep 3; kill -s KILL "$test_pid" 2>/dev/null) &	# watchdog to keep a hang from hanging the entire suite
+sleep_pid=$!
+wait "$test_pid" 2>/dev/null
+e=$?
+kill "$sleep_pid" 2>/dev/null
+if	((e))
+then	err_exit "comsub hangs after subshell fork with locally closed file descriptors" \
+		"(got status $e$( ((e>128)) && print -n /SIG && kill -l "$e"))"
+elif	[[ $(<"$tmp/issue161.out") != 'test' ]]
+then	err_exit "comsub output lost after subshell fork with locally closed file descriptors" \
+		"(expected 'test', got $(printf %q "$(<"$tmp/issue161.out")"))"
+fi
+unset test_pid sleep_pid e
+
 got=$(
 	before=${.sh.pid}
 	{ :; } 9>&-
