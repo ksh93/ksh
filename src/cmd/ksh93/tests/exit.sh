@@ -258,6 +258,25 @@ exp=9
 (trap 'false; exit' EXIT; exit 9)
 let "(got=$?)==exp" || err_exit "explicit exit status outside trap not honoured (got $got, expected $exp)"
 
+# An 'exit n' contained in a subshell inside a trap action must not
+# leak into $? after the trap action: $? shall be restored to its
+# pre-trap value. And a signal trap triggered from the EXIT trap
+# action must run nested (not be discarded at exit), with its own
+# 'exit' governing the shell's final exit status.
+got=$("$SHELL" -c "trap '(exit 3) && echo BUG' INT; kill -s INT \$\$; echo after=\$?" 2>/dev/null)
+[[ $got == after=0 ]] || err_exit "subshell 'exit n' in trap leaked into pre-trap status (got $(printf %q "$got"))"
+
+got=$("$SHELL" -c "trap '(exit 3); echo in-exit-trap' EXIT; exit 5" 2>/dev/null)
+exp=$?
+[[ $got == in-exit-trap && $exp == 5 ]] || err_exit "subshell 'exit n' in EXIT trap leaked (got $(printf %q "$got"), status $exp)"
+
+"$SHELL" -c "trap exit INT; trap 'true; kill -s INT \$\$' EXIT; false" 2>/dev/null
+exp=$?
+[[ $exp == 0 ]] || err_exit "bare exit in signal trap nested in EXIT trap ignored (got $exp, expected 0)"
+
+got=$("$SHELL" -c "trap 'echo INT-TRAP' INT; trap 'echo EXIT-START; kill -s INT \$\$; echo EXIT-END' EXIT; exit 5" 2>/dev/null)
+[[ $got == $'EXIT-START\nINT-TRAP\nEXIT-END' ]] || err_exit "signal trap during EXIT trap not run nested (got $(printf %q "$got"))"
+
 # An empty EXIT trap set in a KornShell function or subshell must not crash.
 # Run each case in a separate shell so a crash does not abort this script.
 got=$("$SHELL" -c 'function f { trap "" EXIT; }; f; echo ok' 2>&1)

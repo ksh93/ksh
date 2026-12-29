@@ -99,6 +99,7 @@ static struct subshell
 	char		jobcontrol;
 	char		subshare;
 	char		comsub;
+	char		intrap_exit_n;
 	uint8_t		fdstatus;
 #if !_lib_openat
 	char		pwdclose;
@@ -1857,6 +1858,8 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	sp->options = sh.options;
 	sp->subshare = sh.subshare;
 	sp->comsub = sh.comsub;
+	sp->intrap_exit_n = sh.intrap_exit_n;
+	sh.intrap_exit_n = 0;
 	sp->pwdfd = -1;	/* pwdfd should not be initialized to stdin */
 	sp->topfd = sh.topfd;
 	sh_sigcheck();
@@ -2318,6 +2321,7 @@ Sfio_t *sh_subshell(Shnode_t *t, int flags, char comsub)
 	sh.realsubshell--;		/* decrease ${.sh.subshell} */
 	subshell_data = sp->prev;
 	sh_popcontext(&checkpoint);
+	sh.intrap_exit_n = sp->intrap_exit_n;
 	if(!argsav  ||  argsav->dolrefcnt==argcnt)
 		sh_argfree(argsav);
 	/* disarm critical signal region */
