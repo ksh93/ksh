@@ -672,8 +672,12 @@ void	sh_chktrap(void)
 		sh_sigprocess();
 	if(sh.trapnote&SH_SIGALRM)
 		sh_timetraps();
-	/* Defer traps arriving during a trap action until it completes. */
-	if(sh.intrap)
+	/*
+	 * Defer traps arriving during a trap action until it completes,
+	 * except in the EXIT trap run by sh_done(), where a nested
+	 * signal trap would otherwise be lost at shell exit.
+	 */
+	if(sh.intrap && !indone)
 		return;
 	if(!(sh.trapnote & SH_SIGTRAPBITS))
 		sig=0;
@@ -776,7 +780,12 @@ int sh_trap(const char *trap, int mode)
 			sh_eval(sp,0);
 		}
 	}
-	else if(indone)
+	/*
+	 * Convert an exit longjmp to a trap return only in the
+	 * outermost trap frame; nested frames must let it
+	 * propagate so enclosing trap actions unwind too.
+	 */
+	else if(indone && sh.intrap==1)
 	{
 		if(jmpval==SH_JMPSCRIPT)
 			indone=0;
@@ -790,18 +799,28 @@ int sh_trap(const char *trap, int mode)
 	sh.intrap--;
 	sfsync(sh.outpool);
 	savxit_return = sh.exitval;
-	if(sh.intrap_exit_n)
-		sh.intrap_exit_n = 0;
-	else if(!(sh.exitval & SH_EXITSIG) || sh.chldexitsig)
+	if(sh.intrap_exit_n && jmpval)
 	{
 		/*
-		 * Restore the pre-trap status after a normal trap action. If the
-		 * trap was interrupted by a signal sent to the shell itself, keep
-		 * the signal status so the shell terminates instead of silently
-		 * returning to the code that ran the trap. A signal status from a
-		 * child process is part of the trap action and is still restored.
+		 * 'exit n' here overrides restoring the pre-trap status,
+		 * unless the trap completed normally (contained in a
+		 * subshell). Clear the flag only when unwinding outermost.
 		 */
-		sh.exitval = savxit;
+		if(!sh.intrap)
+			sh.intrap_exit_n = 0;
+	}
+	else
+	{
+		sh.intrap_exit_n = 0;
+		if(!(sh.exitval & SH_EXITSIG) || sh.chldexitsig)
+		{
+			/*
+			 * Restore the pre-trap status after a normal trap action; keep
+			 * the signal status if interrupted by a signal to the shell
+			 * itself, so it terminates. Child signal statuses still restore.
+			 */
+			sh.exitval = savxit;
+		}
 	}
 	stkset(sh.stk,savptr,staktop);
 	fcrestore(&savefc);
@@ -812,7 +831,16 @@ int sh_trap(const char *trap, int mode)
 	sh.chldexitsig = save_chldexitsig;
 	exitset();
 	if(jmpval>SH_JMPTRAP && (((struct checkpt*)sh.jmpbuffer)->prev || ((struct checkpt*)sh.jmpbuffer)->mode==SH_JMPSCRIPT))
+	{
+		/*
+		 * An exit unwinding through this trap action must
+		 * not let enclosing trap frames restore their
+		 * pre-trap status.
+		 */
+		if(jmpval==SH_JMPEXIT && sh.intrap)
+			sh.intrap_exit_n = 1;
 		siglongjmp(*sh.jmplist,jmpval);
+	}
 	return savxit_return;
 }
 

@@ -7,6 +7,10 @@ Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 - Fixed 'fg' hanging forever on a stopped job in a script with job control
   on (set -m) but standard input not on a terminal.
 
+- Fixed an 'exit n' in a subshell inside a trap action leaking into $? after
+  the trap action, and signal traps triggered from the EXIT trap action
+  being discarded at exit instead of running.
+
 2026-12-28:
 
 - Fixed signals sent to a child process just before it starts an
