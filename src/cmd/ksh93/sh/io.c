@@ -44,6 +44,7 @@
 #include	"timeout.h"
 #include	"FEATURE/externs"
 #include	"FEATURE/poll"
+#include	"FEATURE/bugs"
 
 #ifdef	FNDELAY
 #   ifdef EAGAIN
@@ -900,6 +901,63 @@ int sh_open(const char *path, int flags, ...)
 	}
 	else
 	{
+#if _kernelbug_fifo_open_eintr
+		sigset_t	mask, oldmask;
+		int		blocked = 0;
+		int		want_block = 0;
+		int		save_errno = 0;
+		/*
+		 * Block SIGCHLD while opening a file that may block (a FIFO). On some kernels its handler
+		 * can incorrectly interrupt the open after the FIFO rendezvous completed in the kernel,
+		 * discarding the file descriptor and returning EINTR. A retry may then block for a peer
+		 * that has already terminated. Blocking SIGCHLD makes the open(2) complete normally.
+		 * O_NONBLOCK and O_RDWR opens cannot block on a FIFO, so they need no protection.
+		 */
+		if(!(flags & O_NONBLOCK) && (flags & O_ACCMODE) != O_RDWR)
+		{
+			sigemptyset(&mask);
+			sigaddset(&mask,SIGCHLD);
+			if(sigprocmask(SIG_BLOCK,&mask,&oldmask) == 0)
+				want_block = blocked = 1;
+		}
+		while(1)
+		{
+			fd = open(path, flags, mode);
+			if(fd >= 0)
+				break;
+			save_errno = errno;
+			if(save_errno != EINTR)
+				break;
+			if(blocked)
+			{
+				/*
+				 * Restore the original mask before processing signals, so that a
+				 * longjmp out of signal processing cannot leak the blocked mask.
+				 */
+				sigprocmask(SIG_SETMASK,&oldmask,NULL);
+				blocked = 0;
+			}
+			if(sh.trapnote & SH_SIGPENDING)
+				sh_sigprocess();
+			errno = save_errno;
+			if(sh.trapnote & SH_SIGTRAPBITS)
+				break;
+			if(want_block)
+			{
+				if(sigprocmask(SIG_BLOCK,&mask,&oldmask) == 0)
+					blocked = 1;
+				else
+					want_block = 0;
+			}
+		}
+		if(blocked)
+			sigprocmask(SIG_SETMASK,&oldmask,NULL);
+		if(fd < 0)
+		{
+			errno = save_errno;
+			return -1;
+		}
+#else
 		while((fd = open(path, flags, mode)) < 0)
 		{
 			if(errno==EINTR && (sh.trapnote & SH_SIGPENDING))
@@ -907,6 +965,7 @@ int sh_open(const char *path, int flags, ...)
 			if(errno!=EINTR || (sh.trapnote & SH_SIGTRAPBITS))
 				return -1;
 		}
+#endif /* _kernelbug_fifo_open_eintr */
 	}
  ok:
 	flags &= O_ACCMODE;

@@ -1,0 +1,244 @@
+# Tests for system bugs that require workarounds
+
+tst kernelbug_fifo_open_eintr note{ open(2) on FIFO may throw EINTR after reader and writer connected (kernel bug) }end output{
+	#define _DEFAULT_SOURCE 1
+	#include <sys/types.h>
+	#include <sys/stat.h>
+	#include <sys/wait.h>
+	#include <fcntl.h>
+	#include <signal.h>
+	#include <unistd.h>
+	#include <errno.h>
+	#include <string.h>
+	#include <stdlib.h>
+	#include <stdio.h>
+	#include <time.h>
+
+	#define ITERATIONS	3000
+	#define ITER_SECONDS	5
+	#define TOTAL_SECONDS	60
+
+	static volatile sig_atomic_t chld_seen;
+	static volatile sig_atomic_t writer_pid;
+
+	static void on_chld(int sig)
+	{
+		(void)sig;
+		chld_seen++;
+	}
+
+	static void on_alrm(int sig)
+	{
+		(void)sig;
+		if (writer_pid > 0)
+			kill((pid_t)writer_pid, SIGKILL);
+		_exit(124);
+	}
+
+	static void sleep_ms(int ms)
+	{
+		struct timespec ts;
+		ts.tv_sec = ms / 1000;
+		ts.tv_nsec = (long)(ms % 1000) * 1000000L;
+		while (nanosleep(&ts, &ts) < 0 && errno == EINTR)
+			;
+	}
+
+	/* one detector worker; never returns */
+	static void worker(const char *fifo)
+	{
+		struct sigaction sa;
+		int i;
+
+		(void)setpgid(0, 0);
+		memset(&sa, 0, sizeof sa);
+		sa.sa_handler = on_chld;
+		sigemptyset(&sa.sa_mask);
+		sa.sa_flags = 0;
+		if (sigaction(SIGCHLD, &sa, NULL) < 0)
+			_exit(3);
+		memset(&sa, 0, sizeof sa);
+		sa.sa_handler = on_alrm;
+		sigemptyset(&sa.sa_mask);
+		sa.sa_flags = 0;
+		if (sigaction(SIGALRM, &sa, NULL) < 0)
+			_exit(3);
+		for (i = 0; i < ITERATIONS; i++)
+		{
+			char buf[8];
+			ssize_t n = 0, r;
+			pid_t pid;
+			int fd = -1, status = 0;
+
+			chld_seen = 0;
+			pid = fork();
+			if (pid < 0)
+				break;
+			if (pid == 0)
+			{
+				int wfd;
+				struct sigaction sa2;
+				memset(&sa2, 0, sizeof sa2);
+				sa2.sa_handler = SIG_DFL;
+				sigemptyset(&sa2.sa_mask);
+				/* sigaction(2), not signal(3): libast's ast_map.h maps signal to _ast_signal */
+				sigaction(SIGALRM, &sa2, NULL);
+				sigaction(SIGCHLD, &sa2, NULL);
+				alarm(0);
+				wfd = open(fifo, O_WRONLY);
+				if (wfd < 0)
+					_exit(2);
+				if (write(wfd, "foo", 3) != 3)
+					_exit(3);
+				close(wfd);
+				_exit(0);
+			}
+			writer_pid = (sig_atomic_t)pid;
+			alarm(ITER_SECONDS);
+			while (1)
+			{
+				fd = open(fifo, O_RDONLY);
+				if (fd >= 0)
+					break;
+				if (errno != EINTR)
+				{
+					alarm(0);
+					kill(pid, SIGKILL);
+					while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+						;
+					_exit(3);
+				}
+				if (chld_seen)
+				{
+					while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+						;
+					alarm(0);
+					if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+						_exit(0);	/* bug: EINTR after writer completed */
+					i--;
+					writer_pid = 0;
+					goto next;
+				}
+			}
+			alarm(0);
+			while (1)
+			{
+				r = read(fd, buf + n, sizeof buf - (size_t)n);
+				if (r > 0)
+				{
+					n += r;
+					continue;
+				}
+				if (r == 0)
+					break;
+				if (errno == EINTR)
+					continue;
+				break;
+			}
+			close(fd);
+			while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+				;
+			if (n != 3 || memcmp(buf, "foo", 3) != 0)
+				_exit(3);
+			if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+				_exit(3);
+		next:
+			writer_pid = 0;
+		}
+		if (i >= ITERATIONS)
+			_exit(1);
+		_exit(3);
+	}
+
+	int main(int argc, char **argv)
+	{
+		char base[1024], fifos[8][1100];
+		long ncpu;
+		int nworkers, i, remaining, total = 0, bug = 0, clean = 0, incon = 0, st;
+		pid_t pids[8];
+		time_t start;
+
+		if (argc < 1 || strlen(argv[0]) > 900)
+			return 0;	/* inconclusive: enable the workaround */
+		strcpy(base, argv[0]);
+	#ifdef _SC_NPROCESSORS_ONLN
+		ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+	#else
+		ncpu = 4;
+	#endif
+		if (ncpu < 4)
+			ncpu = 4;
+		if (ncpu > 8)
+			ncpu = 8;
+		nworkers = (int)ncpu;
+		for (i = 0; i < nworkers; i++)
+		{
+			pids[i] = -1;
+			snprintf(fifos[i], sizeof fifos[i], "%s.F%d", base, i);
+			unlink(fifos[i]);
+			if (mkfifo(fifos[i], 0600) < 0)
+				return 0;	/* inconclusive: enable the workaround */
+		}
+		for (i = 0; i < nworkers; i++)
+		{
+			pid_t p = fork();
+			if (p == 0)
+				worker(fifos[i]);
+			if (p < 0)
+				continue;
+			(void)setpgid(p, p);
+			pids[i] = p;
+		}
+		remaining = 0;
+		for (i = 0; i < nworkers; i++)
+			if (pids[i] > 0)
+				remaining++;
+		total = remaining;
+		start = time(NULL);
+		while (remaining > 0)
+		{
+			pid_t r;
+			if (total == 0 || time(NULL) - start > TOTAL_SECONDS)
+			{
+				incon = 1;
+				break;
+			}
+			r = waitpid(-1, &st, WNOHANG);
+			if (r > 0)
+			{
+				int code = WIFEXITED(st) ? WEXITSTATUS(st) : 4;
+				for (i = 0; i < nworkers; i++)
+					if (pids[i] == r)
+						pids[i] = -1;
+				if (code == 0 || code == 124)
+					bug = 1;
+				else if (code == 1)
+					clean++;
+				else
+					incon++;
+				remaining--;
+				if (bug)
+					break;
+				continue;
+			}
+			if (r < 0 && errno != EINTR)
+				break;
+			sleep_ms(20);
+		}
+		for (i = 0; i < nworkers; i++)
+		{
+			if (pids[i] > 0)
+			{
+				kill(-pids[i], SIGKILL);
+				kill(pids[i], SIGKILL);
+				while (waitpid(pids[i], &st, 0) < 0 && errno == EINTR)
+					;
+			}
+			unlink(fifos[i]);
+		}
+		/* success (exit 0) defines _kernelbug_fifo_open_eintr; inconclusive also succeeds */
+		if (bug || incon || clean != total)
+			return 0;
+		return 1;
+	}
+}end
