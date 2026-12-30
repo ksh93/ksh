@@ -163,6 +163,11 @@ make install virtual
 		exec - %{iffe_run} %{<}
 	done
 
+	make FEATURE/bugs
+		makp features/bugs
+		exec - %{iffe_run} %{<}
+	done
+
 	make FEATURE/rlimits
 		makp features/rlimits
 		exec - %{iffe_run} %{<}
@@ -719,6 +724,7 @@ make install virtual
 			prev include/timeout.h
 			prev FEATURE/externs
 			prev FEATURE/poll
+			prev FEATURE/bugs
 		done
 
 		make sh/jobs.c
