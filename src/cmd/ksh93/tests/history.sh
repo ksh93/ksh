@@ -109,6 +109,96 @@ typeset -a parallel=( )  # array of PIDs
 ) &
 parallel+=( $! )
 
+(
+	Errors=0
+	# A trapped signal interrupting a contended history lock poll in a
+	# command substitution must not longjmp out via sh_subfork() with the
+	# lock count incremented: the poll must time out with its warning.
+	cc=${CC:-cc}
+	if	command -v "$cc" >/dev/null 2>&1
+	then
+		histfile=$tmp/hist_poll/history
+		mkdir -p "${histfile%/*}" || exit
+		printf '\201\001oldcmd\n\0\0' >"$histfile"
+		cat >"${histfile%/*}/holder.c" <<-'CEOF'
+		#include <fcntl.h>
+		#include <stdio.h>
+		#include <string.h>
+		#include <unistd.h>
+		int main(int argc, char *argv[])
+		{
+			int fd;
+			struct flock fl;
+			if (argc < 2 || (fd = open(argv[1], O_RDWR)) < 0)
+				return 1;
+			fl.l_type = F_WRLCK;
+			fl.l_whence = SEEK_SET;
+			fl.l_start = 0;
+			fl.l_len = 0;
+			fl.l_pid = 0;
+			if (argc > 2 && strcmp(argv[2], "try") == 0)
+			{
+				if (fcntl(fd, F_SETLK, &fl) == 0)
+				{
+					printf("FREE\n");
+					return 0;
+				}
+				printf("HELD\n");
+				return 1;
+			}
+			if (fcntl(fd, F_SETLKW, &fl) < 0)
+				return 1;
+			printf("LOCKED\n");
+			fflush(stdout);
+			sleep(30);
+			return 0;
+		}
+		CEOF
+		if	! (unset C_INCLUDE_PATH CPATH; "$cc" -o "${histfile%/*}/holder" "${histfile%/*}/holder.c") 2>/dev/null
+		then	warning "compiling history lock holder failed -- history lock signal test skipped"
+		else
+			"${histfile%/*}/holder" "$histfile" >"${histfile%/*}/holder.out" 2>&1 &
+			holder=$!
+			for ((i = 0; i < 100; i++))
+			do	grep -q LOCKED "${histfile%/*}/holder.out" 2>/dev/null && break
+				sleep .05
+			done
+			fifo=$histfile.fifo
+			mkfifo -m 600 "$fifo" || { warning "mkfifo failed; skipping history lock signal test"; fifo=
+				kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; holder=; }
+			if	[[ -n $fifo ]]
+			then	HISTFILE=$histfile "$SHELL" -i <$fifo >$histfile.out 2>&1 &
+				hpid=$!
+				exec 9>$fifo	# keep the fifo open until the command is sent
+				print -u9 "x=\$(trap ':' USR1; print -s one; echo done); echo COMSUBDONE:\$x"
+				exec 9>&-
+				sleep .2	# let the comsub enter the contended lock poll
+				(while kill -0 $hpid 2>/dev/null; do kill -USR1 $hpid 2>/dev/null; sleep .02; done) &
+				spampid=$!
+				for ((i = 0; i < 120; i++))
+				do	grep -q "history file cannot be locked" "$histfile.out" 2>/dev/null && break
+					kill -0 $hpid 2>/dev/null || break
+					sleep .05
+				done
+				kill -9 $hpid 2>/dev/null; wait $hpid 2>/dev/null
+				kill $spampid 2>/dev/null; wait $spampid 2>/dev/null
+				kill $holder 2>/dev/null; wait $holder 2>/dev/null
+				got=$(<$histfile.out)
+				[[ $got == *"history file cannot be locked"* ]] || err_exit "signal during contended history lock poll lost the lock timeout warning" \
+					"(output: $(printf %q "$got"))"
+				got=$("${histfile%/*}/holder" "$histfile" try)
+				[[ $got == FREE ]] || err_exit "history lock still held after signal-interrupted poll" \
+					"(lockcheck: $(printf %q "$got"))"
+				unset hpid spampid
+			fi
+		fi
+		unset cc holder fifo i histfile got
+	else	warning "no C compiler available -- history lock signal test skipped"
+	fi
+	exit "$Errors"
+) &
+parallel+=( $! )
+
 # ======
 # Between 2025-05-30 and 2026-09-02, 'print -s' failed to write to the history file.
 # https://github.com/ksh93/ksh/issues/1019

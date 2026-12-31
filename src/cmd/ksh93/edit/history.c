@@ -73,6 +73,9 @@
 	int	histmask;	/* power of two mask for histcnt */ \
 	int	histlockfd;	/* lock file descriptor for history file */ \
 	int	histlockcnt;	/* history lock reference counter */ \
+	int	histsigcrit;	/* sh.sigcritical saved at outermost lock */ \
+	int	histdefer;	/* set while outermost lock defers signals */ \
+	void	*histtimer;	/* hist_touch timer handle */ \
 	char	histbuff[HIST_BSIZE+1];	/* history file buffer */ \
 	int	histwfail; \
 	_HIST_AUDIT \
@@ -210,10 +213,19 @@ static void hist_lock(History_t *hp)
 		return;
 	if (hp->histlockcnt++ > 0)
 		return;
+	/*
+	 * Defer signals until unlock, so sigcheck in the hist_setlock()'s poll loop cannot
+	 * longjmp out with the lock count incremented but the kernel lock not (yet) acquired.
+	 */
+	hp->histsigcrit = sh.sigcritical;
+	hp->histdefer = 1;
+	sh.sigcritical |= SH_SIGDEFER;
 	if (hist_setlock(hp->histlockfd, F_WRLCK) == 0)
 		return;
 	/* Lock failed somehow. Risk it and continue without; it's better than not having shell history at all. */
 	hp->histlockcnt = 0;
+	sh.sigcritical = hp->histsigcrit;
+	hp->histdefer = 0;
 	if (!warned)
 	{
 		errormsg(SH_DICT, ERROR_system(0), "%s: history file cannot be locked", hp->histname);
@@ -225,11 +237,68 @@ static void hist_lock(History_t *hp)
 
 static void hist_unlock(History_t *hp)
 {
-	if (!hp || hp->histlockfd < 0 || hp->histlockcnt <= 0)
+	if (!hp)
+		return;
+	if (hp->histlockcnt <= 0)
+	{
+		/* count already lost (e.g. failed reopen in hist_exceptf): just disarm deferral */
+		if (hp->histdefer)
+		{
+			sh.sigcritical = hp->histsigcrit;
+			hp->histdefer = 0;
+		}
+		return;
+	}
+	if (hp->histlockfd < 0)
 		return;
 	if (--hp->histlockcnt > 0)
 		return;
 	hist_setlock(hp->histlockfd, F_UNLCK);
+	if (hp->histdefer)
+	{
+		sh.sigcritical = hp->histsigcrit;
+		hp->histdefer = 0;
+	}
+}
+
+/*
+ * Force-release the history lock and restore signal deferral state.
+ * Called from the sigsetjmp landings in the locked regions below.
+ */
+static void hist_abandon(History_t *hp)
+{
+	if (!hp)
+		return;
+	if (hp->histlockfd >= 0 && hp->histlockcnt > 0)
+	{
+		hp->histlockcnt = 1;
+		hist_unlock(hp);
+	}
+	else if (hp->histdefer)
+	{
+		sh.sigcritical = hp->histsigcrit;
+		hp->histdefer = 0;
+	}
+	hp->histlockcnt = 0;
+}
+
+/*
+ * Push a checkpoint for a locked region, copying the outer checkpoint's
+ * mode so fault_action's mode mutations and the rethrown jmpval keep
+ * their usual meaning at the outer landing. Returns sigsetjmp result.
+ */
+static int hist_jumppush(struct checkpt *ckp)
+{
+	sh_pushcontext(ckp, sh.jmplist ? ((struct checkpt*)sh.jmplist)->mode : SH_JMPERREXIT);
+	return sigsetjmp(ckp->buff, 0);
+}
+
+/* Landing for hist_jumppush: abandon the lock, then rethrow outward. */
+static void hist_jumprethrow(struct checkpt *ckp, int jmpval)
+{
+	sh_popcontext(ckp);
+	hist_abandon(sh.hist_ptr);
+	siglongjmp(*sh.jmplist, jmpval);
 }
 
 /*
@@ -238,8 +307,14 @@ static void hist_unlock(History_t *hp)
  */
 void hist_forkchild(History_t *hp)
 {
-	if (hp)
-		hp->histlockcnt = 0;
+	if (!hp)
+		return;
+	if (hp->histdefer)
+	{
+		sh.sigcritical = hp->histsigcrit;
+		hp->histdefer = 0;
+	}
+	hp->histlockcnt = 0;
 }
 
 static void hist_touch(void *handle)
@@ -262,6 +337,8 @@ int  sh_histinit(void)
 	char *cp;
 	off_t hsize;
 	int lockfd = -1;
+	struct checkpt chkpt;
+	int jmpval;
 
 	if(sh.hist_ptr=hist_ptr)
 		return 1;
@@ -355,6 +432,11 @@ int  sh_histinit(void)
 	}
 	hp->histdisc = hist_disc;
 	sh.hist_ptr = hist_ptr = hp;
+	if ((jmpval = hist_jumppush(&chkpt)) != 0)
+		hist_jumprethrow(&chkpt, jmpval);
+	hp->histsigcrit = sh.sigcritical;
+	hp->histdefer = 1;
+	sh.sigcritical |= SH_SIGDEFER;
 	if (hist_setlock(fd, F_WRLCK) == 0)
 	{
 		lockfd = fd;
@@ -363,6 +445,8 @@ int  sh_histinit(void)
 	}
 	else
 	{
+		sh.sigcritical = hp->histsigcrit;
+		hp->histdefer = 0;
 		errormsg(SH_DICT, ERROR_system(0), "%s: history file cannot be locked", hp->histname);
 		errno = 0;
 	}
@@ -376,6 +460,7 @@ int  sh_histinit(void)
 		if (lockfd < 0 || ftruncate(fd, 0) < 0)
 		{
 			hist_close(hp);
+			sh_popcontext(&chkpt);
 			return 0;
 		}
 		lseek(fd, 0, SEEK_SET);
@@ -423,9 +508,10 @@ int  sh_histinit(void)
 		hist_trim(hp,(int)hp->histind-maxlines);
 	}
 	hist_unlock(hp);
+	sh_popcontext(&chkpt);
 	sfdisc(hp->histfp,&hp->histdisc);
 	HISTCUR->nvalue = &hp->histind;
-	sh_timeradd(1000L*(HIST_RECENT-30), 1, hist_touch, hp->histname);
+	hp->histtimer = sh_timeradd(1000L*(HIST_RECENT-30), 1, hist_touch, hp->histname);
 #if SHOPT_AUDIT
 	{
 		char buff[SFIO_BUFSIZE];
@@ -467,11 +553,12 @@ initfail:
  */
 void hist_close(History_t *hp)
 {
-	if (hp->histlockfd >= 0 && hp->histlockcnt > 0)
+	if (hp->histtimer)
 	{
-		hp->histlockcnt = 1;
-		hist_unlock(hp);
+		sh_timerdel(hp->histtimer);
+		hp->histtimer = NULL;
 	}
+	hist_abandon(hp);
 	sfclose(hp->histfp);
 #if SHOPT_AUDIT
 	if(hp->auditfp)
@@ -723,6 +810,10 @@ void hist_eof(History_t *hp)
 	ptrdiff_t skip=0;
 	ssize_t n;
 	off_t last;
+	struct checkpt chkpt;
+	int jmpval;
+	if ((jmpval = hist_jumppush(&chkpt)) != 0)
+		hist_jumprethrow(&chkpt, jmpval);
 	hist_lock(hp);
 	last = sfseek(hp->histfp,0,SEEK_END);
 	if(last < count)
@@ -822,6 +913,7 @@ again:
 			{
 				errormsg(SH_DICT, ERROR_system(0), e_histwrite, hp->histname);
 				hist_unlock(hp);
+				sh_popcontext(&chkpt);
 				return;
 			}
 		}
@@ -829,6 +921,7 @@ again:
 		goto again;
 	}
 	hist_unlock(hp);
+	sh_popcontext(&chkpt);
 }
 
 /*
@@ -837,8 +930,12 @@ again:
 void hist_cancel(History_t *hp)
 {
 	int c;
+	struct checkpt chkpt;
+	int jmpval;
 	if(!hp)
 		return;
+	if ((jmpval = hist_jumppush(&chkpt)) != 0)
+		hist_jumprethrow(&chkpt, jmpval);
 	hist_lock(hp);
 	hp->histraw = 1;
 	sfputc(hp->histfp,HIST_UNDO);
@@ -849,6 +946,7 @@ void hist_cancel(History_t *hp)
 	c = hist_ind(hp,--hp->histind);
 	hp->histcmds[c] = hp->histcnt;
 	hist_unlock(hp);
+	sh_popcontext(&chkpt);
 }
 
 /*
@@ -955,8 +1053,12 @@ static int hist_finish(History_t *hp)
  */
 int hist_flush(History_t *hp)
 {
+	struct checkpt chkpt;
+	int jmpval;
 	if (!hp)
 		return -1;
+	if ((jmpval = hist_jumppush(&chkpt)) != 0)
+		hist_jumprethrow(&chkpt, jmpval);
 	hist_lock(hp);
 	/*
 	 * Another shell may have added commands, e.g., while a multiline command was
@@ -972,6 +1074,7 @@ int hist_flush(History_t *hp)
 		goto flushfail;
 	hp->histflush = 0;
 	hist_unlock(hp);
+	sh_popcontext(&chkpt);
 	return 0;
 flushfail:
 	errormsg(SH_DICT, ERROR_system(0), e_histwrite, hp->histname);
@@ -979,6 +1082,7 @@ flushfail:
 	hist_close(hp);
 	if (!sh_histinit())
 		sh_offoption(SH_HISTORY);
+	sh_popcontext(&chkpt);
 	return -1;
 }
 
