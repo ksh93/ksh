@@ -2,6 +2,13 @@ This documents significant changes in the 1.0 branch of ksh 93u+m.
 For full details, see the git log at: https://github.com/ksh93/ksh/tree/1.0
 Uppercase BUG_* IDs are shell bug IDs as used by the Modernish shell library.
 
+2026-12-31:
+
+- Fixed the shell keeping the $HISTFILE lock indefinitely in rare cases
+  where a signal interrupted history locking, causing subsequently started
+  shells and scripts to wait for the lock to time out. The history lock is
+  now released reliably if history operations are aborted.
+
 2026-12-30:
 
 - Fixed the shell hanging on some buggy kernels when opening a FIFO for
