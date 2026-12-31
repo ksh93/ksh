@@ -395,7 +395,8 @@ static void	exfile(Sfio_t *iop, int fno)
 	{
 		Sfio_t *top;
 		sh_iorestore(0,jmpval);
-		hist_flush(sh.hist_ptr);
+		if(jmpval < SH_JMPSCRIPT)
+			hist_flush(sh.hist_ptr);
 		sfsync(sh.outpool);
 		sh.st.breakcnt = 0;
 		/* check for return from profile or env file */
